@@ -109,11 +109,18 @@ const Index = () => {
             Join businesses using QCX-Nashali to create professional quotes, manage templates, 
             and close deals faster with our comprehensive business management system.
           </p>
-          <Button asChild size="lg" className="text-lg px-8 py-6">
-            <Link to="/quotes" className="flex items-center gap-2">
-              Start Creating Quotes <ArrowRight className="h-5 w-5" />
-            </Link>
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button asChild size="lg" className="text-lg px-8 py-6">
+              <Link to="/quotes" className="flex items-center gap-2">
+                Quote Calculator <ArrowRight className="h-5 w-5" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="text-lg px-8 py-6">
+              <Link to="/managed-services" className="flex items-center gap-2">
+                Managed Services Wizard <ArrowRight className="h-5 w-5" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </main>
 

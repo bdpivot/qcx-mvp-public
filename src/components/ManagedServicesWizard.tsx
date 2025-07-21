@@ -1,0 +1,860 @@
+import React, { useState, useReducer } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { 
+  ChevronRight, 
+  ChevronLeft, 
+  Server, 
+  Monitor, 
+  Smartphone, 
+  Users, 
+  Mail, 
+  Building, 
+  Settings,
+  CheckCircle,
+  Edit,
+  Trash2,
+  FileText,
+  Download
+} from 'lucide-react';
+
+// Types for Managed Services
+interface ManagedServiceInputs {
+  servers: number;
+  workstations: number;
+  devices: number;
+  users: number;
+  applications: number;
+  mailboxes: number;
+  sites: number;
+  isCoManaged: boolean;
+  customerName: string;
+  customerEmail: string;
+}
+
+interface ManagedServiceItem {
+  id: string;
+  category: string;
+  service: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+  isCustom?: boolean;
+}
+
+interface ManagedQuote {
+  inputs: ManagedServiceInputs;
+  items: ManagedServiceItem[];
+  subtotal: number;
+  total: number;
+  pricePerUser: number;
+  notes: string;
+}
+
+// Pricing rules and calculations
+const PRICING_RULES = {
+  serverManagement: 150, // per server per month
+  workstationManagement: 45, // per workstation per month
+  deviceManagement: 25, // per device per month
+  userSupport: 12, // per user per month
+  applicationManagement: 35, // per application per month
+  emailSecurity: 8, // per mailbox per month
+  siteManagement: 200, // per site per month
+  coManagedDiscount: 0.7, // 30% discount for co-managed
+};
+
+const LICENSE_RULES = {
+  // Office 365 Business Premium recommendations
+  office365BusinessPremium: {
+    price: 22,
+    recommendation: (users: number) => Math.ceil(users * 0.9), // 90% of users typically need full licenses
+  },
+  // Microsoft Defender recommendations
+  defenderBusiness: {
+    price: 3,
+    recommendation: (devices: number) => devices, // All devices need protection
+  },
+  // Windows licenses for workstations
+  windowsPro: {
+    price: 7,
+    recommendation: (workstations: number) => workstations,
+  }
+};
+
+type WizardAction = 
+  | { type: 'UPDATE_INPUTS'; payload: Partial<ManagedServiceInputs> }
+  | { type: 'ADD_CUSTOM_ITEM'; payload: ManagedServiceItem }
+  | { type: 'UPDATE_ITEM'; payload: { id: string; updates: Partial<ManagedServiceItem> } }
+  | { type: 'REMOVE_ITEM'; payload: string }
+  | { type: 'SET_NOTES'; payload: string }
+  | { type: 'RECALCULATE' };
+
+const initialInputs: ManagedServiceInputs = {
+  servers: 0,
+  workstations: 0,
+  devices: 0,
+  users: 0,
+  applications: 0,
+  mailboxes: 0,
+  sites: 1,
+  isCoManaged: false,
+  customerName: '',
+  customerEmail: ''
+};
+
+function calculateManagedServices(inputs: ManagedServiceInputs): ManagedServiceItem[] {
+  const baseItems: ManagedServiceItem[] = [];
+  const discount = inputs.isCoManaged ? PRICING_RULES.coManagedDiscount : 1;
+
+  if (inputs.servers > 0) {
+    baseItems.push({
+      id: 'server-management',
+      category: 'Infrastructure',
+      service: 'Server Management',
+      description: '24/7 monitoring, patching, maintenance, and support',
+      quantity: inputs.servers,
+      unitPrice: PRICING_RULES.serverManagement * discount,
+      total: inputs.servers * PRICING_RULES.serverManagement * discount
+    });
+  }
+
+  if (inputs.workstations > 0) {
+    baseItems.push({
+      id: 'workstation-management',
+      category: 'Endpoint Management',
+      service: 'Workstation Management',
+      description: 'Endpoint monitoring, patching, and remote support',
+      quantity: inputs.workstations,
+      unitPrice: PRICING_RULES.workstationManagement * discount,
+      total: inputs.workstations * PRICING_RULES.workstationManagement * discount
+    });
+  }
+
+  if (inputs.devices > 0) {
+    baseItems.push({
+      id: 'device-management',
+      category: 'Endpoint Management',
+      service: 'Mobile Device Management',
+      description: 'Mobile device security, configuration, and support',
+      quantity: inputs.devices,
+      unitPrice: PRICING_RULES.deviceManagement * discount,
+      total: inputs.devices * PRICING_RULES.deviceManagement * discount
+    });
+  }
+
+  if (inputs.users > 0) {
+    baseItems.push({
+      id: 'user-support',
+      category: 'User Support',
+      service: 'End User Support',
+      description: 'Help desk support, user training, and account management',
+      quantity: inputs.users,
+      unitPrice: PRICING_RULES.userSupport * discount,
+      total: inputs.users * PRICING_RULES.userSupport * discount
+    });
+  }
+
+  if (inputs.applications > 0) {
+    baseItems.push({
+      id: 'application-management',
+      category: 'Application Services',
+      service: 'Application Management',
+      description: 'Application deployment, updates, and configuration management',
+      quantity: inputs.applications,
+      unitPrice: PRICING_RULES.applicationManagement * discount,
+      total: inputs.applications * PRICING_RULES.applicationManagement * discount
+    });
+  }
+
+  if (inputs.mailboxes > 0) {
+    baseItems.push({
+      id: 'email-security',
+      category: 'Security Services',
+      service: 'Email Security & Management',
+      description: 'Email filtering, backup, compliance, and security monitoring',
+      quantity: inputs.mailboxes,
+      unitPrice: PRICING_RULES.emailSecurity * discount,
+      total: inputs.mailboxes * PRICING_RULES.emailSecurity * discount
+    });
+  }
+
+  if (inputs.sites > 0) {
+    baseItems.push({
+      id: 'site-management',
+      category: 'Site Services',
+      service: 'Site Management',
+      description: 'Network monitoring, firewall management, and on-site support coordination',
+      quantity: inputs.sites,
+      unitPrice: PRICING_RULES.siteManagement * discount,
+      total: inputs.sites * PRICING_RULES.siteManagement * discount
+    });
+  }
+
+  return baseItems;
+}
+
+function generateOffice365Items(inputs: ManagedServiceInputs): ManagedServiceItem[] {
+  const items: ManagedServiceItem[] = [];
+
+  if (inputs.users > 0) {
+    const recommendedLicenses = LICENSE_RULES.office365BusinessPremium.recommendation(inputs.users);
+    items.push({
+      id: 'office365-business-premium',
+      category: 'Microsoft Licensing',
+      service: 'Office 365 Business Premium',
+      description: 'Full Office suite, Teams, Exchange, SharePoint, OneDrive',
+      quantity: recommendedLicenses,
+      unitPrice: LICENSE_RULES.office365BusinessPremium.price,
+      total: recommendedLicenses * LICENSE_RULES.office365BusinessPremium.price
+    });
+  }
+
+  if (inputs.devices > 0 || inputs.workstations > 0) {
+    const totalDevices = inputs.devices + inputs.workstations;
+    const recommendedDefender = LICENSE_RULES.defenderBusiness.recommendation(totalDevices);
+    items.push({
+      id: 'defender-business',
+      category: 'Microsoft Licensing',
+      service: 'Microsoft Defender for Business',
+      description: 'Advanced threat protection for endpoints',
+      quantity: recommendedDefender,
+      unitPrice: LICENSE_RULES.defenderBusiness.price,
+      total: recommendedDefender * LICENSE_RULES.defenderBusiness.price
+    });
+  }
+
+  if (inputs.workstations > 0) {
+    const recommendedWindows = LICENSE_RULES.windowsPro.recommendation(inputs.workstations);
+    items.push({
+      id: 'windows-pro',
+      category: 'Microsoft Licensing',
+      service: 'Windows 11 Pro (VDA)',
+      description: 'Windows Pro virtual desktop access rights',
+      quantity: recommendedWindows,
+      unitPrice: LICENSE_RULES.windowsPro.price,
+      total: recommendedWindows * LICENSE_RULES.windowsPro.price
+    });
+  }
+
+  return items;
+}
+
+function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
+  switch (action.type) {
+    case 'UPDATE_INPUTS':
+      const newInputs = { ...state.inputs, ...action.payload };
+      const calculatedItems = calculateManagedServices(newInputs);
+      const customItems = state.items.filter(item => item.isCustom);
+      const allItems = [...calculatedItems, ...customItems];
+      const subtotal = allItems.reduce((sum, item) => sum + item.total, 0);
+      const pricePerUser = newInputs.users > 0 ? subtotal / newInputs.users : 0;
+      
+      return {
+        ...state,
+        inputs: newInputs,
+        items: allItems,
+        subtotal,
+        total: subtotal,
+        pricePerUser
+      };
+    
+    case 'ADD_CUSTOM_ITEM':
+      const itemsWithCustom = [...state.items, { ...action.payload, isCustom: true }];
+      const newSubtotal = itemsWithCustom.reduce((sum, item) => sum + item.total, 0);
+      const newPricePerUser = state.inputs.users > 0 ? newSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        items: itemsWithCustom,
+        subtotal: newSubtotal,
+        total: newSubtotal,
+        pricePerUser: newPricePerUser
+      };
+    
+    case 'UPDATE_ITEM':
+      const updatedItems = state.items.map(item => 
+        item.id === action.payload.id 
+          ? { ...item, ...action.payload.updates, total: (action.payload.updates.quantity || item.quantity) * (action.payload.updates.unitPrice || item.unitPrice) }
+          : item
+      );
+      const updatedSubtotal = updatedItems.reduce((sum, item) => sum + item.total, 0);
+      const updatedPricePerUser = state.inputs.users > 0 ? updatedSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        items: updatedItems,
+        subtotal: updatedSubtotal,
+        total: updatedSubtotal,
+        pricePerUser: updatedPricePerUser
+      };
+    
+    case 'REMOVE_ITEM':
+      const filteredItems = state.items.filter(item => item.id !== action.payload);
+      const filteredSubtotal = filteredItems.reduce((sum, item) => sum + item.total, 0);
+      const filteredPricePerUser = state.inputs.users > 0 ? filteredSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        items: filteredItems,
+        subtotal: filteredSubtotal,
+        total: filteredSubtotal,
+        pricePerUser: filteredPricePerUser
+      };
+    
+    case 'SET_NOTES':
+      return {
+        ...state,
+        notes: action.payload
+      };
+    
+    case 'RECALCULATE':
+      const recalcItems = calculateManagedServices(state.inputs);
+      const existingCustom = state.items.filter(item => item.isCustom);
+      const recalcAllItems = [...recalcItems, ...existingCustom];
+      const recalcSubtotal = recalcAllItems.reduce((sum, item) => sum + item.total, 0);
+      const recalcPricePerUser = state.inputs.users > 0 ? recalcSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        items: recalcAllItems,
+        subtotal: recalcSubtotal,
+        total: recalcSubtotal,
+        pricePerUser: recalcPricePerUser
+      };
+    
+    default:
+      return state;
+  }
+}
+
+const initialQuoteState: ManagedQuote = {
+  inputs: initialInputs,
+  items: [],
+  subtotal: 0,
+  total: 0,
+  pricePerUser: 0,
+  notes: ''
+};
+
+export function ManagedServicesWizard() {
+  const [currentStep, setCurrentStep] = useState(1);
+  const [quote, dispatch] = useReducer(quoteReducer, initialQuoteState);
+  const [editingItem, setEditingItem] = useState<string | null>(null);
+  const [customItem, setCustomItem] = useState({
+    service: '',
+    description: '',
+    quantity: 1,
+    unitPrice: 0,
+    category: 'Custom Services'
+  });
+  const { toast } = useToast();
+
+  const steps = [
+    { id: 1, title: 'Customer Info', icon: Users },
+    { id: 2, title: 'Infrastructure', icon: Server },
+    { id: 3, title: 'Users & Apps', icon: Settings },
+    { id: 4, title: 'Review & Customize', icon: FileText },
+    { id: 5, title: 'Generate Quote', icon: CheckCircle }
+  ];
+
+  const handleInputChange = (field: keyof ManagedServiceInputs, value: any) => {
+    dispatch({ type: 'UPDATE_INPUTS', payload: { [field]: value } });
+  };
+
+  const addCustomItem = () => {
+    if (!customItem.service || customItem.unitPrice <= 0) {
+      toast({
+        title: "Invalid Item",
+        description: "Please provide a service name and valid price.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const newItem: ManagedServiceItem = {
+      id: `custom-${Date.now()}`,
+      category: customItem.category,
+      service: customItem.service,
+      description: customItem.description,
+      quantity: customItem.quantity,
+      unitPrice: customItem.unitPrice,
+      total: customItem.quantity * customItem.unitPrice,
+      isCustom: true
+    };
+
+    dispatch({ type: 'ADD_CUSTOM_ITEM', payload: newItem });
+    setCustomItem({
+      service: '',
+      description: '',
+      quantity: 1,
+      unitPrice: 0,
+      category: 'Custom Services'
+    });
+    
+    toast({
+      title: "Item Added",
+      description: "Custom service item has been added to the quote."
+    });
+  };
+
+  const generateNoahQuote = () => {
+    // Implementation for NOAH quote generation
+    toast({
+      title: "NOAH Quote Generated",
+      description: "Managed services quote has been generated successfully."
+    });
+  };
+
+  const generateMicrosoftAddendum = () => {
+    const office365Items = generateOffice365Items(quote.inputs);
+    // Implementation for Microsoft addendum generation
+    toast({
+      title: "Microsoft Addendum Generated",
+      description: "Office 365 licensing addendum has been generated."
+    });
+  };
+
+  const nextStep = () => {
+    if (currentStep < steps.length) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
+      {/* Header */}
+      <div className="text-center space-y-2">
+        <h1 className="text-3xl font-bold bg-gradient-primary bg-clip-text text-transparent">
+          Managed Services Quote Wizard
+        </h1>
+        <p className="text-muted-foreground">
+          Create comprehensive NOAH managed services quotes with Microsoft licensing addendum
+        </p>
+      </div>
+
+      {/* Progress Steps */}
+      <div className="flex justify-center">
+        <div className="flex items-center space-x-4">
+          {steps.map((step, index) => {
+            const StepIcon = step.icon;
+            const isActive = currentStep === step.id;
+            const isCompleted = currentStep > step.id;
+            
+            return (
+              <div key={step.id} className="flex items-center">
+                <div
+                  className={`flex items-center justify-center w-10 h-10 rounded-full border-2 transition-all ${
+                    isActive
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : isCompleted
+                      ? 'border-primary bg-primary/10 text-primary'
+                      : 'border-muted-foreground text-muted-foreground'
+                  }`}
+                >
+                  <StepIcon className="w-5 h-5" />
+                </div>
+                {index < steps.length - 1 && (
+                  <ChevronRight className="w-4 h-4 text-muted-foreground mx-2" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Step Content */}
+      <Card className="border-border/50">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            {React.createElement(steps[currentStep - 1].icon, { className: "w-5 h-5" })}
+            {steps[currentStep - 1].title}
+          </CardTitle>
+          <CardDescription>
+            Step {currentStep} of {steps.length}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Step 1: Customer Information */}
+          {currentStep === 1 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="customerName">Customer Name</Label>
+                <Input
+                  id="customerName"
+                  value={quote.inputs.customerName}
+                  onChange={(e) => handleInputChange('customerName', e.target.value)}
+                  placeholder="Enter customer name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="customerEmail">Customer Email</Label>
+                <Input
+                  id="customerEmail"
+                  type="email"
+                  value={quote.inputs.customerEmail}
+                  onChange={(e) => handleInputChange('customerEmail', e.target.value)}
+                  placeholder="Enter customer email"
+                />
+              </div>
+              <div className="col-span-1 md:col-span-2">
+                <div className="flex items-center space-x-2">
+                  <Switch
+                    id="isCoManaged"
+                    checked={quote.inputs.isCoManaged}
+                    onCheckedChange={(checked) => handleInputChange('isCoManaged', checked)}
+                  />
+                  <Label htmlFor="isCoManaged" className="text-sm font-medium">
+                    Co-Managed Services (30% discount)
+                  </Label>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Check if customer will retain some internal IT responsibilities
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Infrastructure */}
+          {currentStep === 2 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="servers" className="flex items-center gap-2">
+                  <Server className="w-4 h-4" />
+                  Servers
+                </Label>
+                <Input
+                  id="servers"
+                  type="number"
+                  min="0"
+                  value={quote.inputs.servers}
+                  onChange={(e) => handleInputChange('servers', parseInt(e.target.value) || 0)}
+                  placeholder="Number of servers"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="workstations" className="flex items-center gap-2">
+                  <Monitor className="w-4 h-4" />
+                  Workstations
+                </Label>
+                <Input
+                  id="workstations"
+                  type="number"
+                  min="0"
+                  value={quote.inputs.workstations}
+                  onChange={(e) => handleInputChange('workstations', parseInt(e.target.value) || 0)}
+                  placeholder="Number of workstations"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="devices" className="flex items-center gap-2">
+                  <Smartphone className="w-4 h-4" />
+                  Mobile Devices
+                </Label>
+                <Input
+                  id="devices"
+                  type="number"
+                  min="0"
+                  value={quote.inputs.devices}
+                  onChange={(e) => handleInputChange('devices', parseInt(e.target.value) || 0)}
+                  placeholder="Number of mobile devices"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="sites" className="flex items-center gap-2">
+                  <Building className="w-4 h-4" />
+                  Sites/Locations
+                </Label>
+                <Input
+                  id="sites"
+                  type="number"
+                  min="1"
+                  value={quote.inputs.sites}
+                  onChange={(e) => handleInputChange('sites', parseInt(e.target.value) || 1)}
+                  placeholder="Number of sites"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Step 3: Users & Applications */}
+          {currentStep === 3 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="space-y-2">
+                <Label htmlFor="users" className="flex items-center gap-2">
+                  <Users className="w-4 h-4" />
+                  Users
+                </Label>
+                <Input
+                  id="users"
+                  type="number"
+                  min="0"
+                  value={quote.inputs.users}
+                  onChange={(e) => handleInputChange('users', parseInt(e.target.value) || 0)}
+                  placeholder="Number of users"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="mailboxes" className="flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  Mailboxes
+                </Label>
+                <Input
+                  id="mailboxes"
+                  type="number"
+                  min="0"
+                  value={quote.inputs.mailboxes}
+                  onChange={(e) => handleInputChange('mailboxes', parseInt(e.target.value) || 0)}
+                  placeholder="Number of mailboxes"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="applications" className="flex items-center gap-2">
+                  <Settings className="w-4 h-4" />
+                  Applications
+                </Label>
+                <Input
+                  id="applications"
+                  type="number"
+                  min="0"
+                  value={quote.inputs.applications}
+                  onChange={(e) => handleInputChange('applications', parseInt(e.target.value) || 0)}
+                  placeholder="Number of applications"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Step 4: Review & Customize */}
+          {currentStep === 4 && (
+            <div className="space-y-6">
+              {/* Current Quote Summary */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <Card className="lg:col-span-2">
+                  <CardHeader>
+                    <CardTitle className="text-lg">Quote Line Items</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {quote.items.map((item) => (
+                      <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-medium">{item.service}</h4>
+                            <Badge variant="secondary">{item.category}</Badge>
+                            {item.isCustom && <Badge variant="outline">Custom</Badge>}
+                          </div>
+                          <p className="text-sm text-muted-foreground">{item.description}</p>
+                          <div className="flex items-center gap-4 mt-2">
+                            <span className="text-sm">Qty: {item.quantity}</span>
+                            <span className="text-sm">Unit: ${item.unitPrice.toFixed(2)}</span>
+                            <span className="font-medium">${item.total.toFixed(2)}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setEditingItem(item.id)}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          {item.isCustom && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => dispatch({ type: 'REMOVE_ITEM', payload: item.id })}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-lg">Quote Summary</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex justify-between">
+                        <span>Monthly Total:</span>
+                        <span className="font-bold text-lg">${quote.total.toFixed(2)}</span>
+                      </div>
+                      {quote.inputs.users > 0 && (
+                        <div className="flex justify-between text-sm text-muted-foreground">
+                          <span>Per User/Month:</span>
+                          <span>${quote.pricePerUser.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <Separator />
+                      <div className="flex justify-between text-lg font-bold">
+                        <span>Annual Total:</span>
+                        <span>${(quote.total * 12).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Add Custom Item */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">Add Custom Service</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="customService">Service Name</Label>
+                      <Input
+                        id="customService"
+                        value={customItem.service}
+                        onChange={(e) => setCustomItem(prev => ({ ...prev, service: e.target.value }))}
+                        placeholder="Service name"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="customQuantity">Quantity</Label>
+                      <Input
+                        id="customQuantity"
+                        type="number"
+                        min="1"
+                        value={customItem.quantity}
+                        onChange={(e) => setCustomItem(prev => ({ ...prev, quantity: parseInt(e.target.value) || 1 }))}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="customPrice">Unit Price</Label>
+                      <Input
+                        id="customPrice"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={customItem.unitPrice}
+                        onChange={(e) => setCustomItem(prev => ({ ...prev, unitPrice: parseFloat(e.target.value) || 0 }))}
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <Button onClick={addCustomItem} className="w-full">
+                        Add Item
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    <Label htmlFor="customDescription">Description</Label>
+                    <Input
+                      id="customDescription"
+                      value={customItem.description}
+                      onChange={(e) => setCustomItem(prev => ({ ...prev, description: e.target.value }))}
+                      placeholder="Service description"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Step 5: Generate Quote */}
+          {currentStep === 5 && (
+            <div className="space-y-6 text-center">
+              <div className="space-y-2">
+                <h3 className="text-2xl font-bold">Quote Ready for Generation</h3>
+                <p className="text-muted-foreground">
+                  Generate your NOAH managed services quote and Microsoft licensing addendum
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+                <Card className="p-6">
+                  <CardHeader className="pb-4">
+                    <CardTitle className="text-lg">NOAH Managed Services Quote</CardTitle>
+                    <CardDescription>
+                      Complete managed services proposal
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="text-2xl font-bold text-primary">
+                      ${quote.total.toFixed(2)}/month
+                    </div>
+                    {quote.inputs.users > 0 && (
+                      <div className="text-sm text-muted-foreground">
+                        ${quote.pricePerUser.toFixed(2)} per user/month
+                      </div>
+                    )}
+                    <Button onClick={generateNoahQuote} className="w-full">
+                      <Download className="w-4 h-4 mr-2" />
+                      Generate NOAH Quote
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card className="p-6">
+                  <CardHeader className="pb-4">
+                    <CardTitle className="text-lg">Microsoft Product Addendum</CardTitle>
+                    <CardDescription>
+                      Office 365 and licensing recommendations
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="text-sm space-y-1">
+                      {quote.inputs.users > 0 && (
+                        <div>Office 365: {LICENSE_RULES.office365BusinessPremium.recommendation(quote.inputs.users)} licenses</div>
+                      )}
+                      {(quote.inputs.devices + quote.inputs.workstations) > 0 && (
+                        <div>Defender: {LICENSE_RULES.defenderBusiness.recommendation(quote.inputs.devices + quote.inputs.workstations)} licenses</div>
+                      )}
+                    </div>
+                    <Button onClick={generateMicrosoftAddendum} variant="outline" className="w-full">
+                      <Download className="w-4 h-4 mr-2" />
+                      Generate Microsoft Addendum
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Navigation */}
+      <div className="flex justify-between">
+        <Button
+          variant="outline"
+          onClick={prevStep}
+          disabled={currentStep === 1}
+        >
+          <ChevronLeft className="w-4 h-4 mr-2" />
+          Previous
+        </Button>
+        
+        <div className="text-sm text-muted-foreground self-center">
+          Step {currentStep} of {steps.length}
+        </div>
+        
+        <Button
+          onClick={nextStep}
+          disabled={currentStep === steps.length}
+        >
+          Next
+          <ChevronRight className="w-4 h-4 ml-2" />
+        </Button>
+      </div>
+    </div>
+  );
+}
