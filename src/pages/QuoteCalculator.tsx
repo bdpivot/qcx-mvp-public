@@ -1,4 +1,4 @@
-import React, { useState, useReducer } from 'react';
+import React, { useState, useReducer, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,10 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { escapeHtml, sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
-import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent } from 'lucide-react';
+import { formatCurrency, formatNumber, calculateTax, separateMicrosoftProducts } from '@/lib/formatters';
+import { SignwellAPI, SignwellRequest, SignwellResponse } from '@/lib/signwell';
+import { AdminSettings, defaultConfig, AdminConfig } from '@/components/AdminSettings';
+import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool } from 'lucide-react';
 
 // Types
 interface QuoteItem {
@@ -80,81 +83,79 @@ const initialQuoteState: Quote = {
   notes: ''
 };
 
-function quoteReducer(state: Quote, action: QuoteAction): Quote {
-  switch (action.type) {
-    case 'SET_CUSTOMER_INFO':
-      return {
-        ...state,
-        customerName: action.payload.name,
-        customerEmail: action.payload.email
-      };
-    
-    case 'ADD_ITEM':
-      const newItems = [...state.items, action.payload];
-      const subtotal = newItems.reduce((sum, item) => sum + item.total, 0);
-      const tax = subtotal * 0.08; // 8% tax
-      return {
-        ...state,
-        items: newItems,
-        subtotal,
-        tax,
-        total: subtotal + tax
-      };
-    
-    case 'UPDATE_ITEM':
-      const updatedItems = state.items.map(item => 
-        item.id === action.payload.id 
-          ? { ...item, ...action.payload.updates, total: (action.payload.updates.quantity || item.quantity) * (action.payload.updates.unitPrice || item.unitPrice) }
-          : item
-      );
-      const newSubtotal = updatedItems.reduce((sum, item) => sum + item.total, 0);
-      const newTax = newSubtotal * 0.08;
-      return {
-        ...state,
-        items: updatedItems,
-        subtotal: newSubtotal,
-        tax: newTax,
-        total: newSubtotal + newTax
-      };
-    
-    case 'REMOVE_ITEM':
-      const filteredItems = state.items.filter(item => item.id !== action.payload);
-      const filteredSubtotal = filteredItems.reduce((sum, item) => sum + item.total, 0);
-      const filteredTax = filteredSubtotal * 0.08;
-      return {
-        ...state,
-        items: filteredItems,
-        subtotal: filteredSubtotal,
-        tax: filteredTax,
-        total: filteredSubtotal + filteredTax
-      };
-    
-    case 'LOAD_TEMPLATE':
-      const templateItems = action.payload.items.map(item => ({
-        ...item,
-        id: Math.random().toString(36).substr(2, 9),
-        total: item.quantity * item.unitPrice
-      }));
-      const templateSubtotal = templateItems.reduce((sum, item) => sum + item.total, 0);
-      const templateTax = templateSubtotal * 0.08;
-      return {
-        ...state,
-        templateId: action.payload.id,
-        items: templateItems,
-        subtotal: templateSubtotal,
-        tax: templateTax,
-        total: templateSubtotal + templateTax
-      };
-    
-    case 'SET_NOTES':
-      return { ...state, notes: action.payload };
-    
-    case 'RESET_QUOTE':
-      return { ...initialQuoteState, id: Math.random().toString(36).substr(2, 9) };
-    
-    default:
-      return state;
-  }
+function createQuoteReducer(adminConfig: AdminConfig) {
+  return function quoteReducer(state: Quote, action: QuoteAction): Quote {
+    const recalculateTotals = (items: QuoteItem[]) => {
+      const subtotal = items.reduce((sum, item) => sum + item.total, 0);
+      const tax = calculateTax(items, adminConfig.taxRate, adminConfig.nonTaxableCategories);
+      return { subtotal, tax, total: subtotal + tax };
+    };
+
+    switch (action.type) {
+      case 'SET_CUSTOMER_INFO':
+        return {
+          ...state,
+          customerName: action.payload.name,
+          customerEmail: action.payload.email
+        };
+      
+      case 'ADD_ITEM':
+        const newItems = [...state.items, action.payload];
+        const { subtotal, tax, total } = recalculateTotals(newItems);
+        return {
+          ...state,
+          items: newItems,
+          subtotal,
+          tax,
+          total
+        };
+      
+      case 'UPDATE_ITEM':
+        const updatedItems = state.items.map(item => 
+          item.id === action.payload.id 
+            ? { ...item, ...action.payload.updates, total: (action.payload.updates.quantity || item.quantity) * (action.payload.updates.unitPrice || item.unitPrice) }
+            : item
+        );
+        const updatedTotals = recalculateTotals(updatedItems);
+        return {
+          ...state,
+          items: updatedItems,
+          ...updatedTotals
+        };
+      
+      case 'REMOVE_ITEM':
+        const filteredItems = state.items.filter(item => item.id !== action.payload);
+        const filteredTotals = recalculateTotals(filteredItems);
+        return {
+          ...state,
+          items: filteredItems,
+          ...filteredTotals
+        };
+      
+      case 'LOAD_TEMPLATE':
+        const templateItems = action.payload.items.map(item => ({
+          ...item,
+          id: Math.random().toString(36).substr(2, 9),
+          total: item.quantity * item.unitPrice
+        }));
+        const templateTotals = recalculateTotals(templateItems);
+        return {
+          ...state,
+          templateId: action.payload.id,
+          items: templateItems,
+          ...templateTotals
+        };
+      
+      case 'SET_NOTES':
+        return { ...state, notes: action.payload };
+      
+      case 'RESET_QUOTE':
+        return { ...initialQuoteState, id: Math.random().toString(36).substr(2, 9) };
+      
+      default:
+        return state;
+    }
+  };
 }
 
 // Quick Quote Templates
@@ -357,27 +358,37 @@ class PDFGenerator {
     return PDFGenerator.instance;
   }
 
-  generateQuotePDF(quote: Quote, showMicrosoftNames: boolean = false): void {
-    const content = this.generateQuoteHTML(quote, showMicrosoftNames);
-    this.openPrintWindow(content, `Quote-${quote.customerName || 'Draft'}`);
+  generateQuotePDF(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): void {
+    const content = this.generateQuoteHTML(quote, documentType, adminConfig);
+    const filename = documentType === 'order' ? 
+      `Order-Form-${quote.customerName || 'Draft'}` : 
+      `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
+    this.openPrintWindow(content, filename);
   }
 
-  private generateQuoteHTML(quote: Quote, showMicrosoftNames: boolean): string {
-    const productNameHeader = showMicrosoftNames ? 'Microsoft Product' : 'Product';
-    
+  private generateQuoteHTML(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): string {
     // Sanitize all user inputs to prevent XSS
     const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
     const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
     const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
     const safeNotes = escapeHtml(quote.notes || '');
     
+    // Separate items based on document type
+    const { mspItems, microsoftItems } = separateMicrosoftProducts(quote.items);
+    const itemsToShow = documentType === 'order' ? mspItems : microsoftItems;
+    const documentTitle = documentType === 'order' ? 'Service Order Form' : 'Microsoft Products Addendum';
+    
+    const itemsSubtotal = itemsToShow.reduce((sum, item) => sum + item.total, 0);
+    const itemsTax = calculateTax(itemsToShow, adminConfig.taxRate, adminConfig.nonTaxableCategories);
+    const itemsTotal = itemsSubtotal + itemsTax;
+    
     return `
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Quote - ${safeCustomerName}</title>
+        <title>${documentTitle} - ${safeCustomerName}</title>
         <style>
-          body { font-family: Arial, sans-serif; margin: 20px; }
+          body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.4; }
           .header { text-align: center; margin-bottom: 30px; }
           .customer-info { margin-bottom: 20px; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
@@ -385,47 +396,54 @@ class PDFGenerator {
           th { background-color: #f5f5f5; }
           .total-section { margin-top: 20px; text-align: right; }
           .notes { margin-top: 20px; }
+          .legal-section { margin-top: 30px; padding: 20px; background-color: #f9f9f9; border: 1px solid #ddd; }
+          .signature-section { margin-top: 30px; padding: 20px; border: 2px solid #333; }
+          .signature-box { border-bottom: 1px solid #333; height: 60px; margin: 10px 0; position: relative; }
+          .signature-label { position: absolute; bottom: -20px; font-size: 12px; }
+          .initial-box { border-bottom: 1px solid #333; height: 40px; width: 60px; display: inline-block; margin: 10px 20px 10px 0; position: relative; }
+          .flex-signature { display: flex; justify-content: space-between; align-items: end; margin: 20px 0; }
         </style>
       </head>
       <body>
         <div class="header">
           <h1>MSP Technology Solutions</h1>
-          <h2>Quote Proposal</h2>
+          <h2>${documentTitle}</h2>
         </div>
         
         <div class="customer-info">
           <p><strong>Customer:</strong> ${safeCustomerName}</p>
           <p><strong>Email:</strong> ${safeCustomerEmail}</p>
           <p><strong>Date:</strong> ${safeCreatedDate}</p>
+          <p><strong>Quote ID:</strong> ${escapeHtml(quote.id)}</p>
         </div>
 
         <table>
           <thead>
             <tr>
               <th>Category</th>
-              <th>${escapeHtml(productNameHeader)}</th>
+              <th>Product/Service</th>
               <th>Quantity</th>
               <th>Unit Price</th>
               <th>Total</th>
             </tr>
           </thead>
           <tbody>
-            ${quote.items.map(item => `
+            ${itemsToShow.map(item => `
               <tr>
                 <td>${escapeHtml(item.category || '')}</td>
-                <td>${escapeHtml(showMicrosoftNames ? (item.microsoftName || item.productName) : item.productName)}</td>
-                <td>${validateNumericInput(item.quantity, 1)}</td>
-                <td>$${validateNumericInput(item.unitPrice, 0).toFixed(2)}</td>
-                <td>$${validateNumericInput(item.total, 0).toFixed(2)}</td>
+                <td>${escapeHtml(item.productName)}</td>
+                <td>${formatNumber(validateNumericInput(item.quantity, 1))}</td>
+                <td>${formatCurrency(validateNumericInput(item.unitPrice, 0))}</td>
+                <td>${formatCurrency(validateNumericInput(item.total, 0))}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
 
         <div class="total-section">
-          <p><strong>Subtotal: $${validateNumericInput(quote.subtotal, 0).toFixed(2)}</strong></p>
-          <p><strong>Tax: $${validateNumericInput(quote.tax, 0).toFixed(2)}</strong></p>
-          <p><strong>Total: $${validateNumericInput(quote.total, 0).toFixed(2)}</strong></p>
+          <p><strong>Subtotal: ${formatCurrency(itemsSubtotal)}</strong></p>
+          <p><strong>Tax (${adminConfig.taxRate}%): ${formatCurrency(itemsTax)}</strong></p>
+          <p><strong>Total: ${formatCurrency(itemsTotal)}</strong></p>
         </div>
 
         ${safeNotes ? `
@@ -434,6 +452,43 @@ class PDFGenerator {
             <p>${safeNotes}</p>
           </div>
         ` : ''}
+
+        <div class="legal-section">
+          <h3>Terms and Conditions</h3>
+          <p>${escapeHtml(adminConfig.legalLanguage.terms)}</p>
+          
+          <h4>Warranty Information</h4>
+          <p>${escapeHtml(adminConfig.legalLanguage.warranty)}</p>
+          
+          <h4>Liability</h4>
+          <p>${escapeHtml(adminConfig.legalLanguage.liability)}</p>
+        </div>
+
+        <div class="signature-section">
+          <h3>Customer Authorization</h3>
+          <p>By signing below, you acknowledge that you have read and agree to the terms and conditions outlined in this ${documentType === 'order' ? 'order form' : 'addendum'}.</p>
+          
+          <div class="flex-signature">
+            <div style="flex: 1;">
+              <div class="signature-box">
+                <div class="signature-label">Customer Signature</div>
+              </div>
+            </div>
+            <div style="flex: 1; margin-left: 40px;">
+              <div class="signature-box">
+                <div class="signature-label">Date</div>
+              </div>
+            </div>
+          </div>
+          
+          <div style="margin-top: 20px;">
+            <span>Initials: </span>
+            <div class="initial-box">
+              <div class="signature-label">Initial</div>
+            </div>
+            <span style="margin-left: 20px;">Print Name: _________________________________</span>
+          </div>
+        </div>
       </body>
       </html>
     `;
@@ -469,6 +524,12 @@ class PDFGenerator {
 }
 
 const QuoteCalculator: React.FC = () => {
+  const [adminConfig, setAdminConfig] = useState<AdminConfig>(() => {
+    const saved = localStorage.getItem('adminConfig');
+    return saved ? JSON.parse(saved) : defaultConfig;
+  });
+  
+  const quoteReducer = createQuoteReducer(adminConfig);
   const [quote, dispatch] = useReducer(quoteReducer, { 
     ...initialQuoteState, 
     id: Math.random().toString(36).substr(2, 9) 
@@ -482,7 +543,18 @@ const QuoteCalculator: React.FC = () => {
     description: ''
   });
   const [lightUserPercent, setLightUserPercent] = useState(30);
+  const [showAdminSettings, setShowAdminSettings] = useState(false);
+  const [signwellAPI, setSignwellAPI] = useState<SignwellAPI | null>(null);
   const { toast } = useToast();
+
+  // Initialize Signwell API when config changes
+  useEffect(() => {
+    if (adminConfig.signwellConfig.enabled && adminConfig.signwellConfig.apiKey) {
+      setSignwellAPI(new SignwellAPI({ apiKey: adminConfig.signwellConfig.apiKey }));
+    } else {
+      setSignwellAPI(null);
+    }
+  }, [adminConfig.signwellConfig]);
 
   const pdfGenerator = PDFGenerator.getInstance();
 
@@ -556,7 +628,7 @@ const QuoteCalculator: React.FC = () => {
     });
   };
 
-  const handleGeneratePDF = (showMicrosoftNames: boolean = false) => {
+  const handleGeneratePDF = (documentType: 'order' | 'addendum') => {
     if (quote.items.length === 0) {
       toast({
         title: "No Items",
@@ -566,11 +638,95 @@ const QuoteCalculator: React.FC = () => {
       return;
     }
 
-    pdfGenerator.generateQuotePDF(quote, showMicrosoftNames);
+    const { mspItems, microsoftItems } = separateMicrosoftProducts(quote.items);
+    const itemsToCheck = documentType === 'order' ? mspItems : microsoftItems;
+    
+    if (itemsToCheck.length === 0) {
+      toast({
+        title: "No Items",
+        description: `No ${documentType === 'order' ? 'MSP services' : 'Microsoft products'} found in this quote.`,
+        variant: "destructive"
+      });
+      return;
+    }
+
+    pdfGenerator.generateQuotePDF(quote, documentType, adminConfig);
     toast({
       title: "PDF Generated",
-      description: showMicrosoftNames ? "Microsoft Product Addendum generated." : "Quote PDF generated.",
+      description: documentType === 'order' ? "Order Form generated." : "Microsoft Addendum generated.",
     });
+  };
+
+  const handleSendForSignature = async (documentType: 'order' | 'addendum') => {
+    if (!signwellAPI) {
+      toast({
+        title: "E-Signature Not Configured",
+        description: "Please configure Signwell API in admin settings.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!quote.customerEmail || !quote.customerName) {
+      toast({
+        title: "Missing Customer Information",
+        description: "Please provide customer name and email for e-signature.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      // Generate PDF content as base64
+      const htmlContent = pdfGenerator['generateQuoteHTML'](quote, documentType, adminConfig);
+      const blob = new Blob([htmlContent], { type: 'text/html' });
+      const reader = new FileReader();
+      
+      reader.onload = async () => {
+        const base64Content = reader.result as string;
+        
+        const signwellRequest: SignwellRequest = {
+          name: `${documentType === 'order' ? 'Service Order' : 'Microsoft Addendum'} - ${quote.customerName}`,
+          message: `Please review and sign this ${documentType === 'order' ? 'service order form' : 'Microsoft products addendum'}.`,
+          documents: [{
+            name: `${documentType}-${quote.customerName}.pdf`,
+            content: base64Content.split(',')[1], // Remove data:text/html;base64, prefix
+            fields: SignwellAPI.createQuoteSigningFields()
+          }],
+          recipients: [{
+            name: quote.customerName,
+            email: quote.customerEmail,
+            role: 'signer',
+            order: 1
+          }],
+          options: {
+            webhook_url: adminConfig.signwellConfig.webhookUrl || undefined,
+            test_mode: false
+          }
+        };
+
+        const response = await signwellAPI.createSigningRequest(signwellRequest);
+        
+        toast({
+          title: "Document Sent for Signature",
+          description: `${quote.customerName} will receive an email with the signing link.`,
+        });
+
+        // Optionally open the signing URL
+        if (response.signing_url) {
+          window.open(response.signing_url, '_blank');
+        }
+      };
+      
+      reader.readAsDataURL(blob);
+    } catch (error) {
+      toast({
+        title: "Error Sending Document",
+        description: "Failed to send document for signature. Please try again.",
+        variant: "destructive"
+      });
+      console.error('Signwell error:', error);
+    }
   };
 
   const calculateAdjustedSupport = (basePrice: number) => {
@@ -793,7 +949,7 @@ const QuoteCalculator: React.FC = () => {
               <CardHeader>
                 <CardTitle>Quote Items</CardTitle>
                 <CardDescription>
-                  {quote.items.length} items • Total: ${quote.total.toFixed(2)}
+                  {quote.items.length} items • Total: {formatCurrency(quote.total)}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -839,7 +995,7 @@ const QuoteCalculator: React.FC = () => {
                           <div>
                             <Label>Total</Label>
                             <div className="text-lg font-bold text-primary mt-1">
-                              ${item.total.toFixed(2)}
+                              {formatCurrency(item.total)}
                             </div>
                           </div>
                           <div>
@@ -867,16 +1023,16 @@ const QuoteCalculator: React.FC = () => {
                       <div className="grid grid-cols-3 gap-4 text-right">
                         <div>
                           <div className="text-sm text-muted-foreground">Subtotal</div>
-                          <div className="font-medium">${quote.subtotal.toFixed(2)}</div>
+                          <div className="font-medium">{formatCurrency(quote.subtotal)}</div>
                         </div>
                         <div>
-                          <div className="text-sm text-muted-foreground">Tax (8%)</div>
-                          <div className="font-medium">${quote.tax.toFixed(2)}</div>
+                          <div className="text-sm text-muted-foreground">Tax ({adminConfig.taxRate}%)</div>
+                          <div className="font-medium">{formatCurrency(quote.tax)}</div>
                         </div>
                         <div>
                           <div className="text-sm text-muted-foreground">Total</div>
                           <div className="text-xl font-bold text-primary">
-                            ${quote.total.toFixed(2)}
+                            {formatCurrency(quote.total)}
                           </div>
                         </div>
                       </div>
@@ -896,27 +1052,59 @@ const QuoteCalculator: React.FC = () => {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-3">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       <Button
-                        onClick={() => handleGeneratePDF(false)}
-                        className="flex-1"
+                        onClick={() => handleGeneratePDF('order')}
+                        className="flex items-center gap-2"
                       >
-                        <Download className="h-4 w-4 mr-2" />
-                        Generate MSP Quote
+                        <Download className="h-4 w-4" />
+                        Order Form
                       </Button>
                       <Button
-                        onClick={() => handleGeneratePDF(true)}
+                        onClick={() => handleGeneratePDF('addendum')}
                         variant="outline"
-                        className="flex-1"
+                        className="flex items-center gap-2"
                       >
-                        <Download className="h-4 w-4 mr-2" />
-                        Microsoft Addendum
+                        <Download className="h-4 w-4" />
+                        MS Addendum
                       </Button>
+                      
+                      {signwellAPI && (
+                        <>
+                          <Button
+                            onClick={() => handleSendForSignature('order')}
+                            className="flex items-center gap-2"
+                            variant="secondary"
+                          >
+                            <Signature className="h-4 w-4" />
+                            Sign Order
+                          </Button>
+                          <Button
+                            onClick={() => handleSendForSignature('addendum')}
+                            variant="outline"
+                            className="flex items-center gap-2"
+                          >
+                            <PenTool className="h-4 w-4" />
+                            Sign Addendum
+                          </Button>
+                        </>
+                      )}
+                      
                       <Button
                         onClick={() => dispatch({ type: 'RESET_QUOTE' })}
                         variant="outline"
+                        className="col-span-2 lg:col-span-1"
                       >
-                        Reset
+                        Reset Quote
+                      </Button>
+                      
+                      <Button
+                        onClick={() => setShowAdminSettings(!showAdminSettings)}
+                        variant="ghost"
+                        className="col-span-2 lg:col-span-1 flex items-center gap-2"
+                      >
+                        <Settings className="h-4 w-4" />
+                        Admin Settings
                       </Button>
                     </div>
                   </div>
@@ -925,6 +1113,19 @@ const QuoteCalculator: React.FC = () => {
             </Card>
           </div>
         </div>
+        
+        {/* Admin Settings Panel */}
+        {showAdminSettings && (
+          <div className="mt-6">
+            <AdminSettings 
+              config={adminConfig} 
+              onConfigChange={(newConfig) => {
+                setAdminConfig(newConfig);
+                localStorage.setItem('adminConfig', JSON.stringify(newConfig));
+              }} 
+            />
+          </div>
+        )}
       </div>
     </div>
   );
