@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
+import { escapeHtml, sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
 import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent } from 'lucide-react';
 
 // Types
@@ -282,11 +283,17 @@ class PDFGenerator {
   private generateQuoteHTML(quote: Quote, showMicrosoftNames: boolean): string {
     const productNameHeader = showMicrosoftNames ? 'Microsoft Product' : 'Product';
     
+    // Sanitize all user inputs to prevent XSS
+    const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
+    const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
+    const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
+    const safeNotes = escapeHtml(quote.notes || '');
+    
     return `
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Quote - ${quote.customerName}</title>
+        <title>Quote - ${safeCustomerName}</title>
         <style>
           body { font-family: Arial, sans-serif; margin: 20px; }
           .header { text-align: center; margin-bottom: 30px; }
@@ -305,16 +312,16 @@ class PDFGenerator {
         </div>
         
         <div class="customer-info">
-          <p><strong>Customer:</strong> ${quote.customerName}</p>
-          <p><strong>Email:</strong> ${quote.customerEmail}</p>
-          <p><strong>Date:</strong> ${quote.createdDate}</p>
+          <p><strong>Customer:</strong> ${safeCustomerName}</p>
+          <p><strong>Email:</strong> ${safeCustomerEmail}</p>
+          <p><strong>Date:</strong> ${safeCreatedDate}</p>
         </div>
 
         <table>
           <thead>
             <tr>
               <th>Category</th>
-              <th>${productNameHeader}</th>
+              <th>${escapeHtml(productNameHeader)}</th>
               <th>Quantity</th>
               <th>Unit Price</th>
               <th>Total</th>
@@ -323,26 +330,26 @@ class PDFGenerator {
           <tbody>
             ${quote.items.map(item => `
               <tr>
-                <td>${item.category}</td>
-                <td>${showMicrosoftNames ? (item.microsoftName || item.productName) : item.productName}</td>
-                <td>${item.quantity}</td>
-                <td>$${item.unitPrice.toFixed(2)}</td>
-                <td>$${item.total.toFixed(2)}</td>
+                <td>${escapeHtml(item.category || '')}</td>
+                <td>${escapeHtml(showMicrosoftNames ? (item.microsoftName || item.productName) : item.productName)}</td>
+                <td>${validateNumericInput(item.quantity, 1)}</td>
+                <td>$${validateNumericInput(item.unitPrice, 0).toFixed(2)}</td>
+                <td>$${validateNumericInput(item.total, 0).toFixed(2)}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
 
         <div class="total-section">
-          <p><strong>Subtotal: $${quote.subtotal.toFixed(2)}</strong></p>
-          <p><strong>Tax: $${quote.tax.toFixed(2)}</strong></p>
-          <p><strong>Total: $${quote.total.toFixed(2)}</strong></p>
+          <p><strong>Subtotal: $${validateNumericInput(quote.subtotal, 0).toFixed(2)}</strong></p>
+          <p><strong>Tax: $${validateNumericInput(quote.tax, 0).toFixed(2)}</strong></p>
+          <p><strong>Total: $${validateNumericInput(quote.total, 0).toFixed(2)}</strong></p>
         </div>
 
-        ${quote.notes ? `
+        ${safeNotes ? `
           <div class="notes">
             <h3>Notes:</h3>
-            <p>${quote.notes}</p>
+            <p>${safeNotes}</p>
           </div>
         ` : ''}
       </body>
@@ -408,7 +415,13 @@ const QuoteCalculator: React.FC = () => {
   };
 
   const handleAddItem = () => {
-    if (!newItem.category || !newItem.productName || newItem.unitPrice <= 0) {
+    const sanitizedProductName = sanitizeInput(newItem.productName);
+    const sanitizedMicrosoftName = sanitizeInput(newItem.microsoftName);
+    const sanitizedDescription = sanitizeInput(newItem.description);
+    const validatedQuantity = validateNumericInput(newItem.quantity, 1);
+    const validatedUnitPrice = validateNumericInput(newItem.unitPrice, 0);
+    
+    if (!newItem.category || !sanitizedProductName || validatedUnitPrice <= 0) {
       toast({
         title: "Invalid Item",
         description: "Please fill in all required fields with valid values.",
@@ -419,8 +432,13 @@ const QuoteCalculator: React.FC = () => {
 
     const item: QuoteItem = {
       id: Math.random().toString(36).substr(2, 9),
-      ...newItem,
-      total: newItem.quantity * newItem.unitPrice
+      category: newItem.category,
+      productName: sanitizedProductName,
+      microsoftName: sanitizedMicrosoftName,
+      quantity: validatedQuantity,
+      unitPrice: validatedUnitPrice,
+      total: validatedQuantity * validatedUnitPrice,
+      description: sanitizedDescription
     };
 
     dispatch({ type: 'ADD_ITEM', payload: item });
@@ -545,10 +563,13 @@ const QuoteCalculator: React.FC = () => {
                   <Input
                     id="customerName"
                     value={quote.customerName}
-                    onChange={(e) => dispatch({ 
-                      type: 'SET_CUSTOMER_INFO', 
-                      payload: { name: e.target.value, email: quote.customerEmail } 
-                    })}
+                    onChange={(e) => {
+                      const sanitizedName = sanitizeInput(e.target.value);
+                      dispatch({ 
+                        type: 'SET_CUSTOMER_INFO', 
+                        payload: { name: sanitizedName, email: quote.customerEmail } 
+                      });
+                    }}
                     placeholder="Enter customer name"
                   />
                 </div>
@@ -558,10 +579,21 @@ const QuoteCalculator: React.FC = () => {
                     id="customerEmail"
                     type="email"
                     value={quote.customerEmail}
-                    onChange={(e) => dispatch({ 
-                      type: 'SET_CUSTOMER_INFO', 
-                      payload: { name: quote.customerName, email: e.target.value } 
-                    })}
+                    onChange={(e) => {
+                      const sanitizedEmail = sanitizeInput(e.target.value);
+                      if (sanitizedEmail && !validateEmail(sanitizedEmail)) {
+                        toast({
+                          title: "Invalid Email",
+                          description: "Please enter a valid email address.",
+                          variant: "destructive"
+                        });
+                        return;
+                      }
+                      dispatch({ 
+                        type: 'SET_CUSTOMER_INFO', 
+                        payload: { name: quote.customerName, email: sanitizedEmail } 
+                      });
+                    }}
                     placeholder="customer@company.com"
                   />
                 </div>
@@ -624,7 +656,7 @@ const QuoteCalculator: React.FC = () => {
                     <Input
                       id="productName"
                       value={newItem.productName}
-                      onChange={(e) => setNewItem({ ...newItem, productName: e.target.value })}
+                      onChange={(e) => setNewItem({ ...newItem, productName: sanitizeInput(e.target.value) })}
                       placeholder="Product name"
                     />
                   </div>
@@ -633,7 +665,7 @@ const QuoteCalculator: React.FC = () => {
                     <Input
                       id="microsoftName"
                       value={newItem.microsoftName}
-                      onChange={(e) => setNewItem({ ...newItem, microsoftName: e.target.value })}
+                      onChange={(e) => setNewItem({ ...newItem, microsoftName: sanitizeInput(e.target.value) })}
                       placeholder="Microsoft equivalent (optional)"
                     />
                   </div>
@@ -663,7 +695,7 @@ const QuoteCalculator: React.FC = () => {
                     <Input
                       id="description"
                       value={newItem.description}
-                      onChange={(e) => setNewItem({ ...newItem, description: e.target.value })}
+                      onChange={(e) => setNewItem({ ...newItem, description: sanitizeInput(e.target.value) })}
                       placeholder="Optional description"
                     />
                   </div>
@@ -774,7 +806,7 @@ const QuoteCalculator: React.FC = () => {
                       <Textarea
                         id="notes"
                         value={quote.notes}
-                        onChange={(e) => dispatch({ type: 'SET_NOTES', payload: e.target.value })}
+                        onChange={(e) => dispatch({ type: 'SET_NOTES', payload: sanitizeInput(e.target.value) })}
                         placeholder="Add any additional notes for this quote..."
                         className="mt-2"
                         rows={3}

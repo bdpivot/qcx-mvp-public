@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { safeJsonParse, sanitizeInput, validateApiKey } from "@/lib/security";
 
 interface BrandingSettings {
   companyName: string;
@@ -27,16 +28,42 @@ export const BrandingCustomizer = () => {
   useEffect(() => {
     const savedSettings = localStorage.getItem("qcx-branding");
     if (savedSettings) {
-      setSettings(JSON.parse(savedSettings));
+      const defaultSettings = {
+        companyName: "QCX MVP",
+        companyLogo: "",
+        primaryColor: "#2563eb",
+        secondaryColor: "#1e40af",
+        signwellApiKey: "",
+      };
+      setSettings(safeJsonParse(savedSettings, defaultSettings));
     }
   }, []);
 
   const handleSave = () => {
-    localStorage.setItem("qcx-branding", JSON.stringify(settings));
+    // Validate API key if provided
+    if (settings.signwellApiKey && !validateApiKey(settings.signwellApiKey)) {
+      toast({
+        title: "Invalid API Key",
+        description: "Please check your Signwell API key format.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Sanitize settings before saving
+    const sanitizedSettings = {
+      companyName: sanitizeInput(settings.companyName),
+      companyLogo: sanitizeInput(settings.companyLogo),
+      primaryColor: settings.primaryColor,
+      secondaryColor: settings.secondaryColor,
+      signwellApiKey: settings.signwellApiKey
+    };
+
+    localStorage.setItem("qcx-branding", JSON.stringify(sanitizedSettings));
     
     // Apply custom CSS variables for theming
     const root = document.documentElement;
-    root.style.setProperty("--primary", settings.primaryColor);
+    root.style.setProperty("--primary", sanitizedSettings.primaryColor);
     root.style.setProperty("--primary-foreground", "#ffffff");
     
     toast({
@@ -46,7 +73,12 @@ export const BrandingCustomizer = () => {
   };
 
   const handleInputChange = (field: keyof BrandingSettings, value: string) => {
-    setSettings(prev => ({ ...prev, [field]: value }));
+    // Sanitize input on change for text fields
+    const sanitizedValue = field === 'primaryColor' || field === 'secondaryColor' 
+      ? value 
+      : sanitizeInput(value);
+    
+    setSettings(prev => ({ ...prev, [field]: sanitizedValue }));
   };
 
   return (
@@ -157,6 +189,12 @@ export const BrandingCustomizer = () => {
                 <p className="text-sm text-muted-foreground">
                   Get your API key from <a href="https://www.signwell.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Signwell Dashboard</a>
                 </p>
+                <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mt-2">
+                  <p className="text-sm text-amber-800">
+                    <strong>Security Note:</strong> API keys are stored in your browser's local storage. 
+                    For production use, consider using a secure backend integration.
+                  </p>
+                </div>
               </div>
 
               <Button onClick={handleSave} className="w-full">

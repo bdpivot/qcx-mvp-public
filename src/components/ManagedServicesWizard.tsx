@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
 import { 
   ChevronRight, 
   ChevronLeft, 
@@ -366,11 +367,34 @@ export function ManagedServicesWizard() {
   ];
 
   const handleInputChange = (field: keyof ManagedServiceInputs, value: any) => {
-    dispatch({ type: 'UPDATE_INPUTS', payload: { [field]: value } });
+    let sanitizedValue = value;
+    
+    // Sanitize based on field type
+    if (field === 'customerName' || field === 'customerEmail') {
+      sanitizedValue = sanitizeInput(value);
+      
+      // Additional email validation
+      if (field === 'customerEmail' && sanitizedValue && !validateEmail(sanitizedValue)) {
+        toast({
+          title: "Invalid Email",
+          description: "Please enter a valid email address.",
+          variant: "destructive"
+        });
+        return;
+      }
+    } else if (typeof value === 'number') {
+      sanitizedValue = validateNumericInput(value, 0, 10000);
+    }
+    
+    dispatch({ type: 'UPDATE_INPUTS', payload: { [field]: sanitizedValue } });
   };
 
   const addCustomItem = () => {
-    if (!customItem.service || customItem.unitPrice <= 0) {
+    const sanitizedService = sanitizeInput(customItem.service);
+    const sanitizedDescription = sanitizeInput(customItem.description);
+    const sanitizedCategory = sanitizeInput(customItem.category);
+    
+    if (!sanitizedService || customItem.unitPrice <= 0) {
       toast({
         title: "Invalid Item",
         description: "Please provide a service name and valid price.",
@@ -381,12 +405,12 @@ export function ManagedServicesWizard() {
 
     const newItem: ManagedServiceItem = {
       id: `custom-${Date.now()}`,
-      category: customItem.category,
-      service: customItem.service,
-      description: customItem.description,
-      quantity: customItem.quantity,
-      unitPrice: customItem.unitPrice,
-      total: customItem.quantity * customItem.unitPrice,
+      category: sanitizedCategory,
+      service: sanitizedService,
+      description: sanitizedDescription,
+      quantity: validateNumericInput(customItem.quantity, 1),
+      unitPrice: validateNumericInput(customItem.unitPrice, 0),
+      total: validateNumericInput(customItem.quantity, 1) * validateNumericInput(customItem.unitPrice, 0),
       isCustom: true
     };
 
