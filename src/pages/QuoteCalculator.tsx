@@ -20,8 +20,13 @@ interface QuoteItem {
   microsoftName?: string;
   quantity: number;
   unitPrice: number;
+  unitCost?: number;
   total: number;
   description?: string;
+  primaryVendor?: string;
+  pricingModel?: string;
+  isManaged?: boolean;
+  isProduct?: boolean;
 }
 
 interface QuoteTemplate {
@@ -155,110 +160,187 @@ function quoteReducer(state: Quote, action: QuoteAction): Quote {
 // Quick Quote Templates
 const quoteTemplates: QuoteTemplate[] = [
   {
-    id: 'template-20user',
-    name: '20 User Network Package',
-    description: 'Complete network solution for 20 users with mailboxes, devices, and support',
+    id: 'template-managed-complete',
+    name: 'Complete Managed Services Package',
+    description: 'Full managed IT services with Complete Care and Core Protection',
     defaultValues: {
-      users: 20,
-      mailboxes: 22,
-      devices: 25,
+      users: 25,
+      mailboxes: 25,
+      devices: 30,
+      sites: 1,
+      lightUserPercent: 20
+    },
+    items: [
+      {
+        category: 'Managed Services',
+        productName: 'Complete Care - Fully Managed IT Services',
+        quantity: 25,
+        unitPrice: 106.15,
+        unitCost: 0,
+        description: 'IT administration, help desk, virtual CIO, system monitoring, and cybersecurity',
+        primaryVendor: 'Coopsys',
+        pricingModel: 'per user',
+        isManaged: true
+      },
+      {
+        category: 'Security',
+        productName: 'Core Protection Suite',
+        quantity: 30,
+        unitPrice: 16.00,
+        unitCost: 7.25,
+        description: 'Remote support and monitoring agent',
+        primaryVendor: 'Multiple',
+        pricingModel: 'per device',
+        isManaged: true
+      },
+      {
+        category: 'Email Security',
+        productName: 'Email Security',
+        quantity: 25,
+        unitPrice: 5.00,
+        unitCost: 2.48,
+        description: 'Spam protection, AV, Encryption, 10 year retention',
+        primaryVendor: 'Proofpoint',
+        pricingModel: 'per mailbox',
+        isManaged: true
+      },
+      {
+        category: 'Microsoft 365',
+        productName: 'Microsoft 365 Business Premium',
+        quantity: 25,
+        unitPrice: 26.40,
+        unitCost: 21.12,
+        description: 'Complete productivity suite',
+        primaryVendor: 'Office 365',
+        pricingModel: 'per mailbox',
+        isProduct: true
+      }
+    ]
+  },
+  {
+    id: 'template-security-focused',
+    name: 'Enhanced Security Package',
+    description: 'Security-focused package with Core Protection and advanced features',
+    defaultValues: {
+      users: 50,
+      mailboxes: 50,
+      devices: 60,
+      sites: 2,
+      lightUserPercent: 15
+    },
+    items: [
+      {
+        category: 'Security',
+        productName: 'Core Protection Suite',
+        quantity: 60,
+        unitPrice: 16.00,
+        unitCost: 7.25,
+        description: 'Complete endpoint protection',
+        primaryVendor: 'Multiple',
+        pricingModel: 'per device',
+        isManaged: true
+      },
+      {
+        category: 'Security',
+        productName: 'Endpoint Detection and Response',
+        quantity: 60,
+        unitPrice: 6.00,
+        unitCost: 3.50,
+        description: 'Advanced threat detection',
+        primaryVendor: 'CW/SentinelOne',
+        pricingModel: 'per device',
+        isManaged: true
+      },
+      {
+        category: 'Training',
+        productName: 'SAFE - Security Awareness Training',
+        quantity: 50,
+        unitPrice: 1.60,
+        unitCost: 0.79,
+        description: 'User security training',
+        primaryVendor: 'KnowBe4',
+        pricingModel: 'per user',
+        isManaged: true
+      },
+      {
+        category: 'Security',
+        productName: 'Dark Web Scanning',
+        quantity: 2,
+        unitPrice: 55.00,
+        unitCost: 27.27,
+        description: 'Domain monitoring',
+        primaryVendor: 'Darkweb',
+        pricingModel: 'per domain',
+        isManaged: true
+      },
+      {
+        category: 'Access Management',
+        productName: 'Multi-Factor Authentication (Duo MFA)',
+        quantity: 50,
+        unitPrice: 4.00,
+        unitCost: 2.40,
+        description: 'Enhanced access security',
+        primaryVendor: 'Duo',
+        pricingModel: 'per user',
+        isManaged: true
+      }
+    ]
+  },
+  {
+    id: 'template-microsoft365',
+    name: 'Microsoft 365 Enterprise Package',
+    description: 'Complete Microsoft 365 solution with various license types',
+    defaultValues: {
+      users: 75,
+      mailboxes: 75,
+      devices: 75,
       sites: 1,
       lightUserPercent: 30
     },
     items: [
       {
-        category: 'Licensing',
-        productName: 'Enterprise User License',
-        microsoftName: 'Microsoft 365 Business Premium',
-        quantity: 20,
-        unitPrice: 22.00,
-        description: 'Per user monthly license'
-      },
-      {
-        category: 'Email',
-        productName: 'Secure Email (50GB)',
-        microsoftName: 'Exchange Online Plan 2',
-        quantity: 22,
-        unitPrice: 8.00,
-        description: 'Mailbox with 50GB storage'
-      },
-      {
-        category: 'Security',
-        productName: 'Endpoint Protection',
-        microsoftName: 'Microsoft Defender for Business',
-        quantity: 25,
-        unitPrice: 3.00,
-        description: 'Device protection and monitoring'
-      },
-      {
-        category: 'Support',
-        productName: 'Premium Support',
-        microsoftName: 'Microsoft Premier Support',
-        quantity: 1,
-        unitPrice: 250.00,
-        description: 'Monthly support package'
-      },
-      {
-        category: 'Infrastructure',
-        productName: 'Site Management',
-        microsoftName: 'Azure Site Recovery',
-        quantity: 1,
-        unitPrice: 150.00,
-        description: 'Site monitoring and management'
-      }
-    ]
-  },
-  {
-    id: 'template-50user',
-    name: '50 User Enterprise Package',
-    description: 'Enterprise solution for 50 users with advanced features',
-    defaultValues: {
-      users: 50,
-      mailboxes: 55,
-      devices: 60,
-      sites: 2,
-      lightUserPercent: 25
-    },
-    items: [
-      {
-        category: 'Licensing',
-        productName: 'Enterprise User License',
-        microsoftName: 'Microsoft 365 E3',
+        category: 'Microsoft 365',
+        productName: 'Microsoft 365 E3',
         quantity: 50,
-        unitPrice: 32.00,
-        description: 'Per user monthly license'
+        unitPrice: 43.20,
+        unitCost: 34.56,
+        description: 'Enterprise productivity suite',
+        primaryVendor: 'Office 365',
+        pricingModel: 'per mailbox',
+        isProduct: true
       },
       {
-        category: 'Email',
-        productName: 'Secure Email (100GB)',
-        microsoftName: 'Exchange Online Plan 2',
-        quantity: 55,
-        unitPrice: 12.00,
-        description: 'Mailbox with 100GB storage'
+        category: 'Microsoft 365',
+        productName: 'Microsoft 365 Business Premium',
+        quantity: 25,
+        unitPrice: 26.40,
+        unitCost: 21.12,
+        description: 'Business productivity suite',
+        primaryVendor: 'Office 365',
+        pricingModel: 'per mailbox',
+        isProduct: true
       },
       {
-        category: 'Security',
-        productName: 'Advanced Security Suite',
-        microsoftName: 'Microsoft 365 E5 Security',
-        quantity: 60,
-        unitPrice: 12.00,
-        description: 'Advanced threat protection'
+        category: 'Backup',
+        productName: 'Backup for Office 365',
+        quantity: 75,
+        unitPrice: 6.00,
+        unitCost: 2.93,
+        description: 'Office 365 data protection',
+        primaryVendor: 'Skykick',
+        pricingModel: 'per mailbox',
+        isManaged: true
       },
       {
-        category: 'Support',
-        productName: 'Enterprise Support',
-        microsoftName: 'Microsoft Premier Support',
-        quantity: 1,
-        unitPrice: 750.00,
-        description: 'Premium enterprise support'
-      },
-      {
-        category: 'Infrastructure',
-        productName: 'Multi-Site Management',
-        microsoftName: 'Azure Site Recovery Premium',
-        quantity: 2,
-        unitPrice: 300.00,
-        description: 'Multi-site monitoring and DR'
+        category: 'Email Signatures',
+        productName: 'Custom Signature for Office 365 - Pro',
+        quantity: 75,
+        unitPrice: 3.29,
+        unitCost: 1.66,
+        description: 'Professional email signatures',
+        primaryVendor: 'Exclaimer',
+        pricingModel: 'per mailbox',
+        isProduct: true
       }
     ]
   }
