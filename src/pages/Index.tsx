@@ -14,7 +14,7 @@ const Index = () => {
               <div className="h-8 w-8 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center">
                 <Calculator className="h-4 w-4 text-primary-foreground" />
               </div>
-              <h1 className="text-xl font-bold">QCX - Nashali</h1>
+              <h1 className="text-xl font-bold">QCX MVP</h1>
             </div>
             <Button asChild>
               <Link to="/quotes">Start Quoting</Link>
@@ -106,7 +106,7 @@ const Index = () => {
         <div className="bg-gradient-to-r from-primary/10 to-primary-glow/10 rounded-2xl p-8 text-center">
           <h2 className="text-3xl font-bold mb-4">Ready to streamline your quoting process?</h2>
           <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
-            Join businesses using QCX-Nashali to create professional quotes, manage templates, 
+            Join businesses using QCX MVP to create professional quotes, manage templates, 
             and close deals faster with our comprehensive business management system.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -118,6 +118,11 @@ const Index = () => {
             <Button asChild variant="outline" size="lg" className="text-lg px-8 py-6">
               <Link to="/managed-services" className="flex items-center gap-2">
                 Managed Services Wizard <ArrowRight className="h-5 w-5" />
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg" className="text-lg px-8 py-6">
+              <Link to="/settings" className="flex items-center gap-2">
+                Branding & Settings <ArrowRight className="h-5 w-5" />
               </Link>
             </Button>
           </div>
@@ -132,7 +137,7 @@ const Index = () => {
               <div className="h-6 w-6 bg-gradient-to-r from-primary to-primary-glow rounded flex items-center justify-center">
                 <Calculator className="h-3 w-3 text-primary-foreground" />
               </div>
-              <span className="font-medium">QCX - Nashali</span>
+              <span className="font-medium">QCX MVP</span>
             </div>
             <p className="text-sm text-muted-foreground">
               Professional quote management system
