@@ -55,7 +55,7 @@ const Index = () => {
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li>• Pre-configured network packages</li>
                 <li>• Dynamic pricing calculations</li>
-                <li>• NOAH and Microsoft product views</li>
+                <li>• MSP and Microsoft product views</li>
                 <li>• Automated PDF generation</li>
               </ul>
             </CardContent>

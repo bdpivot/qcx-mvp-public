@@ -429,10 +429,10 @@ export function ManagedServicesWizard() {
     });
   };
 
-  const generateNoahQuote = () => {
-    // Implementation for NOAH quote generation
+  const generateManagedQuote = () => {
+    // Implementation for managed services quote generation
     toast({
-      title: "NOAH Quote Generated",
+      title: "Managed Services Quote Generated",
       description: "Managed services quote has been generated successfully."
     });
   };
@@ -466,7 +466,7 @@ export function ManagedServicesWizard() {
           Managed Services Quote Wizard
         </h1>
         <p className="text-muted-foreground">
-          Create comprehensive NOAH managed services quotes with Microsoft licensing addendum
+          Create comprehensive managed services quotes with Microsoft licensing addendum
         </p>
       </div>
 
@@ -800,14 +800,14 @@ export function ManagedServicesWizard() {
               <div className="space-y-2">
                 <h3 className="text-2xl font-bold">Quote Ready for Generation</h3>
                 <p className="text-muted-foreground">
-                  Generate your NOAH managed services quote and Microsoft licensing addendum
+                  Generate your managed services quote and Microsoft licensing addendum
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
                 <Card className="p-6">
                   <CardHeader className="pb-4">
-                    <CardTitle className="text-lg">NOAH Managed Services Quote</CardTitle>
+                    <CardTitle className="text-lg">Managed Services Quote</CardTitle>
                     <CardDescription>
                       Complete managed services proposal
                     </CardDescription>
@@ -821,9 +821,9 @@ export function ManagedServicesWizard() {
                         ${quote.pricePerUser.toFixed(2)} per user/month
                       </div>
                     )}
-                    <Button onClick={generateNoahQuote} className="w-full">
+                    <Button onClick={generateManagedQuote} className="w-full">
                       <Download className="w-4 h-4 mr-2" />
-                      Generate NOAH Quote
+                      Generate Managed Services Quote
                     </Button>
                   </CardContent>
                 </Card>

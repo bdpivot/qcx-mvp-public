@@ -168,7 +168,7 @@ const quoteTemplates: QuoteTemplate[] = [
     items: [
       {
         category: 'Licensing',
-        productName: 'NOAH Enterprise User License',
+        productName: 'Enterprise User License',
         microsoftName: 'Microsoft 365 Business Premium',
         quantity: 20,
         unitPrice: 22.00,
@@ -176,7 +176,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Email',
-        productName: 'NOAH Secure Email (50GB)',
+        productName: 'Secure Email (50GB)',
         microsoftName: 'Exchange Online Plan 2',
         quantity: 22,
         unitPrice: 8.00,
@@ -184,7 +184,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Security',
-        productName: 'NOAH Endpoint Protection',
+        productName: 'Endpoint Protection',
         microsoftName: 'Microsoft Defender for Business',
         quantity: 25,
         unitPrice: 3.00,
@@ -192,7 +192,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Support',
-        productName: 'NOAH Premium Support',
+        productName: 'Premium Support',
         microsoftName: 'Microsoft Premier Support',
         quantity: 1,
         unitPrice: 250.00,
@@ -200,7 +200,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Infrastructure',
-        productName: 'NOAH Site Management',
+        productName: 'Site Management',
         microsoftName: 'Azure Site Recovery',
         quantity: 1,
         unitPrice: 150.00,
@@ -222,7 +222,7 @@ const quoteTemplates: QuoteTemplate[] = [
     items: [
       {
         category: 'Licensing',
-        productName: 'NOAH Enterprise User License',
+        productName: 'Enterprise User License',
         microsoftName: 'Microsoft 365 E3',
         quantity: 50,
         unitPrice: 32.00,
@@ -230,7 +230,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Email',
-        productName: 'NOAH Secure Email (100GB)',
+        productName: 'Secure Email (100GB)',
         microsoftName: 'Exchange Online Plan 2',
         quantity: 55,
         unitPrice: 12.00,
@@ -238,7 +238,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Security',
-        productName: 'NOAH Advanced Security Suite',
+        productName: 'Advanced Security Suite',
         microsoftName: 'Microsoft 365 E5 Security',
         quantity: 60,
         unitPrice: 12.00,
@@ -246,7 +246,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Support',
-        productName: 'NOAH Enterprise Support',
+        productName: 'Enterprise Support',
         microsoftName: 'Microsoft Premier Support',
         quantity: 1,
         unitPrice: 750.00,
@@ -254,7 +254,7 @@ const quoteTemplates: QuoteTemplate[] = [
       },
       {
         category: 'Infrastructure',
-        productName: 'NOAH Multi-Site Management',
+        productName: 'Multi-Site Management',
         microsoftName: 'Azure Site Recovery Premium',
         quantity: 2,
         unitPrice: 300.00,
@@ -307,7 +307,7 @@ class PDFGenerator {
       </head>
       <body>
         <div class="header">
-          <h1>NOAH Technology Solutions</h1>
+          <h1>MSP Technology Solutions</h1>
           <h2>Quote Proposal</h2>
         </div>
         
@@ -501,7 +501,7 @@ const QuoteCalculator: React.FC = () => {
       <div className="max-w-7xl mx-auto">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-primary-glow bg-clip-text text-transparent mb-2">
-            NOAH Quote Calculator
+            MSP Quote Calculator
           </h1>
           <p className="text-muted-foreground">Professional quote generation system</p>
         </div>
@@ -652,7 +652,7 @@ const QuoteCalculator: React.FC = () => {
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="productName">NOAH Product Name</Label>
+                    <Label htmlFor="productName">Product Name</Label>
                     <Input
                       id="productName"
                       value={newItem.productName}
@@ -820,7 +820,7 @@ const QuoteCalculator: React.FC = () => {
                         className="flex-1"
                       >
                         <Download className="h-4 w-4 mr-2" />
-                        Generate NOAH Quote
+                        Generate MSP Quote
                       </Button>
                       <Button
                         onClick={() => handleGeneratePDF(true)}
