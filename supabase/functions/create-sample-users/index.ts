@@ -1,3 +1,4 @@
+
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const corsHeaders = {
@@ -45,16 +46,34 @@ Deno.serve(async (req) => {
   try {
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false
+        }
+      }
     )
 
+    console.log('Creating sample users...');
     const results = [];
 
     for (const user of sampleUsers) {
-      // Check if user already exists
-      const { data: existingUser } = await supabaseClient.auth.admin.getUserByEmail(user.email);
+      console.log(`Processing user: ${user.email}`);
       
-      if (existingUser.user) {
+      // Check if user already exists by trying to get user by email
+      const { data: existingUsers, error: listError } = await supabaseClient.auth.admin.listUsers();
+      
+      if (listError) {
+        console.error('Error listing users:', listError);
+        results.push({ email: user.email, status: 'error', error: listError.message });
+        continue;
+      }
+
+      const existingUser = existingUsers.users.find(u => u.email === user.email);
+      
+      if (existingUser) {
+        console.log(`User ${user.email} already exists`);
         results.push({ email: user.email, status: 'already_exists' });
         continue;
       }
@@ -70,9 +89,12 @@ Deno.serve(async (req) => {
       });
 
       if (authError) {
+        console.error('Error creating user:', authError);
         results.push({ email: user.email, status: 'error', error: authError.message });
         continue;
       }
+
+      console.log(`Created auth user: ${user.email}`);
 
       // Update the profile with role and company
       const { error: profileError } = await supabaseClient
@@ -85,11 +107,15 @@ Deno.serve(async (req) => {
         .eq('user_id', authUser.user.id);
 
       if (profileError) {
+        console.error('Error updating profile:', profileError);
         results.push({ email: user.email, status: 'profile_error', error: profileError.message });
       } else {
+        console.log(`Updated profile for: ${user.email}`);
         results.push({ email: user.email, status: 'created', role: user.role });
       }
     }
+
+    console.log('Sample users creation completed:', results);
 
     return new Response(
       JSON.stringify({ results }),
@@ -99,6 +125,7 @@ Deno.serve(async (req) => {
       },
     )
   } catch (error) {
+    console.error('Edge function error:', error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {
