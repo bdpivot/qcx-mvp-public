@@ -58,16 +58,16 @@ Deno.serve(async (req) => {
     console.log('Creating sample users...');
     const results = [];
 
-    // First, clear any existing sample users to start fresh
+    // Clear ALL existing users first (for demo purposes)
+    console.log('Clearing all existing users...');
     const { data: existingUsers } = await supabaseClient.auth.admin.listUsers();
-    const sampleEmails = sampleUsers.map(u => u.email);
     
     for (const existingUser of existingUsers.users) {
-      if (sampleEmails.includes(existingUser.email)) {
-        console.log(`Deleting existing user: ${existingUser.email}`);
-        await supabaseClient.auth.admin.deleteUser(existingUser.id);
-      }
+      console.log(`Deleting user: ${existingUser.email}`);
+      await supabaseClient.auth.admin.deleteUser(existingUser.id);
     }
+    
+    console.log('All users cleared, creating sample users...');
 
     for (const user of sampleUsers) {
       console.log(`Creating user: ${user.email}`);
