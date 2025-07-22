@@ -58,25 +58,19 @@ Deno.serve(async (req) => {
     console.log('Creating sample users...');
     const results = [];
 
-    for (const user of sampleUsers) {
-      console.log(`Processing user: ${user.email}`);
-      
-      // Check if user already exists by trying to get user by email
-      const { data: existingUsers, error: listError } = await supabaseClient.auth.admin.listUsers();
-      
-      if (listError) {
-        console.error('Error listing users:', listError);
-        results.push({ email: user.email, status: 'error', error: listError.message });
-        continue;
+    // First, clear any existing sample users to start fresh
+    const { data: existingUsers } = await supabaseClient.auth.admin.listUsers();
+    const sampleEmails = sampleUsers.map(u => u.email);
+    
+    for (const existingUser of existingUsers.users) {
+      if (sampleEmails.includes(existingUser.email)) {
+        console.log(`Deleting existing user: ${existingUser.email}`);
+        await supabaseClient.auth.admin.deleteUser(existingUser.id);
       }
+    }
 
-      const existingUser = existingUsers.users.find(u => u.email === user.email);
-      
-      if (existingUser) {
-        console.log(`User ${user.email} already exists`);
-        results.push({ email: user.email, status: 'already_exists' });
-        continue;
-      }
+    for (const user of sampleUsers) {
+      console.log(`Creating user: ${user.email}`);
 
       // Create the user
       const { data: authUser, error: authError } = await supabaseClient.auth.admin.createUser({
