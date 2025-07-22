@@ -2,8 +2,33 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calculator, FileText, Users, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
 
 const Index = () => {
+  const { profile, loading } = useAuth();
+
+  useEffect(() => {
+    if (!loading && profile) {
+      // Redirect authenticated users to their dashboard
+      const dashboardUrl = `/dashboard/${profile.role}`;
+      window.location.href = dashboardUrl;
+    }
+  }, [profile, loading]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  // Only show landing page to unauthenticated users
+  if (profile) {
+    return null; // Will redirect in useEffect
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
       {/* Header */}

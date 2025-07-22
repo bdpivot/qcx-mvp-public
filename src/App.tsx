@@ -10,6 +10,9 @@ import QuoteCalculator from "./pages/QuoteCalculator";
 import { ManagedServicesWizard } from "./components/ManagedServicesWizard";
 import { BrandingCustomizer } from "./components/BrandingCustomizer";
 import { AdminPanel } from "./components/AdminPanel";
+import AdminDashboard from "./pages/AdminDashboard";
+import RepDashboard from "./pages/RepDashboard";
+import CustomerDashboard from "./pages/CustomerDashboard";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -24,6 +27,9 @@ const App = () => (
           <AuthLayout>
             <Routes>
               <Route path="/" element={<Index />} />
+              <Route path="/dashboard/admin" element={<AdminDashboard />} />
+              <Route path="/dashboard/rep" element={<RepDashboard />} />
+              <Route path="/dashboard/customer" element={<CustomerDashboard />} />
               <Route path="/quotes" element={<QuoteCalculator />} />
               <Route path="/managed-services" element={<ManagedServicesWizard />} />
               <Route path="/settings" element={<BrandingCustomizer />} />
