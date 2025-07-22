@@ -44,6 +44,33 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Security check: Verify authorization header
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader) {
+      return new Response(
+        JSON.stringify({ error: 'Authorization header required' }),
+        { 
+          status: 401, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      );
+    }
+
+    // Additional security: Only allow in development environments
+    const isDevelopment = Deno.env.get('ENVIRONMENT') === 'development' || 
+                         Deno.env.get('SUPABASE_URL')?.includes('localhost');
+    
+    if (!isDevelopment) {
+      console.log('Sample user creation blocked in production environment');
+      return new Response(
+        JSON.stringify({ error: 'Sample user creation is only allowed in development environments' }),
+        { 
+          status: 403, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      );
+    }
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -58,16 +85,9 @@ Deno.serve(async (req) => {
     console.log('Creating sample users...');
     const results = [];
 
-    // Clear ALL existing users first (for demo purposes)
-    console.log('Clearing all existing users...');
-    const { data: existingUsers } = await supabaseClient.auth.admin.listUsers();
-    
-    for (const existingUser of existingUsers.users) {
-      console.log(`Deleting user: ${existingUser.email}`);
-      await supabaseClient.auth.admin.deleteUser(existingUser.id);
-    }
-    
-    console.log('All users cleared, creating sample users...');
+    // SECURITY: Removed dangerous "delete all users" functionality
+    // Only create sample users if they don't already exist
+    console.log('Checking for existing sample users...');
 
     for (const user of sampleUsers) {
       console.log(`Creating user: ${user.email}`);

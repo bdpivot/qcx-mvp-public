@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "./hooks/useAuth";
 import { AuthLayout } from "./components/AuthLayout";
+import { ProtectedRoute } from "./components/ProtectedRoute";
 import Index from "./pages/Index";
 import QuoteCalculator from "./pages/QuoteCalculator";
 import { ManagedServicesWizard } from "./components/ManagedServicesWizard";
@@ -27,13 +28,41 @@ const App = () => (
           <AuthLayout>
             <Routes>
               <Route path="/" element={<Index />} />
-              <Route path="/dashboard/admin" element={<AdminDashboard />} />
-              <Route path="/dashboard/rep" element={<RepDashboard />} />
-              <Route path="/dashboard/customer" element={<CustomerDashboard />} />
-              <Route path="/quotes" element={<QuoteCalculator />} />
-              <Route path="/managed-services" element={<ManagedServicesWizard />} />
-              <Route path="/settings" element={<BrandingCustomizer />} />
-              <Route path="/admin" element={<AdminPanel />} />
+              <Route path="/dashboard/admin" element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/dashboard/rep" element={
+                <ProtectedRoute requiredRole="rep">
+                  <RepDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/dashboard/customer" element={
+                <ProtectedRoute requiredRole="customer">
+                  <CustomerDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/quotes" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <QuoteCalculator />
+                </ProtectedRoute>
+              } />
+              <Route path="/managed-services" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <ManagedServicesWizard />
+                </ProtectedRoute>
+              } />
+              <Route path="/settings" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <BrandingCustomizer />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin" element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminPanel />
+                </ProtectedRoute>
+              } />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
