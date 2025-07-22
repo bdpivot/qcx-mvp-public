@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { User, Session } from "@supabase/supabase-js";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -12,7 +12,9 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ children }: AuthLayoutProps) {
-  const { user, loading } = useAuth();
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,6 +22,26 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const [authLoading, setAuthLoading] = useState(false);
   const [creatingUsers, setCreatingUsers] = useState(false);
   const { toast } = useToast();
+
+  useEffect(() => {
+    // Set up auth state listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        setLoading(false);
+      }
+    );
+
+    // Check for existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,9 +219,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             <div className="mt-4 p-4 bg-muted rounded-lg">
               <h4 className="font-medium mb-2">Sample Accounts:</h4>
               <div className="text-sm space-y-1">
-                <p><strong>Admin:</strong> admin.test@company.com / password123</p>
-                <p><strong>Rep:</strong> rep.test@company.com / password123</p>
-                <p><strong>Customer:</strong> customer.test@client.com / password123</p>
+                <p><strong>Admin:</strong> admin@company.com / password123</p>
+                <p><strong>Rep:</strong> rep@company.com / password123</p>
+                <p><strong>Customer:</strong> customer@client.com / password123</p>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
                 Click "Create Sample Users" first, then use these credentials to log in.
