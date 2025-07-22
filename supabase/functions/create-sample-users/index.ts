@@ -16,21 +16,21 @@ interface SampleUser {
 
 const sampleUsers: SampleUser[] = [
   {
-    email: 'admin@company.com',
+    email: 'admin.test@company.com',
     password: 'password123',
     full_name: 'System Administrator',
     role: 'admin',
     company_name: 'IT Services Company'
   },
   {
-    email: 'rep@company.com',
+    email: 'rep.test@company.com',
     password: 'password123',
     full_name: 'Sales Representative',
     role: 'rep',
     company_name: 'IT Services Company'
   },
   {
-    email: 'customer@client.com',
+    email: 'customer.test@client.com',
     password: 'password123',
     full_name: 'John Smith',
     role: 'customer',
