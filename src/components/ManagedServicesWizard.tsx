@@ -940,13 +940,32 @@ export function ManagedServicesWizard() {
           Step {currentStep} of {steps.length}
         </div>
         
-        <Button
-          onClick={nextStep}
-          disabled={currentStep === steps.length}
-        >
-          Next
-          <ChevronRight className="w-4 h-4 ml-2" />
-        </Button>
+        {currentStep === steps.length ? (
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => window.location.href = "/"}
+            >
+              Main Menu
+            </Button>
+            <Button
+              onClick={() => {
+                // TODO: Implement e-signature flow with Signwell
+                alert("E-signature functionality coming soon!");
+              }}
+            >
+              Send for E-Signature
+            </Button>
+          </div>
+        ) : (
+          <Button
+            onClick={nextStep}
+            disabled={currentStep === steps.length}
+          >
+            Next
+            <ChevronRight className="w-4 h-4 ml-2" />
+          </Button>
+        )}
       </div>
     </div>
   );
