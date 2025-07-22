@@ -38,6 +38,7 @@ interface ManagedServiceInputs {
   isCoManaged: boolean;
   customerName: string;
   customerEmail: string;
+  contractTerm: 12 | 24 | 36 | 39;
 }
 
 interface ManagedServiceItem {
@@ -108,7 +109,8 @@ const initialInputs: ManagedServiceInputs = {
   sites: 1,
   isCoManaged: false,
   customerName: '',
-  customerEmail: ''
+  customerEmail: '',
+  contractTerm: 36
 };
 
 function calculateManagedServices(inputs: ManagedServiceInputs): ManagedServiceItem[] {
@@ -248,6 +250,27 @@ function generateOffice365Items(inputs: ManagedServiceInputs): ManagedServiceIte
   return items;
 }
 
+function getContractTermsLanguage(contractTerm: 12 | 24 | 36 | 39): string {
+  switch (contractTerm) {
+    case 36:
+      return "The Term of this Agreement is set forth in the Managed Services Terms and Conditions.";
+    
+    case 39:
+      return `A Trial Period will exist for the first 90 days of this Agreement. The "Trial Period" shall mean the initial ninety (90) day period commencing on the Commencement Date. Either party may terminate this Agreement at the end of the Trial Period by providing not less than thirty (30) days' prior written notice to the other party. Unless so terminated, upon expiration of the Trial Period, this Order Form shall automatically renew for an initial three (3) year term (the "Initial Term"). Upon expiration of the Initial Term, this Order Form shall automatically renew for successive three (3) year renewal terms (each, a "Renewal Term"), unless either party provides written notice of non-renewal at least thirty (30) days prior to the expiration of the then-current term. The Trial Period, Initial Term, and any Renewal Terms are collectively referred to as the "Term."
+
+For the avoidance of doubt, the defined Term in this Order Form shall supersede and replace the term and renewal provisions set forth in Section 2.1 of the Managed Services Terms and Conditions, but the remainder of Section 2 (including Sections 2.2 through 2.4) shall remain in effect.`;
+    
+    case 12:
+      return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of one (1) year from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive one (1) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+    
+    case 24:
+      return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of two (2) years from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive two (2) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+    
+    default:
+      return "The Term of this Agreement is set forth in the Managed Services Terms and Conditions.";
+  }
+}
+
 function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
   switch (action.type) {
     case 'UPDATE_INPUTS':
@@ -360,10 +383,11 @@ export function ManagedServicesWizard() {
 
   const steps = [
     { id: 1, title: 'Customer Info', icon: Users },
-    { id: 2, title: 'Infrastructure', icon: Server },
-    { id: 3, title: 'Users & Apps', icon: Settings },
-    { id: 4, title: 'Review & Customize', icon: FileText },
-    { id: 5, title: 'Generate Quote', icon: CheckCircle }
+    { id: 2, title: 'Contract Terms', icon: FileText },
+    { id: 3, title: 'Infrastructure', icon: Server },
+    { id: 4, title: 'Users & Apps', icon: Settings },
+    { id: 5, title: 'Review & Customize', icon: FileText },
+    { id: 6, title: 'Generate Quote', icon: CheckCircle }
   ];
 
   const handleInputChange = (field: keyof ManagedServiceInputs, value: any) => {
@@ -552,8 +576,53 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 2: Infrastructure */}
+          {/* Step 2: Contract Terms */}
           {currentStep === 2 && (
+            <div className="space-y-6">
+              <div className="space-y-4">
+                <Label className="text-base font-medium">Contract Term Length</Label>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    { value: 12, label: "12 Months", description: "Annual contract with annual renewal" },
+                    { value: 24, label: "24 Months", description: "2-year contract with 2-year renewals" },
+                    { value: 36, label: "36 Months", description: "Standard 3-year contract" },
+                    { value: 39, label: "39 Months", description: "3-month trial + 36 months" }
+                  ].map((term) => (
+                    <Card 
+                      key={term.value}
+                      className={`cursor-pointer transition-all border-2 ${
+                        quote.inputs.contractTerm === term.value 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border hover:border-primary/50'
+                      }`}
+                      onClick={() => handleInputChange('contractTerm', term.value)}
+                    >
+                      <CardContent className="p-4">
+                        <div className="text-center space-y-2">
+                          <div className="font-semibold">{term.label}</div>
+                          <div className="text-sm text-muted-foreground">{term.description}</div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+              
+              <Card className="bg-muted/20">
+                <CardHeader>
+                  <CardTitle className="text-sm font-medium">Legal Terms Preview</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-sm leading-relaxed text-muted-foreground">
+                    {getContractTermsLanguage(quote.inputs.contractTerm)}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Step 3: Infrastructure */}
+          {currentStep === 3 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <Label htmlFor="servers" className="flex items-center gap-2">
@@ -614,8 +683,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 3: Users & Applications */}
-          {currentStep === 3 && (
+          {/* Step 4: Users & Applications */}
+          {currentStep === 4 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div className="space-y-2">
                 <Label htmlFor="users" className="flex items-center gap-2">
@@ -662,8 +731,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 4: Review & Customize */}
-          {currentStep === 4 && (
+          {/* Step 5: Review & Customize */}
+          {currentStep === 5 && (
             <div className="space-y-6">
               {/* Current Quote Summary */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -794,8 +863,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 5: Generate Quote */}
-          {currentStep === 5 && (
+          {/* Step 6: Generate Quote */}
+          {currentStep === 6 && (
             <div className="space-y-6 text-center">
               <div className="space-y-2">
                 <h3 className="text-2xl font-bold">Quote Ready for Generation</h3>
