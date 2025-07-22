@@ -20,6 +20,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+  const [creatingUsers, setCreatingUsers] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -93,6 +94,35 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     }
 
     setAuthLoading(false);
+  };
+
+  const createSampleUsers = async () => {
+    setCreatingUsers(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('create-sample-users', {
+        body: {}
+      });
+
+      if (error) {
+        toast({
+          title: "Error creating sample users",
+          description: error.message,
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Sample users created!",
+          description: "You can now log in with the sample accounts.",
+        });
+      }
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: "Failed to create sample users",
+        variant: "destructive",
+      });
+    }
+    setCreatingUsers(false);
   };
 
   const handleSignOut = async () => {
@@ -173,14 +203,29 @@ export function AuthLayout({ children }: AuthLayoutProps) {
               </Button>
             </div>
             
+            {/* Create Sample Users Button */}
+            <div className="mt-4">
+              <Button 
+                variant="outline" 
+                onClick={createSampleUsers}
+                disabled={creatingUsers}
+                className="w-full"
+              >
+                {creatingUsers ? "Creating..." : "Create Sample Users"}
+              </Button>
+            </div>
+
             {/* Sample accounts info */}
-            <div className="mt-6 p-4 bg-muted rounded-lg">
+            <div className="mt-4 p-4 bg-muted rounded-lg">
               <h4 className="font-medium mb-2">Sample Accounts:</h4>
               <div className="text-sm space-y-1">
                 <p><strong>Admin:</strong> admin@company.com / password123</p>
                 <p><strong>Rep:</strong> rep@company.com / password123</p>
                 <p><strong>Customer:</strong> customer@client.com / password123</p>
               </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                Click "Create Sample Users" first, then use these credentials to log in.
+              </p>
             </div>
           </CardContent>
         </Card>
