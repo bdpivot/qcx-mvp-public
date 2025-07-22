@@ -6,12 +6,14 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Settings, Save, Percent, FileText, Signature } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Settings, Save, Percent, FileText, Signature, Calendar } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export interface AdminConfig {
   taxRate: number;
   nonTaxableCategories: string[];
+  contractTerm: string;
   legalLanguage: {
     terms: string;
     warranty: string;
@@ -27,6 +29,7 @@ export interface AdminConfig {
 const defaultConfig: AdminConfig = {
   taxRate: 8.0,
   nonTaxableCategories: ['Support', 'Training'],
+  contractTerm: '36',
   legalLanguage: {
     terms: `This quote is valid for 30 days from the date of issue. Prices are subject to change without notice. Payment terms are Net 30. All services are subject to our standard terms and conditions available at our website.`,
     warranty: `All services are provided with a 30-day satisfaction guarantee. Hardware warranties are provided by the manufacturer. Software licenses are non-refundable once activated.`,
@@ -78,8 +81,9 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="tax" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="tax">Tax & Billing</TabsTrigger>
+            <TabsTrigger value="contract">Contract Terms</TabsTrigger>
             <TabsTrigger value="legal">Legal Language</TabsTrigger>
             <TabsTrigger value="signature">E-Signature</TabsTrigger>
           </TabsList>
@@ -116,6 +120,35 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
               />
               <p className="text-sm text-muted-foreground mt-1">
                 Comma-separated list of categories that should not be taxed
+              </p>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="contract" className="space-y-4">
+            <div>
+              <Label htmlFor="contractTerm" className="flex items-center gap-2">
+                <Calendar className="h-4 w-4" />
+                Contract Term Length
+              </Label>
+              <Select
+                value={localConfig.contractTerm}
+                onValueChange={(value) => setLocalConfig({
+                  ...localConfig,
+                  contractTerm: value
+                })}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue placeholder="Select contract term" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="12">12 months</SelectItem>
+                  <SelectItem value="24">24 months</SelectItem>
+                  <SelectItem value="36">36 months (Standard)</SelectItem>
+                  <SelectItem value="39">39 months (36 + 3 month trial)</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-muted-foreground mt-1">
+                This determines the legal language used in the Order Form
               </p>
             </div>
           </TabsContent>

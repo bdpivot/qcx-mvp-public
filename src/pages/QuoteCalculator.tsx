@@ -376,11 +376,29 @@ class PDFGenerator {
     // Separate items based on document type
     const { mspItems, microsoftItems } = separateMicrosoftProducts(quote.items);
     const itemsToShow = documentType === 'order' ? mspItems : microsoftItems;
-    const documentTitle = documentType === 'order' ? 'Service Order Form' : 'Microsoft Products Addendum';
+    const documentTitle = documentType === 'order' ? 'Order Form' : 'Microsoft Products Addendum';
     
     const itemsSubtotal = itemsToShow.reduce((sum, item) => sum + item.total, 0);
     const itemsTax = calculateTax(itemsToShow, adminConfig.taxRate, adminConfig.nonTaxableCategories);
     const itemsTotal = itemsSubtotal + itemsTax;
+    
+    // Get term language based on contract term
+    const getTermLanguage = (contractTerm: string) => {
+      switch (contractTerm) {
+        case '12':
+          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of one (1) year from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive one (1) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+        case '24':
+          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of two (2) years from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive two (2) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+        case '36':
+          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions.`;
+        case '39':
+          return `A Trial Period will exist for the first 90 days of this Agreement. The "Trial Period" shall mean the initial ninety (90) day period commencing on the Commencement Date. Either party may terminate this Agreement at the end of the Trial Period by providing not less than thirty (30) days' prior written notice to the other party. Unless so terminated, upon expiration of the Trial Period, this Order Form shall automatically renew for an initial three (3) year term (the "Initial Term"). Upon expiration of the Initial Term, this Order Form shall automatically renew for successive three (3) year renewal terms (each, a "Renewal Term"), unless either party provides written notice of non-renewal at least thirty (30) days prior to the expiration of the then-current term. The Trial Period, Initial Term, and any Renewal Terms are collectively referred to as the "Term."
+
+For the avoidance of doubt, the defined Term in this Order Form shall supersede and replace the term and renewal provisions set forth in Section 2.1 of the Managed Services Terms and Conditions, but the remainder of Section 2 (including Sections 2.2 through 2.4) shall remain in effect.`;
+        default:
+          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions.`;
+      }
+    };
     
     return `
       <!DOCTYPE html>
@@ -388,34 +406,36 @@ class PDFGenerator {
       <head>
         <title>${documentTitle} - ${safeCustomerName}</title>
         <style>
-          body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.4; }
-          .header { text-align: center; margin-bottom: 30px; }
-          .customer-info { margin-bottom: 20px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+          body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; font-size: 12px; }
+          .header { margin-bottom: 20px; }
+          .intro-text { margin-bottom: 20px; }
+          .customer-info { margin: 20px 0; }
+          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
           th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-          th { background-color: #f5f5f5; }
-          .total-section { margin-top: 20px; text-align: right; }
-          .notes { margin-top: 20px; }
-          .legal-section { margin-top: 30px; padding: 20px; background-color: #f9f9f9; border: 1px solid #ddd; }
-          .signature-section { margin-top: 30px; padding: 20px; border: 2px solid #333; }
-          .signature-box { border-bottom: 1px solid #333; height: 60px; margin: 10px 0; position: relative; }
-          .signature-label { position: absolute; bottom: -20px; font-size: 12px; }
-          .initial-box { border-bottom: 1px solid #333; height: 40px; width: 60px; display: inline-block; margin: 10px 20px 10px 0; position: relative; }
+          th { background-color: #f5f5f5; font-weight: bold; }
+          .total-section { margin: 20px 0; text-align: right; }
+          .notes { margin: 20px 0; }
+          .legal-section { margin: 20px 0; }
+          .signature-section { margin: 30px 0; page-break-inside: avoid; }
+          .signature-box { border-bottom: 1px solid #333; height: 50px; margin: 10px 0; position: relative; width: 300px; display: inline-block; }
+          .signature-label { position: absolute; bottom: -20px; font-size: 10px; }
+          .initial-box { border-bottom: 1px solid #333; height: 30px; width: 50px; display: inline-block; margin: 0 10px 0 0; }
           .flex-signature { display: flex; justify-content: space-between; align-items: end; margin: 20px 0; }
+          .section-header { font-weight: bold; margin: 20px 0 10px 0; }
+          .initial-placeholder { background-color: #f0f0f0; padding: 2px 4px; border: 1px solid #ccc; font-size: 10px; }
+          p { margin: 10px 0; }
+          .address-section { margin: 10px 0; }
         </style>
       </head>
       <body>
-        <div class="header">
-          <h1>MSP Technology Solutions</h1>
-          <h2>${documentTitle}</h2>
+        <div class="intro-text">
+          This Order Form ("Order Form") between Cooperative Systems, LLC ("Cooperative Systems") and the undersigned client ("Client") governs Client's access to and use of the Noah Managed Services (as defined herein). This Order Form is subject to the Managed Services Terms and Conditions, which are accessible at: https://coopsys.com/ms-terms-and-conditions. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span>
         </div>
         
-        <div class="customer-info">
-          <p><strong>Customer:</strong> ${safeCustomerName}</p>
-          <p><strong>Email:</strong> ${safeCustomerEmail}</p>
-          <p><strong>Date:</strong> ${safeCreatedDate}</p>
-          <p><strong>Quote ID:</strong> ${escapeHtml(quote.id)}</p>
-        </div>
+        <p>This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the "Agreement." All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions.</p>
+        
+        <div class="section-header">1. PRODUCTS AND SERVICES:</div>
+        <p>Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below.</p>
 
         <table>
           <thead>
@@ -446,47 +466,75 @@ class PDFGenerator {
           <p><strong>Total: ${formatCurrency(itemsTotal)}</strong></p>
         </div>
 
+        <div class="section-header">2. TERM:</div>
+        <p>${getTermLanguage(adminConfig.contractTerm || '36')}</p>
+
+        <div class="section-header">3. CLIENT INFORMATION</div>
+        <p>Cooperative Systems shall send all <strong>notices</strong> under the Agreement to Client at:</p>
+        <div class="address-section">
+          <p>_________________________________</p>
+          <p>_________________________________</p>
+          <p>_________________________________</p>
+          <p>ATTN: _________________________</p>
+          <p>Email: _________________________</p>
+        </div>
+
+        <p>Cooperative Systems shall send all <strong>invoices</strong> under the Agreement to Client at:</p>
+        <div class="address-section">
+          <p>_________________________________</p>
+          <p>_________________________________</p>
+          <p>_________________________________</p>
+          <p>ATTN: _________________________</p>
+          <p>Email: _________________________</p>
+        </div>
+
+        <div class="section-header">4. ADDITIONAL TERMS AND CONDITIONS</div>
+        
+        <p><strong>(a)</strong> To the extent Client has purchased Cooperative Systems' hosting platform and services "Managed Windows Virtual Private Server," Client agrees that:</p>
+        <p style="margin-left: 20px;"><strong>(i)</strong> The provision of Managed Windows Virtual Private Server is subject to and contingent upon on Client's compliance with Cooperative Systems' Acceptable Use Policy (accessible at: https://coopsys.com/aup). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+        <p style="margin-left: 20px;"><strong>(ii)</strong> Managed Windows Virtual Private Server will be provided pursuant to Cooperative Systems' Datacenter Hosting Service Level Agreement (accessible at: https://coopsys.com/datacenter-sla). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+        
+        <p><strong>(b)</strong> Cooperative Systems will provide Support for the Services as set forth in the Managed Services Terms and Conditions and in accordance with the fees and procedure described in the Support Response Guidelines (accessible at: https://coopsys.com/support-response-guidelines), which is hereby incorporated into this Agreement by reference. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+        
+        <p><strong>(c)</strong> If Client has not elected to purchase Cooperative Systems' premium level of cyber security protections and support, Client hereby acknowledges it has opted-out of and shall not be entitled to such premium level cyber security protections and support, and Client shall only be entitled to the lower level of cyber security protections Client has chosen to purchase as set out in the Order Form (if any). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+        
+        <p><strong>(d)</strong> Client shall make regular payments of Service Fees and other amounts due to Cooperative Systems under this Agreement by automatic debit entries to Client's bank account. Client hereby authorizes Cooperative Systems to initiate such automatic debit entries in accordance with the terms of this Agreement and instructions listed and attached hereto as "Attachment 1."</p>
+        
+        <p><strong>(e)</strong> By executing this Order Form, Client and Cooperative Systems each agree to, and confirm their intent to be bound by the terms of the Agreement, the Managed Services Terms and Conditions, the Acceptable Use Policy (if applicable, as described above), the Service Level Agreement (if applicable, as described above), and the Support Response Guidelines. In the event of a conflict between the terms of this Order Form and the Managed Services Terms and Conditions, this Order Form shall govern.</p>
+        
+        <p><strong>(f)</strong> This Order Form may not be amended unless mutually agreed upon by the parties in writing which expressly references this Order Form. Each party represents and warrants that they have all necessary right, title, and interest to bind the applicable entity on whose behalf they are signing. Each party agrees that digitally scanned or other electronic copies of signatures shall be valid and binding as originals.</p>
+        
+        <p><strong>(g)</strong> If Client elects to purchase any Microsoft products, such Microsoft products shall be provided subject to and in accordance with the Microsoft Products Addendum executed by the Parties and incorporating this Order Form by reference. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+
         ${safeNotes ? `
           <div class="notes">
-            <h3>Notes:</h3>
+            <div class="section-header">Additional Notes:</div>
             <p>${safeNotes}</p>
           </div>
         ` : ''}
 
-        <div class="legal-section">
-          <h3>Terms and Conditions</h3>
-          <p>${escapeHtml(adminConfig.legalLanguage.terms)}</p>
-          
-          <h4>Warranty Information</h4>
-          <p>${escapeHtml(adminConfig.legalLanguage.warranty)}</p>
-          
-          <h4>Liability</h4>
-          <p>${escapeHtml(adminConfig.legalLanguage.liability)}</p>
-        </div>
-
         <div class="signature-section">
-          <h3>Customer Authorization</h3>
-          <p>By signing below, you acknowledge that you have read and agree to the terms and conditions outlined in this ${documentType === 'order' ? 'order form' : 'addendum'}.</p>
+          <p><strong>IN WITNESS WHEREOF, the parties hereto have caused this Order Form to be signed by their duly authorized representatives as of the Effective Date.</strong></p>
           
           <div class="flex-signature">
             <div style="flex: 1;">
+              <p><strong>CLIENT:</strong></p>
               <div class="signature-box">
-                <div class="signature-label">Customer Signature</div>
+                <div class="signature-label">Signature</div>
               </div>
+              <p>Print Name: _______________________</p>
+              <p>Title: _____________________________</p>
+              <p>Date: _____________________________</p>
             </div>
             <div style="flex: 1; margin-left: 40px;">
+              <p><strong>COOPERATIVE SYSTEMS, LLC:</strong></p>
               <div class="signature-box">
-                <div class="signature-label">Date</div>
+                <div class="signature-label">Signature</div>
               </div>
+              <p>Print Name: _______________________</p>
+              <p>Title: _____________________________</p>
+              <p>Date: _____________________________</p>
             </div>
-          </div>
-          
-          <div style="margin-top: 20px;">
-            <span>Initials: </span>
-            <div class="initial-box">
-              <div class="signature-label">Initial</div>
-            </div>
-            <span style="margin-left: 20px;">Print Name: _________________________________</span>
           </div>
         </div>
       </body>
