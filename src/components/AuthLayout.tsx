@@ -12,7 +12,7 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ children }: AuthLayoutProps) {
-  const { user, loading } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -104,28 +104,8 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     setCreatingUsers(false);
   };
 
-  const handleSignOut = async () => {
-    try {
-      // First attempt normal sign out
-      await supabase.auth.signOut();
-    } catch (error) {
-      console.log('Normal sign out failed:', error);
-    }
-
-    // Force clear ALL possible Supabase storage keys
-    const keys = Object.keys(localStorage);
-    keys.forEach(key => {
-      if (key.startsWith('supabase.auth')) {
-        localStorage.removeItem(key);
-      }
-    });
-    
-    // Clear all session storage
-    sessionStorage.clear();
-    
-    // Force refresh the page to completely reset state
-    console.log('Forcing page reload to clear auth state');
-    window.location.href = '/';
+  const handleSignOut = () => {
+    signOut();
   };
 
   if (loading) {

@@ -21,6 +21,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isRep: boolean;
   isCustomer: boolean;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,7 +31,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [initialized, setInitialized] = useState(false);
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -42,122 +42,100 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       if (error) {
         console.error('Error fetching profile:', error);
-        // If there's an auth error, clear the session
-        if (error.code === 'PGRST116' || error.message?.includes('JWT')) {
-          console.log('Auth error detected, clearing session');
-          await supabase.auth.signOut();
-          return;
-        }
-        return;
+        return null;
       }
       
-      setProfile(profileData);
+      return profileData;
     } catch (error) {
       console.error('Error in fetchProfile:', error);
+      return null;
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      // Clear state immediately
+      setUser(null);
+      setSession(null);
+      setProfile(null);
+      
+      // Clear all storage
+      localStorage.clear();
+      sessionStorage.clear();
+      
+      // Call Supabase signOut (but don't wait for it)
+      supabase.auth.signOut().catch(console.error);
+      
+      // Force reload after a brief delay
+      setTimeout(() => {
+        window.location.replace('/');
+      }, 100);
+    } catch (error) {
+      console.error('Sign out error:', error);
+      // Force reload anyway
+      window.location.replace('/');
     }
   };
 
   useEffect(() => {
     let mounted = true;
 
-    const initAuth = async () => {
+    const initializeAuth = async () => {
       try {
-        // First, check if we have any invalid tokens and clear them
-        const storedSession = localStorage.getItem('supabase.auth.token');
-        if (storedSession) {
-          try {
-            const parsedSession = JSON.parse(storedSession);
-            // If token is expired, clear it immediately
-            if (parsedSession.expires_at && parsedSession.expires_at * 1000 < Date.now()) {
-              console.log('Clearing expired token');
-              localStorage.removeItem('supabase.auth.token');
-            }
-          } catch (e) {
-            console.log('Invalid stored session, clearing');
-            localStorage.removeItem('supabase.auth.token');
-          }
-        }
-
-        // Get initial session with timeout
-        const sessionPromise = supabase.auth.getSession();
-        const timeoutPromise = new Promise((_, reject) => 
-          setTimeout(() => reject(new Error('Session check timeout')), 5000)
-        );
-        
-        const { data: { session: initialSession }, error: sessionError } = await Promise.race([
-          sessionPromise,
-          timeoutPromise
-        ]) as any;
+        // Get current session
+        const { data: { session } } = await supabase.auth.getSession();
         
         if (!mounted) return;
 
-        // Handle session errors
-        if (sessionError) {
-          console.error('Session error:', sessionError);
-          setLoading(false);
-          setInitialized(true);
-          return;
-        }
-
-        if (initialSession) {
-          // Validate the session by trying to fetch the profile
-          setSession(initialSession);
-          setUser(initialSession.user);
-          try {
-            await fetchProfile(initialSession.user.id);
-          } catch (profileError) {
-            console.error('Profile fetch failed during init:', profileError);
-            // If profile fetch fails, clear the invalid session
-            await supabase.auth.signOut();
-            setSession(null);
-            setUser(null);
-            setProfile(null);
+        if (session?.user) {
+          setSession(session);
+          setUser(session.user);
+          
+          const profileData = await fetchProfile(session.user.id);
+          if (mounted) {
+            setProfile(profileData);
           }
         }
         
-        setLoading(false);
-        setInitialized(true);
-
-        // Only set up listener after initial state is set
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(
-          async (event, newSession) => {
-            if (!mounted || !initialized) return;
-            
-            // Log all significant events for debugging
-            console.log('Auth event:', event);
-            
-            // Handle all auth events, not just specific ones
-            setSession(newSession);
-            setUser(newSession?.user ?? null);
-            
-            if (newSession?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
-              await fetchProfile(newSession.user.id);
-            } else if (event === 'SIGNED_OUT' || !newSession?.user) {
-              setProfile(null);
-            }
-          }
-        );
-
-        return () => {
-          subscription.unsubscribe();
-        };
+        if (mounted) {
+          setLoading(false);
+        }
       } catch (error) {
         console.error('Auth initialization error:', error);
         if (mounted) {
           setLoading(false);
-          setInitialized(true);
-          // Clear any invalid state
+        }
+      }
+    };
+
+    // Initialize auth state
+    initializeAuth();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        if (!mounted) return;
+        
+        console.log('Auth event:', event);
+        
+        if (event === 'SIGNED_IN' && session?.user) {
+          setSession(session);
+          setUser(session.user);
+          const profileData = await fetchProfile(session.user.id);
+          if (mounted) {
+            setProfile(profileData);
+          }
+        } else if (event === 'SIGNED_OUT' || !session) {
           setSession(null);
           setUser(null);
           setProfile(null);
         }
       }
-    };
-
-    initAuth();
+    );
 
     return () => {
       mounted = false;
+      subscription.unsubscribe();
     };
   }, []);
 
@@ -175,6 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAdmin,
         isRep,
         isCustomer,
+        signOut,
       }}
     >
       {children}
