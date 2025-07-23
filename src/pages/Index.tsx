@@ -9,9 +9,9 @@ const Index = () => {
   const { profile, loading, isRep, isAdmin } = useAuth();
   const navigate = useNavigate();
 
-  // Auto-redirect to role-based dashboard if not on main page
+  // Auto-redirect to role-based dashboard only if they specifically went to /dashboard
   useEffect(() => {
-    if (profile && window.location.pathname === '/') {
+    if (profile && window.location.pathname === '/dashboard') {
       const dashboardPath = `/dashboard/${profile.role}`;
       navigate(dashboardPath, { replace: true });
     }
@@ -161,7 +161,7 @@ const Index = () => {
                       </Link>
                     </Button>
                     <Button asChild variant="ghost" className="w-full justify-start">
-                      <Link to="/nda/list">
+                      <Link to="/nda">
                         <FileText className="h-4 w-4 mr-2" />
                         View NDAs
                       </Link>

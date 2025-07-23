@@ -17,6 +17,8 @@ import CustomerDashboard from "./pages/CustomerDashboard";
 import NotFound from "./pages/NotFound";
 import NewNDA from "./pages/NewNDA";
 import NDAList from "./pages/NDAList";
+import NDADetails from "./pages/NDADetails";
+import CustomerNDAPortal from "./pages/CustomerNDAPortal";
 import LegalTemplates from "./pages/LegalTemplates";
 
 const queryClient = new QueryClient();
@@ -63,16 +65,22 @@ const App = () => (
               } />
               
               {/* Legal Document Routes */}
+              <Route path="/nda" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <NDAList />
+                </ProtectedRoute>
+              } />
               <Route path="/nda/new" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <NewNDA />
                 </ProtectedRoute>
               } />
-              <Route path="/nda/list" element={
+              <Route path="/nda/:id" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
-                  <NDAList />
+                  <NDADetails />
                 </ProtectedRoute>
               } />
+              <Route path="/customer/nda/:token" element={<CustomerNDAPortal />} />
               
               {/* Admin Routes */}
               <Route path="/admin" element={
