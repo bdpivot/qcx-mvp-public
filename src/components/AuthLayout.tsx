@@ -110,6 +110,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       if (error) {
         // If the session is already missing, treat it as a successful sign out
         if (error.message === "Auth session missing!") {
+          console.log('Session already cleared, user signed out');
           toast({
             title: "Signed out",
             description: "You have been signed out successfully.",
@@ -126,6 +127,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         return;
       }
       
+      console.log('Sign out successful');
       toast({
         title: "Signed out",
         description: "You have been signed out successfully.",

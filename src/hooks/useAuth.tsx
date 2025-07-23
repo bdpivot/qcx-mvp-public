@@ -75,20 +75,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           async (event, newSession) => {
             if (!mounted || !initialized) return;
             
-            // Only log significant events
-            if (event !== 'INITIAL_SESSION') {
-              console.log('Auth event:', event);
-            }
+            // Log all significant events for debugging
+            console.log('Auth event:', event);
             
-            // Skip INITIAL_SESSION to prevent duplicates
-            if (event === 'INITIAL_SESSION') return;
-            
+            // Handle all auth events, not just specific ones
             setSession(newSession);
             setUser(newSession?.user ?? null);
             
-            if (newSession?.user && event === 'SIGNED_IN') {
+            if (newSession?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
               await fetchProfile(newSession.user.id);
-            } else if (event === 'SIGNED_OUT') {
+            } else if (event === 'SIGNED_OUT' || !newSession?.user) {
               setProfile(null);
             }
           }
