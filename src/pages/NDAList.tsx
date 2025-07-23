@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { FileSignature, ArrowLeft, Plus, Eye, Send } from "lucide-react";
+import { FileSignature, ArrowLeft, Plus, Eye, Send, ExternalLink } from "lucide-react";
 
 export default function NDAList() {
   const { profile } = useAuth();
@@ -155,11 +155,11 @@ export default function NDAList() {
                           View
                         </a>
                       </Button>
-                      {nda.status === 'draft' && (
-                        <Button size="sm" asChild>
-                          <a href={`/nda/${nda.id}/send`}>
-                            <Send className="h-4 w-4 mr-2" />
-                            Send
+                      {nda.status === 'signed' && (
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={`/customer/nda/${nda.id}`} target="_blank">
+                            <ExternalLink className="h-4 w-4 mr-2" />
+                            Customer View
                           </a>
                         </Button>
                       )}

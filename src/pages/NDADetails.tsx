@@ -1,0 +1,259 @@
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { FileSignature, ArrowLeft, Send, Download, ExternalLink } from "lucide-react";
+
+export default function NDADetails() {
+  const { id } = useParams<{ id: string }>();
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [nda, setNda] = useState<any>(null);
+
+  useEffect(() => {
+    if (id) {
+      fetchNDA();
+    }
+  }, [id]);
+
+  const fetchNDA = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('ndas')
+        .select(`
+          *,
+          legal_templates(name),
+          profiles!rep_id(full_name, company_name)
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+      setNda(data);
+    } catch (error) {
+      console.error('Error fetching NDA:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load NDA details",
+        variant: "destructive",
+      });
+      navigate('/nda');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendNDA = async () => {
+    if (!nda) return;
+    
+    setSending(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('send-nda', {
+        body: { ndaId: nda.id }
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "NDA Sent",
+        description: "NDA has been sent to the client for signature",
+      });
+
+      // Refresh NDA data
+      await fetchNDA();
+    } catch (error: any) {
+      console.error('Error sending NDA:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send NDA",
+        variant: "destructive",
+      });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'signed': return 'bg-green-500';
+      case 'sent': return 'bg-blue-500';
+      case 'expired': return 'bg-red-500';
+      default: return 'bg-gray-500';
+    }
+  };
+
+  const getESignStatusColor = (status: string) => {
+    switch (status) {
+      case 'signed': return 'bg-green-500';
+      case 'sent': return 'bg-blue-500';
+      case 'failed': case 'expired': return 'bg-red-500';
+      default: return 'bg-yellow-500';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (!nda) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold mb-2">NDA Not Found</h2>
+          <Button onClick={() => navigate('/nda')}>Back to NDAs</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background to-muted">
+      <header className="border-b bg-card/50 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-6 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/nda')}>
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Back to NDAs
+              </Button>
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center">
+                  <FileSignature className="h-4 w-4 text-primary-foreground" />
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold">NDA Details</h1>
+                  <p className="text-sm text-muted-foreground">{nda.client_name}</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {nda.status === 'draft' && (
+                <Button onClick={handleSendNDA} disabled={sending}>
+                  <Send className="h-4 w-4 mr-2" />
+                  {sending ? "Sending..." : "Send for Signature"}
+                </Button>
+              )}
+              {nda.esign_url && (
+                <Button variant="outline" asChild>
+                  <a href={nda.esign_url} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    View in Signwell
+                  </a>
+                </Button>
+              )}
+              {nda.status === 'signed' && (
+                <Button variant="outline">
+                  <Download className="h-4 w-4 mr-2" />
+                  Download PDF
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-6 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* NDA Information */}
+          <div className="lg:col-span-1">
+            <Card>
+              <CardHeader>
+                <CardTitle>NDA Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Status</label>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Badge className={`${getStatusColor(nda.status)} text-white`}>
+                      {nda.status}
+                    </Badge>
+                    <Badge className={`${getESignStatusColor(nda.esign_status)} text-white`}>
+                      {nda.esign_status}
+                    </Badge>
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Client Name</label>
+                  <p className="mt-1">{nda.client_name}</p>
+                </div>
+                
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Client Email</label>
+                  <p className="mt-1">{nda.client_email}</p>
+                </div>
+                
+                {nda.client_company && (
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Client Company</label>
+                    <p className="mt-1">{nda.client_company}</p>
+                  </div>
+                )}
+                
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Template</label>
+                  <p className="mt-1">{nda.legal_templates?.name}</p>
+                </div>
+                
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Representative</label>
+                  <p className="mt-1">{nda.profiles?.full_name}</p>
+                </div>
+                
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Created</label>
+                  <p className="mt-1">{new Date(nda.created_at).toLocaleDateString()}</p>
+                </div>
+                
+                {nda.expires_at && (
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Expires</label>
+                    <p className="mt-1">{new Date(nda.expires_at).toLocaleDateString()}</p>
+                  </div>
+                )}
+                
+                {nda.signed_at && (
+                  <div>
+                    <label className="text-sm font-medium text-muted-foreground">Signed</label>
+                    <p className="mt-1">{new Date(nda.signed_at).toLocaleDateString()}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* NDA Content */}
+          <div className="lg:col-span-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>NDA Content</CardTitle>
+                <CardDescription>
+                  Preview of the Non-Disclosure Agreement
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="prose prose-sm max-w-none">
+                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
+                    {nda.content}
+                  </pre>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
