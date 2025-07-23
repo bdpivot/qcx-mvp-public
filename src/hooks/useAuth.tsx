@@ -51,42 +51,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    let isInitialized = false;
+    let mounted = true;
 
-    // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        console.log('Auth state changed:', event, session);
-        
-        // Only update state if we've initialized or this is not an INITIAL_SESSION event
-        if (isInitialized || event !== 'INITIAL_SESSION') {
-          setSession(session);
-          setUser(session?.user ?? null);
-          setLoading(false);
-          
-          if (session?.user) {
-            fetchProfile(session.user.id);
-          } else {
-            setProfile(null);
-          }
-        }
-      }
-    );
-
-    // Get initial session
+    // Get initial session first
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!mounted) return;
+      
       setSession(session);
       setUser(session?.user ?? null);
       
       if (session?.user) {
         fetchProfile(session.user.id);
+      } else {
+        setProfile(null);
       }
       
       setLoading(false);
-      isInitialized = true;
     });
 
-    return () => subscription.unsubscribe();
+    // Set up auth state listener for future changes only
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (!mounted) return;
+        
+        // Skip INITIAL_SESSION events to prevent duplicates
+        if (event === 'INITIAL_SESSION') return;
+        
+        console.log('Auth state changed:', event, session);
+        setSession(session);
+        setUser(session?.user ?? null);
+        
+        if (session?.user) {
+          fetchProfile(session.user.id);
+        } else {
+          setProfile(null);
+        }
+      }
+    );
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const isAdmin = profile?.role === 'admin';
