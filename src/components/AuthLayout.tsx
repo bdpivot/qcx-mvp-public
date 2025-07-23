@@ -108,6 +108,15 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     try {
       const { error } = await supabase.auth.signOut();
       if (error) {
+        // If the session is already missing, treat it as a successful sign out
+        if (error.message === "Auth session missing!") {
+          toast({
+            title: "Signed out",
+            description: "You have been signed out successfully.",
+          });
+          return;
+        }
+        
         console.error('Sign out error:', error);
         toast({
           title: "Error",
