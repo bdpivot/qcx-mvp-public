@@ -51,26 +51,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    // Set up auth state listener FIRST to avoid missing events
+    let isInitialized = false;
+
+    // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         console.log('Auth state changed:', event, session);
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
         
-        // Defer profile fetching to avoid deadlock in auth callback
-        if (session?.user) {
-          setTimeout(() => {
+        // Only update state if we've initialized or this is not an INITIAL_SESSION event
+        if (isInitialized || event !== 'INITIAL_SESSION') {
+          setSession(session);
+          setUser(session?.user ?? null);
+          setLoading(false);
+          
+          if (session?.user) {
             fetchProfile(session.user.id);
-          }, 0);
-        } else {
-          setProfile(null);
+          } else {
+            setProfile(null);
+          }
         }
       }
     );
 
-    // THEN check for existing session
+    // Get initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
@@ -80,6 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       
       setLoading(false);
+      isInitialized = true;
     });
 
     return () => subscription.unsubscribe();
