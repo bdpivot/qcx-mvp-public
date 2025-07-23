@@ -30,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [initialized, setInitialized] = useState(false);
 
   const fetchProfile = async (userId: string) => {
     try {
@@ -52,56 +53,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    let authTimeout: NodeJS.Timeout | null = null;
 
-    const updateAuthState = (session: Session | null) => {
-      if (!mounted) return;
-      
-      // Clear any pending auth updates
-      if (authTimeout) {
-        clearTimeout(authTimeout);
-      }
-      
-      // Debounce auth state updates
-      authTimeout = setTimeout(() => {
+    const initAuth = async () => {
+      try {
+        // Get initial session
+        const { data: { session: initialSession } } = await supabase.auth.getSession();
+        
         if (!mounted) return;
-        
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          fetchProfile(session.user.id);
-        } else {
-          setProfile(null);
+
+        if (initialSession) {
+          setSession(initialSession);
+          setUser(initialSession.user);
+          await fetchProfile(initialSession.user.id);
         }
-      }, 50); // 50ms debounce
+        
+        setLoading(false);
+        setInitialized(true);
+
+        // Only set up listener after initial state is set
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(
+          async (event, newSession) => {
+            if (!mounted || !initialized) return;
+            
+            // Only log significant events
+            if (event !== 'INITIAL_SESSION') {
+              console.log('Auth event:', event);
+            }
+            
+            // Skip INITIAL_SESSION to prevent duplicates
+            if (event === 'INITIAL_SESSION') return;
+            
+            setSession(newSession);
+            setUser(newSession?.user ?? null);
+            
+            if (newSession?.user && event === 'SIGNED_IN') {
+              await fetchProfile(newSession.user.id);
+            } else if (event === 'SIGNED_OUT') {
+              setProfile(null);
+            }
+          }
+        );
+
+        return () => {
+          subscription.unsubscribe();
+        };
+      } catch (error) {
+        console.error('Auth initialization error:', error);
+        if (mounted) {
+          setLoading(false);
+          setInitialized(true);
+        }
+      }
     };
 
-    // Get initial session first
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      updateAuthState(session);
-      setLoading(false);
-    });
-
-    // Set up auth state listener for future changes only
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (!mounted) return;
-        
-        // Skip INITIAL_SESSION events to prevent duplicates
-        if (event === 'INITIAL_SESSION') return;
-        
-        console.log('Auth state changed:', event);
-        updateAuthState(session);
-      }
-    );
+    initAuth();
 
     return () => {
       mounted = false;
-      if (authTimeout) {
-        clearTimeout(authTimeout);
-      }
-      subscription.unsubscribe();
     };
   }, []);
 
