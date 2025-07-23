@@ -90,7 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               console.log('Auth initialization timeout');
             }
             resolve(null);
-          }, 3000); // 3 second timeout
+          }, 800); // Reduced to 800ms for faster loading
         });
 
         // Get current session
