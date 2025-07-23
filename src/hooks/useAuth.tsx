@@ -38,10 +38,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .from('profiles')
         .select('*')
         .eq('user_id', userId)
-        .single();
+        .maybeSingle();
       
       if (error) {
         console.error('Error fetching profile:', error);
+        // If there's an auth error, clear the session
+        if (error.code === 'PGRST116' || error.message?.includes('JWT')) {
+          console.log('Auth error detected, clearing session');
+          await supabase.auth.signOut();
+          return;
+        }
         return;
       }
       
@@ -56,15 +62,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const initAuth = async () => {
       try {
-        // Get initial session
-        const { data: { session: initialSession } } = await supabase.auth.getSession();
+        // Get initial session with timeout
+        const sessionPromise = supabase.auth.getSession();
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Session check timeout')), 5000)
+        );
+        
+        const { data: { session: initialSession }, error: sessionError } = await Promise.race([
+          sessionPromise,
+          timeoutPromise
+        ]) as any;
         
         if (!mounted) return;
 
+        // Handle session errors
+        if (sessionError) {
+          console.error('Session error:', sessionError);
+          setLoading(false);
+          setInitialized(true);
+          return;
+        }
+
         if (initialSession) {
+          // Validate the session by trying to fetch the profile
           setSession(initialSession);
           setUser(initialSession.user);
-          await fetchProfile(initialSession.user.id);
+          try {
+            await fetchProfile(initialSession.user.id);
+          } catch (profileError) {
+            console.error('Profile fetch failed during init:', profileError);
+            // If profile fetch fails, clear the invalid session
+            await supabase.auth.signOut();
+            setSession(null);
+            setUser(null);
+            setProfile(null);
+          }
         }
         
         setLoading(false);
@@ -98,6 +130,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (mounted) {
           setLoading(false);
           setInitialized(true);
+          // Clear any invalid state
+          setSession(null);
+          setUser(null);
+          setProfile(null);
         }
       }
     };
