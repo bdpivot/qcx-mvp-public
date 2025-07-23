@@ -15,6 +15,9 @@ import AdminDashboard from "./pages/AdminDashboard";
 import RepDashboard from "./pages/RepDashboard";
 import CustomerDashboard from "./pages/CustomerDashboard";
 import NotFound from "./pages/NotFound";
+import NewNDA from "./pages/NewNDA";
+import NDAList from "./pages/NDAList";
+import LegalTemplates from "./pages/LegalTemplates";
 
 const queryClient = new QueryClient();
 
@@ -61,6 +64,21 @@ const App = () => (
               <Route path="/admin" element={
                 <ProtectedRoute requiredRole="admin">
                   <AdminPanel />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/templates" element={
+                <ProtectedRoute requiredRole="admin">
+                  <LegalTemplates />
+                </ProtectedRoute>
+              } />
+              <Route path="/nda/new" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <NewNDA />
+                </ProtectedRoute>
+              } />
+              <Route path="/nda/list" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <NDAList />
                 </ProtectedRoute>
               } />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

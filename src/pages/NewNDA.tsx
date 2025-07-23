@@ -1,0 +1,233 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { FileSignature, ArrowLeft } from "lucide-react";
+
+export default function NewNDA() {
+  const { profile } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  
+  const [loading, setLoading] = useState(false);
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [formData, setFormData] = useState({
+    clientName: "",
+    clientEmail: "",
+    clientCompany: "",
+    templateId: "",
+    customContent: ""
+  });
+
+  useEffect(() => {
+    fetchTemplates();
+  }, []);
+
+  const fetchTemplates = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('legal_templates')
+        .select('*')
+        .eq('template_type', 'nda')
+        .eq('is_active', true)
+        .order('name');
+
+      if (error) throw error;
+      setTemplates(data || []);
+      
+      // Auto-select first template if available
+      if (data && data.length > 0) {
+        setFormData(prev => ({ ...prev, templateId: data[0].id }));
+      }
+    } catch (error) {
+      console.error('Error fetching templates:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load NDA templates",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+
+    setLoading(true);
+    try {
+      // Get template content
+      const selectedTemplate = templates.find(t => t.id === formData.templateId);
+      if (!selectedTemplate) {
+        throw new Error("Please select a template");
+      }
+
+      // Replace placeholders in template
+      let content = selectedTemplate.content;
+      content = content.replace(/\[CLIENT_COMPANY\]/g, formData.clientCompany || formData.clientName);
+      content = content.replace(/\[CLIENT_NAME\]/g, formData.clientName);
+      content = content.replace(/\[DATE\]/g, new Date().toLocaleDateString());
+      content = content.replace(/\[COMPANY_NAME\]/g, profile.company_name || "Your Company");
+
+      // Add custom content if provided
+      if (formData.customContent) {
+        content += "\n\nADDITIONAL TERMS:\n" + formData.customContent;
+      }
+
+      // Set expiry date (30 days from now)
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
+
+      const { data, error } = await supabase
+        .from('ndas')
+        .insert({
+          client_name: formData.clientName,
+          client_email: formData.clientEmail,
+          client_company: formData.clientCompany,
+          rep_id: profile.id,
+          template_id: formData.templateId,
+          content: content,
+          expires_at: expiresAt.toISOString(),
+          status: 'draft'
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      toast({
+        title: "NDA Created",
+        description: "NDA has been created successfully. You can now send it for signature.",
+      });
+
+      navigate(`/nda/${data.id}`);
+    } catch (error: any) {
+      console.error('Error creating NDA:', error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create NDA",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-background to-muted">
+      <header className="border-b bg-card/50 backdrop-blur-sm">
+        <div className="max-w-4xl mx-auto px-6 py-4">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center">
+                <FileSignature className="h-4 w-4 text-primary-foreground" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold">Create New NDA</h1>
+                <p className="text-sm text-muted-foreground">Generate an NDA for client discovery process</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-6 py-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Client Information</CardTitle>
+            <CardDescription>
+              Enter the client details for the Non-Disclosure Agreement
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="clientName">Client Name *</Label>
+                  <Input
+                    id="clientName"
+                    value={formData.clientName}
+                    onChange={(e) => setFormData(prev => ({ ...prev, clientName: e.target.value }))}
+                    placeholder="John Doe"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="clientEmail">Client Email *</Label>
+                  <Input
+                    id="clientEmail"
+                    type="email"
+                    value={formData.clientEmail}
+                    onChange={(e) => setFormData(prev => ({ ...prev, clientEmail: e.target.value }))}
+                    placeholder="john@company.com"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="clientCompany">Client Company</Label>
+                <Input
+                  id="clientCompany"
+                  value={formData.clientCompany}
+                  onChange={(e) => setFormData(prev => ({ ...prev, clientCompany: e.target.value }))}
+                  placeholder="ABC Corporation"
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="template">NDA Template *</Label>
+                <Select 
+                  value={formData.templateId} 
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, templateId: value }))}
+                  required
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select an NDA template" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {templates.map((template) => (
+                      <SelectItem key={template.id} value={template.id}>
+                        {template.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="customContent">Additional Terms (Optional)</Label>
+                <Textarea
+                  id="customContent"
+                  value={formData.customContent}
+                  onChange={(e) => setFormData(prev => ({ ...prev, customContent: e.target.value }))}
+                  placeholder="Any additional terms or modifications to the standard NDA..."
+                  rows={4}
+                />
+              </div>
+
+              <div className="flex gap-4">
+                <Button type="submit" disabled={loading}>
+                  {loading ? "Creating..." : "Create NDA"}
+                </Button>
+                <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </main>
+    </div>
+  );
+}
