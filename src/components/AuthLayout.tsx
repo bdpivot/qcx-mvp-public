@@ -107,22 +107,21 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const handleSignOut = async () => {
     try {
       const { error } = await supabase.auth.signOut();
+      
+      // Force clear local state regardless of server response
+      localStorage.removeItem('supabase.auth.token');
+      sessionStorage.clear();
+      
       if (error) {
-        // If the session is already missing, treat it as a successful sign out
-        if (error.message === "Auth session missing!") {
-          console.log('Session already cleared, user signed out');
-          toast({
-            title: "Signed out",
-            description: "You have been signed out successfully.",
-          });
-          return;
-        }
+        // Even if server sign out fails, we've cleared local state
+        console.log('Server sign out failed, but local state cleared:', error.message);
         
-        console.error('Sign out error:', error);
+        // Force trigger a sign out event
+        window.location.reload();
+        
         toast({
-          title: "Error",
-          description: "Failed to sign out. Please try again.",
-          variant: "destructive",
+          title: "Signed out",
+          description: "You have been signed out successfully.",
         });
         return;
       }
@@ -134,10 +133,15 @@ export function AuthLayout({ children }: AuthLayoutProps) {
       });
     } catch (error) {
       console.error('Sign out error:', error);
+      
+      // Force clear local state even on exception
+      localStorage.removeItem('supabase.auth.token');
+      sessionStorage.clear();
+      window.location.reload();
+      
       toast({
-        title: "Error", 
-        description: "Failed to sign out. Please try again.",
-        variant: "destructive",
+        title: "Signed out", 
+        description: "You have been signed out successfully.",
       });
     }
   };

@@ -62,6 +62,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const initAuth = async () => {
       try {
+        // First, check if we have any invalid tokens and clear them
+        const storedSession = localStorage.getItem('supabase.auth.token');
+        if (storedSession) {
+          try {
+            const parsedSession = JSON.parse(storedSession);
+            // If token is expired, clear it immediately
+            if (parsedSession.expires_at && parsedSession.expires_at * 1000 < Date.now()) {
+              console.log('Clearing expired token');
+              localStorage.removeItem('supabase.auth.token');
+            }
+          } catch (e) {
+            console.log('Invalid stored session, clearing');
+            localStorage.removeItem('supabase.auth.token');
+          }
+        }
+
         // Get initial session with timeout
         const sessionPromise = supabase.auth.getSession();
         const timeoutPromise = new Promise((_, reject) => 
