@@ -52,20 +52,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
+    let authTimeout: NodeJS.Timeout | null = null;
+
+    const updateAuthState = (session: Session | null) => {
+      if (!mounted) return;
+      
+      // Clear any pending auth updates
+      if (authTimeout) {
+        clearTimeout(authTimeout);
+      }
+      
+      // Debounce auth state updates
+      authTimeout = setTimeout(() => {
+        if (!mounted) return;
+        
+        setSession(session);
+        setUser(session?.user ?? null);
+        
+        if (session?.user) {
+          fetchProfile(session.user.id);
+        } else {
+          setProfile(null);
+        }
+      }, 50); // 50ms debounce
+    };
 
     // Get initial session first
     supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!mounted) return;
-      
-      setSession(session);
-      setUser(session?.user ?? null);
-      
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      } else {
-        setProfile(null);
-      }
-      
+      updateAuthState(session);
       setLoading(false);
     });
 
@@ -77,20 +91,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Skip INITIAL_SESSION events to prevent duplicates
         if (event === 'INITIAL_SESSION') return;
         
-        console.log('Auth state changed:', event, session);
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        if (session?.user) {
-          fetchProfile(session.user.id);
-        } else {
-          setProfile(null);
-        }
+        console.log('Auth state changed:', event);
+        updateAuthState(session);
       }
     );
 
     return () => {
       mounted = false;
+      if (authTimeout) {
+        clearTimeout(authTimeout);
+      }
       subscription.unsubscribe();
     };
   }, []);
