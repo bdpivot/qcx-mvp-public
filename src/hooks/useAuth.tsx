@@ -82,18 +82,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const initializeAuth = async () => {
       try {
+        // Set a maximum timeout for initialization
+        const timeoutPromise = new Promise((resolve) => {
+          setTimeout(() => {
+            if (mounted) {
+              setLoading(false);
+              console.log('Auth initialization timeout');
+            }
+            resolve(null);
+          }, 3000); // 3 second timeout
+        });
+
         // Get current session
-        const { data: { session } } = await supabase.auth.getSession();
+        const sessionPromise = supabase.auth.getSession();
+        
+        const result = await Promise.race([sessionPromise, timeoutPromise]);
         
         if (!mounted) return;
-
-        if (session?.user) {
-          setSession(session);
-          setUser(session.user);
+        
+        if (result && result !== null && typeof result === 'object' && 'data' in result) {
+          const sessionResult = result as { data: { session: Session | null } };
+          const session = sessionResult.data.session;
           
-          const profileData = await fetchProfile(session.user.id);
-          if (mounted) {
-            setProfile(profileData);
+          if (session?.user) {
+            setSession(session);
+            setUser(session.user);
+            
+            try {
+              const profileData = await fetchProfile(session.user.id);
+              if (mounted) {
+                setProfile(profileData);
+              }
+            } catch (profileError) {
+              console.error('Profile fetch error:', profileError);
+            }
           }
         }
         
