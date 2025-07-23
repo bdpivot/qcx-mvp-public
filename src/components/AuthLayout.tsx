@@ -6,6 +6,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Layout } from "./Layout";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -209,16 +210,8 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b bg-background">
-        <div className="flex items-center justify-between px-6 py-3">
-          <h1 className="text-xl font-semibold">Quote Management System</h1>
-          <Button variant="outline" onClick={handleSignOut}>
-            Sign Out
-          </Button>
-        </div>
-      </header>
+    <Layout>
       {children}
-    </div>
+    </Layout>
   );
 }

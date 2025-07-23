@@ -1,11 +1,21 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calculator, FileText, Shield, Settings, BarChart3, Calendar, Plus, FileSignature } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { useEffect } from "react";
 
 const Index = () => {
   const { profile, loading, isRep, isAdmin } = useAuth();
+  const navigate = useNavigate();
+
+  // Auto-redirect to role-based dashboard if not on main page
+  useEffect(() => {
+    if (profile && window.location.pathname === '/') {
+      const dashboardPath = `/dashboard/${profile.role}`;
+      navigate(dashboardPath, { replace: true });
+    }
+  }, [profile, navigate]);
 
   if (loading) {
     return (

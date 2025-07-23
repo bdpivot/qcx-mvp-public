@@ -30,7 +30,10 @@ const App = () => (
         <AuthProvider>
           <AuthLayout>
             <Routes>
+              {/* Main Dashboard Route */}
               <Route path="/" element={<Index />} />
+              
+              {/* Role-based Dashboard Routes */}
               <Route path="/dashboard/admin" element={
                 <ProtectedRoute requiredRole="admin">
                   <AdminDashboard />
@@ -46,6 +49,8 @@ const App = () => (
                   <CustomerDashboard />
                 </ProtectedRoute>
               } />
+              
+              {/* Business Tools Routes */}
               <Route path="/quotes" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <QuoteCalculator />
@@ -56,21 +61,8 @@ const App = () => (
                   <ManagedServicesWizard />
                 </ProtectedRoute>
               } />
-              <Route path="/settings" element={
-                <ProtectedRoute allowedRoles={['admin', 'rep']}>
-                  <BrandingCustomizer />
-                </ProtectedRoute>
-              } />
-              <Route path="/admin" element={
-                <ProtectedRoute requiredRole="admin">
-                  <AdminPanel />
-                </ProtectedRoute>
-              } />
-              <Route path="/admin/templates" element={
-                <ProtectedRoute requiredRole="admin">
-                  <LegalTemplates />
-                </ProtectedRoute>
-              } />
+              
+              {/* Legal Document Routes */}
               <Route path="/nda/new" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <NewNDA />
@@ -81,7 +73,27 @@ const App = () => (
                   <NDAList />
                 </ProtectedRoute>
               } />
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+              
+              {/* Admin Routes */}
+              <Route path="/admin" element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminPanel />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/templates" element={
+                <ProtectedRoute requiredRole="admin">
+                  <LegalTemplates />
+                </ProtectedRoute>
+              } />
+              
+              {/* Settings Routes */}
+              <Route path="/settings" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <BrandingCustomizer />
+                </ProtectedRoute>
+              } />
+              
+              {/* Catch-all Route */}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthLayout>
