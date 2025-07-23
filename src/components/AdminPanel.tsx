@@ -5,6 +5,7 @@ import { Button } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "./ui/badge";
+import { CompanySettingsForm } from "./CompanySettingsForm";
 
 export function AdminPanel() {
   const { isAdmin, profile } = useAuth();
@@ -58,6 +59,8 @@ export function AdminPanel() {
 
   return (
     <div className="p-6 space-y-6">
+      <CompanySettingsForm />
+      
       <Card>
         <CardHeader>
           <CardTitle>Admin Panel</CardTitle>

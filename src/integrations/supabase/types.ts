@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      company_settings: {
+        Row: {
+          company_logo_url: string | null
+          company_name: string
+          created_at: string
+          general_email: string
+          id: string
+          phone_number: string
+          physical_address: string
+          rep_name: string
+          rep_title: string
+          updated_at: string
+        }
+        Insert: {
+          company_logo_url?: string | null
+          company_name?: string
+          created_at?: string
+          general_email?: string
+          id?: string
+          phone_number?: string
+          physical_address?: string
+          rep_name?: string
+          rep_title?: string
+          updated_at?: string
+        }
+        Update: {
+          company_logo_url?: string | null
+          company_name?: string
+          created_at?: string
+          general_email?: string
+          id?: string
+          phone_number?: string
+          physical_address?: string
+          rep_name?: string
+          rep_title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       legal_templates: {
         Row: {
           content: string

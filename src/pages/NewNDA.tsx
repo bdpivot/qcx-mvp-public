@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { FileSignature, ArrowLeft } from "lucide-react";
+import { formatOrdinalDate } from "@/lib/dateUtils";
 
 export default function NewNDA() {
   const { profile } = useAuth();
@@ -69,10 +70,15 @@ export default function NewNDA() {
       }
 
       // Replace placeholders in template
+      const currentDate = new Date();
+      const formattedDate = formatOrdinalDate(currentDate);
+      
       let content = selectedTemplate.content;
       content = content.replace(/\[CLIENT_COMPANY\]/g, formData.clientCompany || formData.clientName);
       content = content.replace(/\[CLIENT_NAME\]/g, formData.clientName);
-      content = content.replace(/\[DATE\]/g, new Date().toLocaleDateString());
+      content = content.replace(/\[DATE\]/g, formattedDate);
+      content = content.replace(/\[MONTH\]/g, currentDate.toLocaleDateString('en-US', { month: 'long' }));
+      content = content.replace(/\[YEAR\]/g, currentDate.getFullYear().toString());
       content = content.replace(/\[COMPANY_NAME\]/g, profile.company_name || "Your Company");
 
       // Add custom content if provided

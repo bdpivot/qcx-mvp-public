@@ -89,19 +89,29 @@ serve(async (req) => {
     };
 
     // Send to Signwell
+    const signwellApiKey = Deno.env.get('SIGNWELL_API_KEY');
+    if (!signwellApiKey) {
+      throw new Error('Signwell API key not configured');
+    }
+
+    console.log('Sending request to Signwell API...', JSON.stringify(signwellRequest, null, 2));
+    
     const signwellResponse = await fetch('https://api.signwell.com/api/v1/signature_requests', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${Deno.env.get('SIGNWELL_API_KEY')}`,
+        'Authorization': `Bearer ${signwellApiKey}`,
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
       },
       body: JSON.stringify(signwellRequest),
     });
 
+    console.log('Signwell response status:', signwellResponse.status);
+    
     if (!signwellResponse.ok) {
       const errorText = await signwellResponse.text();
-      console.error('Signwell API error:', errorText);
-      throw new Error(`Signwell API error: ${signwellResponse.status}`);
+      console.error('Signwell API error response:', errorText);
+      throw new Error(`Signwell API error: ${signwellResponse.status} - ${errorText}`);
     }
 
     const signwellData = await signwellResponse.json();
@@ -147,11 +157,21 @@ serve(async (req) => {
 });
 
 async function generatePDFContent(htmlContent: string): Promise<string> {
-  // Simple HTML to text conversion for now
-  // In a real implementation, you'd use a proper HTML to PDF converter
-  const textContent = htmlContent.replace(/<[^>]*>/g, '\n').replace(/\n+/g, '\n');
-  
-  // Create a simple text-based PDF (this is a placeholder - use a real PDF library)
-  const pdfBuffer = new TextEncoder().encode(textContent);
-  return btoa(String.fromCharCode(...new Uint8Array(pdfBuffer)));
+  // Convert HTML to plain text for now
+  let textContent = htmlContent
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\n\s*\n/g, '\n\n')
+    .trim();
+
+  // For now, return the text content as base64
+  // In production, use a proper HTML to PDF converter like puppeteer
+  const encoder = new TextEncoder();
+  const data = encoder.encode(textContent);
+  return btoa(String.fromCharCode(...data));
 }
