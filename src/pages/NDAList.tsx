@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -91,10 +91,10 @@ export default function NDAList() {
               </div>
             </div>
             <Button asChild>
-              <a href="/nda/new">
+              <Link to="/nda/new">
                 <Plus className="h-4 w-4 mr-2" />
                 New NDA
-              </a>
+              </Link>
             </Button>
           </div>
         </div>
@@ -110,10 +110,10 @@ export default function NDAList() {
                 Create your first NDA to start the discovery process with clients
               </p>
               <Button asChild>
-                <a href="/nda/new">
+                <Link to="/nda/new">
                   <Plus className="h-4 w-4 mr-2" />
                   Create NDA
-                </a>
+                </Link>
               </Button>
             </CardContent>
           </Card>
@@ -150,10 +150,10 @@ export default function NDAList() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Button variant="outline" size="sm" asChild>
-                        <a href={`/nda/${nda.id}`}>
+                        <Link to={`/nda/${nda.id}`}>
                           <Eye className="h-4 w-4 mr-2" />
                           View
-                        </a>
+                        </Link>
                       </Button>
                       {nda.status === 'signed' && (
                         <Button variant="outline" size="sm" asChild>

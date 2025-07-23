@@ -30,11 +30,11 @@ export default function NDADetails() {
         .from('ndas')
         .select(`
           *,
-          legal_templates(name),
+          legal_templates!template_id(name),
           profiles!rep_id(full_name, company_name)
         `)
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
       setNda(data);
@@ -45,7 +45,7 @@ export default function NDADetails() {
         description: "Failed to load NDA details",
         variant: "destructive",
       });
-      navigate('/nda');
+      navigate('/nda/list');
     } finally {
       setLoading(false);
     }
@@ -112,7 +112,7 @@ export default function NDADetails() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-xl font-semibold mb-2">NDA Not Found</h2>
-          <Button onClick={() => navigate('/nda')}>Back to NDAs</Button>
+          <Button onClick={() => navigate('/nda/list')}>Back to NDAs</Button>
         </div>
       </div>
     );
@@ -124,7 +124,7 @@ export default function NDADetails() {
         <div className="max-w-6xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="sm" onClick={() => navigate('/nda')}>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/nda/list')}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to NDAs
               </Button>
