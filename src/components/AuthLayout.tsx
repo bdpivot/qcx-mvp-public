@@ -106,44 +106,26 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
   const handleSignOut = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      
-      // Force clear local state regardless of server response
-      localStorage.removeItem('supabase.auth.token');
-      sessionStorage.clear();
-      
-      if (error) {
-        // Even if server sign out fails, we've cleared local state
-        console.log('Server sign out failed, but local state cleared:', error.message);
-        
-        // Force trigger a sign out event
-        window.location.reload();
-        
-        toast({
-          title: "Signed out",
-          description: "You have been signed out successfully.",
-        });
-        return;
-      }
-      
-      console.log('Sign out successful');
-      toast({
-        title: "Signed out",
-        description: "You have been signed out successfully.",
-      });
+      // First attempt normal sign out
+      await supabase.auth.signOut();
     } catch (error) {
-      console.error('Sign out error:', error);
-      
-      // Force clear local state even on exception
-      localStorage.removeItem('supabase.auth.token');
-      sessionStorage.clear();
-      window.location.reload();
-      
-      toast({
-        title: "Signed out", 
-        description: "You have been signed out successfully.",
-      });
+      console.log('Normal sign out failed:', error);
     }
+
+    // Force clear ALL possible Supabase storage keys
+    const keys = Object.keys(localStorage);
+    keys.forEach(key => {
+      if (key.startsWith('supabase.auth')) {
+        localStorage.removeItem(key);
+      }
+    });
+    
+    // Clear all session storage
+    sessionStorage.clear();
+    
+    // Force refresh the page to completely reset state
+    console.log('Forcing page reload to clear auth state');
+    window.location.href = '/';
   };
 
   if (loading) {
