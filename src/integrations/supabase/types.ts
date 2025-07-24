@@ -89,6 +89,47 @@ export type Database = {
         }
         Relationships: []
       }
+      nda_access_tokens: {
+        Row: {
+          access_count: number | null
+          accessed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          nda_id: string
+          token: string
+          updated_at: string
+        }
+        Insert: {
+          access_count?: number | null
+          accessed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          nda_id: string
+          token: string
+          updated_at?: string
+        }
+        Update: {
+          access_count?: number | null
+          accessed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          nda_id?: string
+          token?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nda_access_tokens_nda_id_fkey"
+            columns: ["nda_id"]
+            isOneToOne: false
+            referencedRelation: "ndas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ndas: {
         Row: {
           client_company: string | null
@@ -257,11 +298,51 @@ export type Database = {
           },
         ]
       }
+      security_audit_log: {
+        Row: {
+          created_at: string
+          details: Json | null
+          event_type: string
+          id: string
+          ip_address: unknown | null
+          resource_id: string | null
+          resource_type: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          details?: Json | null
+          event_type: string
+          id?: string
+          ip_address?: unknown | null
+          resource_id?: string | null
+          resource_type?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          details?: Json | null
+          event_type?: string
+          id?: string
+          ip_address?: unknown | null
+          resource_id?: string | null
+          resource_type?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      generate_nda_access_token: {
+        Args: { nda_uuid: string; expiry_hours?: number }
+        Returns: string
+      }
       get_current_user_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
