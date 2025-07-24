@@ -640,6 +640,7 @@ const QuoteCalculator: React.FC = () => {
   const [showTemplateManager, setShowTemplateManager] = useState(false);
   const [showQuotePreview, setShowQuotePreview] = useState(false);
   const [templates, setTemplates] = useState<any[]>([]);
+  const [recentQuotes, setRecentQuotes] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const { toast } = useToast();
@@ -657,6 +658,7 @@ const QuoteCalculator: React.FC = () => {
   // Fetch templates and products on component mount
   useEffect(() => {
     fetchTemplates();
+    fetchRecentQuotes();
     fetchProducts();
     fetchCategories();
   }, []);
@@ -673,6 +675,21 @@ const QuoteCalculator: React.FC = () => {
       setTemplates(data || []);
     } catch (error) {
       console.error('Failed to fetch templates:', error);
+    }
+  };
+
+  const fetchRecentQuotes = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('quotes')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      if (error) throw error;
+      setRecentQuotes(data || []);
+    } catch (error) {
+      console.error('Failed to fetch recent quotes:', error);
     }
   };
 
@@ -723,6 +740,36 @@ const QuoteCalculator: React.FC = () => {
 
   const pdfGenerator = PDFGenerator.getInstance();
 
+  const handleLoadQuote = (savedQuote: any) => {
+    dispatch({ type: 'SET_CUSTOMER_INFO', payload: { 
+      name: savedQuote.contact_name, 
+      email: savedQuote.contact_email 
+    }});
+    
+    // Parse and load quote items from saved quote data
+    if (savedQuote.quote_data && Array.isArray(savedQuote.quote_data)) {
+      savedQuote.quote_data.forEach((item: any) => {
+        const quoteItem: QuoteItem = {
+          id: Math.random().toString(36).substr(2, 9),
+          category: item.category || 'Other',
+          productName: item.productName || item.name,
+          microsoftName: item.microsoftName || '',
+          quantity: item.quantity || 1,
+          unitPrice: item.unitPrice || item.price || 0,
+          unitCost: item.unitCost || 0,
+          total: (item.quantity || 1) * (item.unitPrice || item.price || 0),
+          description: item.description || ''
+        };
+        dispatch({ type: 'ADD_ITEM', payload: quoteItem });
+      });
+    }
+    
+    toast({
+      title: "Quote Loaded",
+      description: `Loaded quote for ${savedQuote.contact_name}`,
+    });
+  };
+  
   const handleLoadTemplate = (template: any) => {
     if (template.template_items && template.template_items.length > 0) {
       // Add template items to quote
@@ -991,6 +1038,53 @@ const QuoteCalculator: React.FC = () => {
                         Create Templates
                       </Button>
                     )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Recent Quotes */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Recent Quotes
+                </CardTitle>
+                <CardDescription>
+                  Load from your recent quote history
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {recentQuotes.length > 0 ? (
+                  recentQuotes.map((quote) => (
+                    <Button
+                      key={quote.id}
+                      variant="outline"
+                      className="w-full justify-start h-auto p-4"
+                      onClick={() => handleLoadQuote(quote)}
+                    >
+                      <div className="text-left w-full">
+                        <div className="font-medium">{quote.contact_name || quote.company_name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {formatCurrency(quote.total_amount)} • {new Date(quote.created_at).toLocaleDateString()}
+                        </div>
+                        <div className="flex gap-2 mt-2">
+                          <Badge variant="secondary" className="text-xs">
+                            {quote.status}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs">
+                            Quote #{quote.quote_number}
+                          </Badge>
+                        </div>
+                      </div>
+                    </Button>
+                  ))
+                ) : (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground text-sm">No recent quotes found</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Create your first quote to see it here
+                    </p>
                   </div>
                 )}
               </CardContent>
