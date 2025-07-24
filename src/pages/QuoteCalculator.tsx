@@ -58,6 +58,9 @@ interface Quote {
   tax: number;
   total: number;
   notes: string;
+  contractTerm?: 12 | 24 | 36 | 39;
+  trialMonthlyAmount?: number;
+  bottomLineDiscount?: number;
 }
 
 // Quote Reducer
@@ -68,6 +71,9 @@ type QuoteAction =
   | { type: 'REMOVE_ITEM'; payload: string }
   | { type: 'LOAD_TEMPLATE'; payload: QuoteTemplate }
   | { type: 'SET_NOTES'; payload: string }
+  | { type: 'SET_CONTRACT_TERM'; payload: 12 | 24 | 36 | 39 }
+  | { type: 'SET_TRIAL_AMOUNT'; payload: number }
+  | { type: 'SET_BOTTOM_DISCOUNT'; payload: number }
   | { type: 'RESET_QUOTE' };
 
 const initialQuoteState: Quote = {
@@ -80,14 +86,32 @@ const initialQuoteState: Quote = {
   subtotal: 0,
   tax: 0,
   total: 0,
-  notes: ''
+  notes: '',
+  contractTerm: 36,
+  trialMonthlyAmount: 0,
+  bottomLineDiscount: 0
 };
 
 function createQuoteReducer(adminConfig: AdminConfig) {
   return function quoteReducer(state: Quote, action: QuoteAction): Quote {
-    const recalculateTotals = (items: QuoteItem[]) => {
-      const subtotal = items.reduce((sum, item) => sum + item.total, 0);
-      const tax = calculateTax(items, adminConfig.taxRate, adminConfig.nonTaxableCategories);
+    const recalculateTotals = (items: QuoteItem[], bottomDiscount = 0) => {
+      // Apply bottom line discount only to NOAH products and Complete Care
+      const discountedItems = items.map(item => {
+        const isNoahProduct = item.category.toLowerCase().includes('managed') || 
+                             item.category.toLowerCase().includes('security') ||
+                             item.category.toLowerCase().includes('backup') ||
+                             item.productName.toLowerCase().includes('complete care') ||
+                             item.productName.toLowerCase().includes('noah');
+        
+        if (isNoahProduct && bottomDiscount > 0) {
+          const discountAmount = item.total * (bottomDiscount / 100);
+          return { ...item, total: item.total - discountAmount };
+        }
+        return item;
+      });
+      
+      const subtotal = discountedItems.reduce((sum, item) => sum + item.total, 0);
+      const tax = calculateTax(discountedItems, adminConfig.taxRate, adminConfig.nonTaxableCategories);
       return { subtotal, tax, total: subtotal + tax };
     };
 
@@ -101,7 +125,7 @@ function createQuoteReducer(adminConfig: AdminConfig) {
       
       case 'ADD_ITEM':
         const newItems = [...state.items, action.payload];
-        const { subtotal, tax, total } = recalculateTotals(newItems);
+        const { subtotal, tax, total } = recalculateTotals(newItems, state.bottomLineDiscount);
         return {
           ...state,
           items: newItems,
@@ -116,7 +140,7 @@ function createQuoteReducer(adminConfig: AdminConfig) {
             ? { ...item, ...action.payload.updates, total: (action.payload.updates.quantity || item.quantity) * (action.payload.updates.unitPrice || item.unitPrice) }
             : item
         );
-        const updatedTotals = recalculateTotals(updatedItems);
+        const updatedTotals = recalculateTotals(updatedItems, state.bottomLineDiscount);
         return {
           ...state,
           items: updatedItems,
@@ -125,7 +149,7 @@ function createQuoteReducer(adminConfig: AdminConfig) {
       
       case 'REMOVE_ITEM':
         const filteredItems = state.items.filter(item => item.id !== action.payload);
-        const filteredTotals = recalculateTotals(filteredItems);
+        const filteredTotals = recalculateTotals(filteredItems, state.bottomLineDiscount);
         return {
           ...state,
           items: filteredItems,
@@ -138,7 +162,7 @@ function createQuoteReducer(adminConfig: AdminConfig) {
           id: Math.random().toString(36).substr(2, 9),
           total: item.quantity * item.unitPrice
         }));
-        const templateTotals = recalculateTotals(templateItems);
+        const templateTotals = recalculateTotals(templateItems, state.bottomLineDiscount);
         return {
           ...state,
           templateId: action.payload.id,
@@ -148,6 +172,20 @@ function createQuoteReducer(adminConfig: AdminConfig) {
       
       case 'SET_NOTES':
         return { ...state, notes: action.payload };
+      
+      case 'SET_CONTRACT_TERM':
+        return { ...state, contractTerm: action.payload };
+      
+      case 'SET_TRIAL_AMOUNT':
+        return { ...state, trialMonthlyAmount: action.payload };
+      
+      case 'SET_BOTTOM_DISCOUNT':
+        const discountTotals = recalculateTotals(state.items, action.payload);
+        return { 
+          ...state, 
+          bottomLineDiscount: action.payload,
+          ...discountTotals
+        };
       
       case 'RESET_QUOTE':
         return { ...initialQuoteState, id: Math.random().toString(36).substr(2, 9) };
@@ -884,6 +922,68 @@ const QuoteCalculator: React.FC = () => {
                   />
                 </div>
                 <div>
+                  <Label htmlFor="contractTerm">Contract Term</Label>
+                  <Select
+                    value={quote.contractTerm?.toString() || '36'}
+                    onValueChange={(value) => dispatch({ 
+                      type: 'SET_CONTRACT_TERM', 
+                      payload: Number(value) as 12 | 24 | 36 | 39 
+                    })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="12">12 Months</SelectItem>
+                      <SelectItem value="24">24 Months</SelectItem>
+                      <SelectItem value="36">36 Months</SelectItem>
+                      <SelectItem value="39">39 Months (with 90-day trial)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                {quote.contractTerm === 39 && (
+                  <div>
+                    <Label htmlFor="trialAmount">Trial Monthly Amount</Label>
+                    <Input
+                      id="trialAmount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={quote.trialMonthlyAmount || 0}
+                      onChange={(e) => dispatch({ 
+                        type: 'SET_TRIAL_AMOUNT', 
+                        payload: Number(e.target.value) 
+                      })}
+                      placeholder="Based on NOAH quote total"
+                    />
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Enter initial amount for 90-day trial period
+                    </p>
+                  </div>
+                )}
+                
+                <div>
+                  <Label htmlFor="bottomDiscount">Bottom Line Discount (%)</Label>
+                  <Input
+                    id="bottomDiscount"
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.1"
+                    value={quote.bottomLineDiscount || 0}
+                    onChange={(e) => dispatch({ 
+                      type: 'SET_BOTTOM_DISCOUNT', 
+                      payload: Number(e.target.value) 
+                    })}
+                    placeholder="0"
+                  />
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Applies only to NOAH products and Complete Care
+                  </p>
+                </div>
+                
+                <div>
                   <Label htmlFor="lightUserPercent" className="flex items-center gap-2">
                     <Percent className="h-4 w-4" />
                     Light Use Users: {lightUserPercent}%
@@ -1068,20 +1168,55 @@ const QuoteCalculator: React.FC = () => {
 
                     {/* Quote Summary */}
                     <div className="bg-muted/50 rounded-lg p-4">
-                      <div className="grid grid-cols-3 gap-4 text-right">
-                        <div>
-                          <div className="text-sm text-muted-foreground">Subtotal</div>
-                          <div className="font-medium">{formatCurrency(quote.subtotal)}</div>
+                      <div className="space-y-2">
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Subtotal (before discount)</span>
+                          <span className="font-medium">
+                            {formatCurrency(quote.items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0))}
+                          </span>
                         </div>
-                        <div>
-                          <div className="text-sm text-muted-foreground">Tax ({adminConfig.taxRate}%)</div>
-                          <div className="font-medium">{formatCurrency(quote.tax)}</div>
-                        </div>
-                        <div>
-                          <div className="text-sm text-muted-foreground">Total</div>
-                          <div className="text-xl font-bold text-primary">
-                            {formatCurrency(quote.total)}
+                        
+                        {quote.bottomLineDiscount && quote.bottomLineDiscount > 0 && (
+                          <div className="flex justify-between text-green-600">
+                            <span className="text-sm">Bottom Line Discount ({quote.bottomLineDiscount}%)</span>
+                            <span className="font-medium">
+                              -{formatCurrency(
+                                quote.items
+                                  .filter(item => 
+                                    item.category.toLowerCase().includes('managed') || 
+                                    item.category.toLowerCase().includes('security') ||
+                                    item.category.toLowerCase().includes('backup') ||
+                                    item.productName.toLowerCase().includes('complete care') ||
+                                    item.productName.toLowerCase().includes('noah')
+                                  )
+                                  .reduce((sum, item) => sum + (item.quantity * item.unitPrice * (quote.bottomLineDiscount || 0) / 100), 0)
+                              )}
+                            </span>
                           </div>
+                        )}
+                        
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Subtotal (after discount)</span>
+                          <span className="font-medium">{formatCurrency(quote.subtotal)}</span>
+                        </div>
+                        
+                        <div className="flex justify-between">
+                          <span className="text-sm text-muted-foreground">Tax ({adminConfig.taxRate}%)</span>
+                          <span className="font-medium">{formatCurrency(quote.tax)}</span>
+                        </div>
+                        
+                        {quote.contractTerm === 39 && quote.trialMonthlyAmount && quote.trialMonthlyAmount > 0 && (
+                          <div className="flex justify-between border-t pt-2">
+                            <span className="text-sm font-medium text-blue-600">Trial Period (90 days)</span>
+                            <span className="font-medium text-blue-600">{formatCurrency(quote.trialMonthlyAmount)}/month</span>
+                          </div>
+                        )}
+                        
+                        <div className="flex justify-between border-t pt-2">
+                          <span className="text-sm text-muted-foreground font-medium">Total</span>
+                          <span className="text-xl font-bold text-primary">
+                            {formatCurrency(quote.total)}
+                          </span>
                         </div>
                       </div>
                     </div>

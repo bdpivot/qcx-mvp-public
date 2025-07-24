@@ -59,6 +59,8 @@ interface ManagedQuote {
   total: number;
   pricePerUser: number;
   notes: string;
+  trialMonthlyAmount?: number;
+  bottomLineDiscount?: number;
 }
 
 // Pricing rules and calculations
@@ -97,6 +99,8 @@ type WizardAction =
   | { type: 'UPDATE_ITEM'; payload: { id: string; updates: Partial<ManagedServiceItem> } }
   | { type: 'REMOVE_ITEM'; payload: string }
   | { type: 'SET_NOTES'; payload: string }
+  | { type: 'SET_TRIAL_AMOUNT'; payload: number }
+  | { type: 'SET_BOTTOM_DISCOUNT'; payload: number }
   | { type: 'RECALCULATE' };
 
 const initialInputs: ManagedServiceInputs = {
@@ -272,12 +276,35 @@ For the avoidance of doubt, the defined Term in this Order Form shall supersede 
 }
 
 function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
+  const applyBottomLineDiscount = (items: ManagedServiceItem[], discount: number) => {
+    return items.map(item => {
+      const isNoahProduct = item.category.toLowerCase().includes('managed') ||
+                           item.category.toLowerCase().includes('security') ||
+                           item.category.toLowerCase().includes('infrastructure') ||
+                           item.service.toLowerCase().includes('noah') ||
+                           item.service.toLowerCase().includes('complete care');
+      
+      if (isNoahProduct && discount > 0) {
+        const originalTotal = item.quantity * (item.total / item.quantity); // Get original unit total
+        const discountAmount = originalTotal * (discount / 100);
+        return { ...item, total: originalTotal - discountAmount };
+      }
+      return item;
+    });
+  };
+
   switch (action.type) {
     case 'UPDATE_INPUTS':
       const newInputs = { ...state.inputs, ...action.payload };
       const calculatedItems = calculateManagedServices(newInputs);
       const customItems = state.items.filter(item => item.isCustom);
-      const allItems = [...calculatedItems, ...customItems];
+      let allItems = [...calculatedItems, ...customItems];
+      
+      // Apply bottom line discount if exists
+      if (state.bottomLineDiscount && state.bottomLineDiscount > 0) {
+        allItems = applyBottomLineDiscount(allItems, state.bottomLineDiscount);
+      }
+      
       const subtotal = allItems.reduce((sum, item) => sum + item.total, 0);
       const pricePerUser = newInputs.users > 0 ? subtotal / newInputs.users : 0;
       
@@ -339,6 +366,35 @@ function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
         notes: action.payload
       };
     
+    case 'SET_TRIAL_AMOUNT':
+      return {
+        ...state,
+        trialMonthlyAmount: action.payload
+      };
+    
+    case 'SET_BOTTOM_DISCOUNT':
+      let discountedItems = [...state.items];
+      if (action.payload > 0) {
+        discountedItems = applyBottomLineDiscount(state.items, action.payload);
+      } else {
+        // Recalculate without discount
+        const baseItems = calculateManagedServices(state.inputs);
+        const customItems = state.items.filter(item => item.isCustom);
+        discountedItems = [...baseItems, ...customItems];
+      }
+      
+      const discountedSubtotal = discountedItems.reduce((sum, item) => sum + item.total, 0);
+      const discountedPricePerUser = state.inputs.users > 0 ? discountedSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        bottomLineDiscount: action.payload,
+        items: discountedItems,
+        subtotal: discountedSubtotal,
+        total: discountedSubtotal,
+        pricePerUser: discountedPricePerUser
+      };
+    
     case 'RECALCULATE':
       const recalcItems = calculateManagedServices(state.inputs);
       const existingCustom = state.items.filter(item => item.isCustom);
@@ -365,7 +421,9 @@ const initialQuoteState: ManagedQuote = {
   subtotal: 0,
   total: 0,
   pricePerUser: 0,
-  notes: ''
+  notes: '',
+  trialMonthlyAmount: 0,
+  bottomLineDiscount: 0
 };
 
 export function ManagedServicesWizard() {
@@ -605,6 +663,50 @@ export function ManagedServicesWizard() {
                       </CardContent>
                     </Card>
                   ))}
+                </div>
+              </div>
+              
+              {/* Additional Options */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {quote.inputs.contractTerm === 39 && (
+                  <div className="space-y-2">
+                    <Label htmlFor="trialAmount">Trial Monthly Amount</Label>
+                    <Input
+                      id="trialAmount"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={quote.trialMonthlyAmount || 0}
+                      onChange={(e) => dispatch({ 
+                        type: 'SET_TRIAL_AMOUNT', 
+                        payload: Number(e.target.value) 
+                      })}
+                      placeholder="Based on NOAH quote total"
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Enter initial amount for 90-day trial period
+                    </p>
+                  </div>
+                )}
+                
+                <div className="space-y-2">
+                  <Label htmlFor="bottomDiscount">Bottom Line Discount (%)</Label>
+                  <Input
+                    id="bottomDiscount"
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.1"
+                    value={quote.bottomLineDiscount || 0}
+                    onChange={(e) => dispatch({ 
+                      type: 'SET_BOTTOM_DISCOUNT', 
+                      payload: Number(e.target.value) 
+                    })}
+                    placeholder="0"
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    Applies only to NOAH products and Complete Care
+                  </p>
                 </div>
               </div>
               
