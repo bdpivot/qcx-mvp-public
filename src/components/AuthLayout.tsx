@@ -179,30 +179,6 @@ export function AuthLayout({ children }: AuthLayoutProps) {
               </Button>
             </div>
             
-            {/* Create Sample Users Button */}
-            <div className="mt-4">
-              <Button 
-                variant="outline" 
-                onClick={createSampleUsers}
-                disabled={creatingUsers}
-                className="w-full"
-              >
-                {creatingUsers ? "Creating..." : "Create Sample Users"}
-              </Button>
-            </div>
-
-            {/* Sample accounts info */}
-            <div className="mt-4 p-4 bg-muted rounded-lg">
-              <h4 className="font-medium mb-2">Sample Accounts:</h4>
-              <div className="text-sm space-y-1">
-                <p><strong>Admin:</strong> admin@company.com / password123</p>
-                <p><strong>Rep:</strong> rep@company.com / password123</p>
-                <p><strong>Customer:</strong> customer@client.com / password123</p>
-              </div>
-              <p className="text-xs text-muted-foreground mt-2">
-                Click "Create Sample Users" first, then use these credentials to log in.
-              </p>
-            </div>
           </CardContent>
         </Card>
       </div>

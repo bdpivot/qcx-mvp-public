@@ -196,6 +196,101 @@ export type Database = {
           },
         ]
       }
+      product_categories: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      products: {
+        Row: {
+          category_id: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          is_managed: boolean | null
+          is_product: boolean | null
+          margin_percent: number | null
+          microsoft_name: string | null
+          name: string
+          pricing_model: string | null
+          primary_vendor: string | null
+          sort_order: number | null
+          unit_cost: number | null
+          unit_price: number | null
+          updated_at: string
+        }
+        Insert: {
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          is_managed?: boolean | null
+          is_product?: boolean | null
+          margin_percent?: number | null
+          microsoft_name?: string | null
+          name: string
+          pricing_model?: string | null
+          primary_vendor?: string | null
+          sort_order?: number | null
+          unit_cost?: number | null
+          unit_price?: number | null
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          is_managed?: boolean | null
+          is_product?: boolean | null
+          margin_percent?: number | null
+          microsoft_name?: string | null
+          name?: string
+          pricing_model?: string | null
+          primary_vendor?: string | null
+          sort_order?: number | null
+          unit_cost?: number | null
+          unit_price?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           company_name: string | null
@@ -226,6 +321,45 @@ export type Database = {
           role?: Database["public"]["Enums"]["user_role"]
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      quote_templates: {
+        Row: {
+          category: string
+          created_at: string
+          created_by: string | null
+          default_values: Json
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          template_items: Json
+          updated_at: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          default_values?: Json
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          template_items?: Json
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          default_values?: Json
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          template_items?: Json
+          updated_at?: string
         }
         Relationships: []
       }

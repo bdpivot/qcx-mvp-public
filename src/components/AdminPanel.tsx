@@ -61,39 +61,6 @@ export function AdminPanel() {
     <div className="p-6 space-y-6">
       <CompanySettingsForm />
       
-      <Card>
-        <CardHeader>
-          <CardTitle>Admin Panel</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-lg font-medium mb-2">Sample User Management</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Create sample user accounts for testing different role access levels.
-              </p>
-              <Button 
-                onClick={createSampleUsers} 
-                disabled={loading}
-                className="mb-4"
-              >
-                {loading ? "Creating..." : "Create Sample Users"}
-              </Button>
-              
-              <div className="space-y-2">
-                <div className="text-sm">
-                  <strong>Sample Accounts to be created:</strong>
-                </div>
-                <div className="space-y-1 text-sm text-muted-foreground">
-                  <div>• Admin: admin@company.com / password123</div>
-                  <div>• Rep: rep@company.com / password123</div>
-                  <div>• Customer: customer@client.com / password123</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader>

@@ -14,7 +14,9 @@ import { formatCurrency, formatNumber, calculateTax, separateMicrosoftProducts }
 import { SignwellAPI, SignwellRequest, SignwellResponse } from '@/lib/signwell';
 import { AdminSettings, defaultConfig, AdminConfig } from '@/components/AdminSettings';
 import { ProductPricingManager } from '@/components/ProductPricingManager';
+import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
 import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool } from 'lucide-react';
 
 // Types
@@ -634,6 +636,10 @@ const QuoteCalculator: React.FC = () => {
   const [showAdminSettings, setShowAdminSettings] = useState(false);
   const [signwellAPI, setSignwellAPI] = useState<SignwellAPI | null>(null);
   const [showProductPricing, setShowProductPricing] = useState(false);
+  const [showTemplateManager, setShowTemplateManager] = useState(false);
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const { toast } = useToast();
   const { isAdmin } = useAuth();
 
@@ -646,16 +652,112 @@ const QuoteCalculator: React.FC = () => {
     }
   }, [adminConfig.signwellConfig]);
 
+  // Fetch templates and products on component mount
+  useEffect(() => {
+    fetchTemplates();
+    fetchProducts();
+    fetchCategories();
+  }, []);
+
+  const fetchTemplates = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('quote_templates')
+        .select('*')
+        .eq('is_active', true)
+        .order('name');
+
+      if (error) throw error;
+      setTemplates(data || []);
+    } catch (error) {
+      console.error('Failed to fetch templates:', error);
+    }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select(`
+          id,
+          name,
+          unit_price,
+          unit_cost,
+          description,
+          category_id,
+          microsoft_name,
+          product_categories!inner(name)
+        `)
+        .eq('is_active', true)
+        .order('name');
+
+      if (error) throw error;
+      
+      const formattedProducts = data?.map(product => ({
+        ...product,
+        category_name: product.product_categories.name
+      })) || [];
+      
+      setProducts(formattedProducts);
+    } catch (error) {
+      console.error('Failed to fetch products:', error);
+    }
+  };
+
+  const fetchCategories = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('product_categories')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order');
+
+      if (error) throw error;
+      setCategories(data || []);
+    } catch (error) {
+      console.error('Failed to fetch categories:', error);
+    }
+  };
+
   const pdfGenerator = PDFGenerator.getInstance();
 
-  const handleLoadTemplate = (template: QuoteTemplate) => {
-    dispatch({ type: 'LOAD_TEMPLATE', payload: template });
-    setLightUserPercent(template.defaultValues.lightUserPercent);
+  const handleLoadTemplate = (template: any) => {
+    if (template.template_items && template.template_items.length > 0) {
+      // Add template items to quote
+      template.template_items.forEach((templateItem: any) => {
+        const item: QuoteItem = {
+          id: Math.random().toString(36).substr(2, 9),
+          category: templateItem.category || 'Other',
+          productName: templateItem.productName,
+          microsoftName: templateItem.microsoftName || '',
+          quantity: templateItem.quantity || 1,
+          unitPrice: templateItem.unitPrice || 0,
+          unitCost: templateItem.unitCost || 0,
+          total: (templateItem.quantity || 1) * (templateItem.unitPrice || 0),
+          description: templateItem.description || ''
+        };
+        dispatch({ type: 'ADD_ITEM', payload: item });
+      });
+    }
     
     toast({
       title: "Template Loaded",
       description: `${template.name} has been applied to your quote.`,
     });
+  };
+
+  const handleProductSelect = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    if (product) {
+      setNewItem(prev => ({
+        ...prev,
+        category: product.category_name,
+        productName: product.name,
+        microsoftName: product.microsoft_name || '',
+        unitPrice: product.unit_price || 0,
+        description: product.description || ''
+      }));
+    }
   };
 
   const handleAddItem = () => {
@@ -849,31 +951,46 @@ const QuoteCalculator: React.FC = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {quoteTemplates.map((template) => (
-                  <Button
-                    key={template.id}
-                    variant="outline"
-                    className="w-full justify-start h-auto p-4"
-                    onClick={() => handleLoadTemplate(template)}
-                  >
-                    <div className="text-left">
-                      <div className="font-medium">{template.name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {template.description}
+                {templates.length > 0 ? (
+                  templates.map((template) => (
+                    <Button
+                      key={template.id}
+                      variant="outline"
+                      className="w-full justify-start h-auto p-4"
+                      onClick={() => handleLoadTemplate(template)}
+                    >
+                      <div className="text-left">
+                        <div className="font-medium">{template.name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {template.description}
+                        </div>
+                        <div className="flex gap-2 mt-2">
+                          <Badge variant="secondary" className="text-xs">
+                            <Users className="h-3 w-3 mr-1" />
+                            {template.default_values?.users || 50} users
+                          </Badge>
+                          <Badge variant="secondary" className="text-xs">
+                            {template.template_items?.length || 0} items
+                          </Badge>
+                        </div>
                       </div>
-                      <div className="flex gap-2 mt-2">
-                        <Badge variant="secondary" className="text-xs">
-                          <Users className="h-3 w-3 mr-1" />
-                          {template.defaultValues.users} users
-                        </Badge>
-                        <Badge variant="secondary" className="text-xs">
-                          <Mail className="h-3 w-3 mr-1" />
-                          {template.defaultValues.mailboxes} mailboxes
-                        </Badge>
-                      </div>
-                    </div>
-                  </Button>
-                ))}
+                    </Button>
+                  ))
+                ) : (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground text-sm">No templates available</p>
+                    {isAdmin && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => setShowTemplateManager(true)}
+                        className="mt-2"
+                      >
+                        Create Templates
+                      </Button>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -1022,6 +1139,30 @@ const QuoteCalculator: React.FC = () => {
               <CardContent>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
+                    <Label htmlFor="productSelect">Select Product</Label>
+                    <Select onValueChange={handleProductSelect}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose from catalog" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((category) => (
+                          <div key={category.id}>
+                            <div className="px-2 py-1 text-sm font-medium text-muted-foreground">
+                              {category.name}
+                            </div>
+                            {products
+                              .filter(p => p.category_id === category.id)
+                              .map((product) => (
+                                <SelectItem key={product.id} value={product.id}>
+                                  {product.name} - {formatCurrency(product.unit_price)}
+                                </SelectItem>
+                              ))}
+                          </div>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
                     <Label htmlFor="category">Category</Label>
                     <Select
                       value={newItem.category}
@@ -1031,13 +1172,11 @@ const QuoteCalculator: React.FC = () => {
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Licensing">Licensing</SelectItem>
-                        <SelectItem value="Email">Email</SelectItem>
-                        <SelectItem value="Security">Security</SelectItem>
-                        <SelectItem value="Support">Support</SelectItem>
-                        <SelectItem value="Infrastructure">Infrastructure</SelectItem>
-                        <SelectItem value="Hardware">Hardware</SelectItem>
-                        <SelectItem value="Training">Training</SelectItem>
+                        {categories.map((category) => (
+                          <SelectItem key={category.id} value={category.name}>
+                            {category.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1285,26 +1424,26 @@ const QuoteCalculator: React.FC = () => {
                         Reset Quote
                       </Button>
                       
-                      {isAdmin && (
-                        <>
-                          <Button
-                            onClick={() => setShowAdminSettings(!showAdminSettings)}
-                            variant="ghost"
-                            className="col-span-2 lg:col-span-1 flex items-center gap-2"
-                          >
-                            <Settings className="h-4 w-4" />
-                            Admin Settings
-                          </Button>
-                          <Button
-                            onClick={() => setShowProductPricing(!showProductPricing)}
-                            variant="ghost"
-                            className="col-span-2 lg:col-span-1 flex items-center gap-2"
-                          >
-                            <Calculator className="h-4 w-4" />
-                            Product Pricing
-                          </Button>
-                        </>
-                      )}
+                       {isAdmin && (
+                         <>
+                           <Button
+                             onClick={() => setShowProductPricing(!showProductPricing)}
+                             variant="ghost"
+                             className="col-span-2 lg:col-span-1 flex items-center gap-2"
+                           >
+                             <Calculator className="h-4 w-4" />
+                             Product Pricing
+                           </Button>
+                           <Button
+                             onClick={() => setShowTemplateManager(!showTemplateManager)}
+                             variant="ghost"
+                             className="col-span-2 lg:col-span-1 flex items-center gap-2"
+                           >
+                             <FileText className="h-4 w-4" />
+                             Quote Templates
+                           </Button>
+                         </>
+                       )}
                     </div>
                   </div>
                 )}
@@ -1330,6 +1469,13 @@ const QuoteCalculator: React.FC = () => {
         {showProductPricing && isAdmin && (
           <div className="mt-6">
             <ProductPricingManager />
+          </div>
+        )}
+        
+        {/* Template Manager Panel */}
+        {showTemplateManager && isAdmin && (
+          <div className="mt-6">
+            <QuoteTemplateManager />
           </div>
         )}
       </div>
