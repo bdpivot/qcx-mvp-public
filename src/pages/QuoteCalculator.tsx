@@ -13,6 +13,8 @@ import { escapeHtml, sanitizeInput, validateNumericInput, validateEmail } from '
 import { formatCurrency, formatNumber, calculateTax, separateMicrosoftProducts } from '@/lib/formatters';
 import { SignwellAPI, SignwellRequest, SignwellResponse } from '@/lib/signwell';
 import { AdminSettings, defaultConfig, AdminConfig } from '@/components/AdminSettings';
+import { ProductPricingManager } from '@/components/ProductPricingManager';
+import { useAuth } from '@/hooks/useAuth';
 import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool } from 'lucide-react';
 
 // Types
@@ -631,7 +633,9 @@ const QuoteCalculator: React.FC = () => {
   const [lightUserPercent, setLightUserPercent] = useState(30);
   const [showAdminSettings, setShowAdminSettings] = useState(false);
   const [signwellAPI, setSignwellAPI] = useState<SignwellAPI | null>(null);
+  const [showProductPricing, setShowProductPricing] = useState(false);
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
 
   // Initialize Signwell API when config changes
   useEffect(() => {
@@ -1281,14 +1285,26 @@ const QuoteCalculator: React.FC = () => {
                         Reset Quote
                       </Button>
                       
-                      <Button
-                        onClick={() => setShowAdminSettings(!showAdminSettings)}
-                        variant="ghost"
-                        className="col-span-2 lg:col-span-1 flex items-center gap-2"
-                      >
-                        <Settings className="h-4 w-4" />
-                        Admin Settings
-                      </Button>
+                      {isAdmin && (
+                        <>
+                          <Button
+                            onClick={() => setShowAdminSettings(!showAdminSettings)}
+                            variant="ghost"
+                            className="col-span-2 lg:col-span-1 flex items-center gap-2"
+                          >
+                            <Settings className="h-4 w-4" />
+                            Admin Settings
+                          </Button>
+                          <Button
+                            onClick={() => setShowProductPricing(!showProductPricing)}
+                            variant="ghost"
+                            className="col-span-2 lg:col-span-1 flex items-center gap-2"
+                          >
+                            <Calculator className="h-4 w-4" />
+                            Product Pricing
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1298,7 +1314,7 @@ const QuoteCalculator: React.FC = () => {
         </div>
         
         {/* Admin Settings Panel */}
-        {showAdminSettings && (
+        {showAdminSettings && isAdmin && (
           <div className="mt-6">
             <AdminSettings 
               config={adminConfig} 
@@ -1307,6 +1323,13 @@ const QuoteCalculator: React.FC = () => {
                 localStorage.setItem('adminConfig', JSON.stringify(newConfig));
               }} 
             />
+          </div>
+        )}
+        
+        {/* Product Pricing Panel */}
+        {showProductPricing && isAdmin && (
+          <div className="mt-6">
+            <ProductPricingManager />
           </div>
         )}
       </div>
