@@ -15,9 +15,10 @@ import { SignwellAPI, SignwellRequest, SignwellResponse } from '@/lib/signwell';
 import { AdminSettings, defaultConfig, AdminConfig } from '@/components/AdminSettings';
 import { ProductPricingManager } from '@/components/ProductPricingManager';
 import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
+import { QuotePreview } from '@/components/QuotePreview';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool } from 'lucide-react';
+import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool, Eye } from 'lucide-react';
 
 // Types
 interface QuoteItem {
@@ -637,6 +638,7 @@ const QuoteCalculator: React.FC = () => {
   const [signwellAPI, setSignwellAPI] = useState<SignwellAPI | null>(null);
   const [showProductPricing, setShowProductPricing] = useState(false);
   const [showTemplateManager, setShowTemplateManager] = useState(false);
+  const [showQuotePreview, setShowQuotePreview] = useState(false);
   const [templates, setTemplates] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -1380,6 +1382,14 @@ const QuoteCalculator: React.FC = () => {
                     {/* Actions */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       <Button
+                        onClick={() => setShowQuotePreview(true)}
+                        variant="outline"
+                        className="flex items-center gap-2"
+                      >
+                        <Eye className="h-4 w-4" />
+                        Preview Quote
+                      </Button>
+                      <Button
                         onClick={() => handleGeneratePDF('order')}
                         className="flex items-center gap-2"
                       >
@@ -1395,31 +1405,9 @@ const QuoteCalculator: React.FC = () => {
                         MS Addendum
                       </Button>
                       
-                      {signwellAPI && (
-                        <>
-                          <Button
-                            onClick={() => handleSendForSignature('order')}
-                            className="flex items-center gap-2"
-                            variant="secondary"
-                          >
-                            <Signature className="h-4 w-4" />
-                            Sign Order
-                          </Button>
-                          <Button
-                            onClick={() => handleSendForSignature('addendum')}
-                            variant="outline"
-                            className="flex items-center gap-2"
-                          >
-                            <PenTool className="h-4 w-4" />
-                            Sign Addendum
-                          </Button>
-                        </>
-                      )}
-                      
                       <Button
                         onClick={() => dispatch({ type: 'RESET_QUOTE' })}
                         variant="outline"
-                        className="col-span-2 lg:col-span-1"
                       >
                         Reset Quote
                       </Button>
@@ -1478,6 +1466,15 @@ const QuoteCalculator: React.FC = () => {
             <QuoteTemplateManager />
           </div>
         )}
+        
+        {/* Quote Preview Modal */}
+        <QuotePreview
+          open={showQuotePreview}
+          onOpenChange={setShowQuotePreview}
+          quote={quote}
+          adminConfig={adminConfig}
+          onPrintPDF={handleGeneratePDF}
+        />
       </div>
     </div>
   );

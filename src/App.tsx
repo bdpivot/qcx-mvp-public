@@ -65,7 +65,7 @@ const App = () => (
               } />
               
               {/* Legal Document Routes */}
-              <Route path="/nda" element={
+              <Route path="/nda/list" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <NDAList />
                 </ProtectedRoute>
