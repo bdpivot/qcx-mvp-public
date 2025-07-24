@@ -105,6 +105,24 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
         </DialogHeader>
 
         <div className="space-y-6 print:space-y-4">
+          {/* Logo */}
+          <div className="text-center">
+            {adminConfig.companyLogo ? (
+              <img 
+                src={adminConfig.companyLogo} 
+                alt={`${adminConfig.companyName || 'Company'} Logo`}
+                className="h-16 mx-auto mb-4"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                }}
+              />
+            ) : (
+              <div className="h-16 w-32 mx-auto mb-4 bg-muted rounded-lg flex items-center justify-center">
+                <span className="text-sm text-muted-foreground">Logo</span>
+              </div>
+            )}
+          </div>
+
           {/* Header */}
           <div className="text-center border-b pb-4">
             <h1 className="text-2xl font-bold text-primary">Service Quote</h1>
