@@ -116,6 +116,18 @@ serve(async (req) => {
 
     const signwellData = await signwellResponse.json();
 
+    // Generate secure access token for customer portal
+    const { data: tokenData, error: tokenError } = await supabaseClient
+      .rpc('generate_nda_access_token', {
+        nda_uuid: ndaId,
+        expiry_hours: 168 // 7 days
+      });
+
+    if (tokenError) {
+      console.error('Error generating access token:', tokenError);
+      // Continue without failing - token is optional for security audit
+    }
+
     // Update NDA with Signwell details
     const { error: updateError } = await supabaseClient
       .from('ndas')
@@ -131,13 +143,28 @@ serve(async (req) => {
       throw new Error('Failed to update NDA');
     }
 
+    // Log the send event for security audit
+    await supabaseClient
+      .from('security_audit_log')
+      .insert({
+        event_type: 'nda_sent',
+        resource_type: 'nda',
+        resource_id: ndaId,
+        details: {
+          client_email: nda.client_email,
+          signwell_request_id: signwellData.id,
+          access_token_generated: !!tokenData
+        }
+      });
+
     console.log(`NDA ${ndaId} sent via Signwell:`, signwellData.id);
 
     return new Response(
       JSON.stringify({ 
         success: true, 
         signingUrl: signwellData.signing_url,
-        requestId: signwellData.id
+        requestId: signwellData.id,
+        customerPortalToken: tokenData
       }),
       { 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' } 

@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { FileSignature, ArrowLeft } from "lucide-react";
 import { formatOrdinalDate } from "@/lib/dateUtils";
+import { sanitizeInput, validateEmail } from "@/lib/security";
 
 export default function NewNDA() {
   const { profile } = useAuth();
@@ -63,8 +64,26 @@ export default function NewNDA() {
 
     setLoading(true);
     try {
+      // Validate and sanitize input data
+      const sanitizedData = {
+        clientName: sanitizeInput(formData.clientName),
+        clientEmail: sanitizeInput(formData.clientEmail),
+        clientCompany: sanitizeInput(formData.clientCompany),
+        templateId: formData.templateId,
+        customContent: sanitizeInput(formData.customContent)
+      };
+
+      // Validate required fields
+      if (!sanitizedData.clientName.trim()) {
+        throw new Error("Client name is required");
+      }
+
+      if (!validateEmail(sanitizedData.clientEmail)) {
+        throw new Error("Please enter a valid email address");
+      }
+
       // Get template content
-      const selectedTemplate = templates.find(t => t.id === formData.templateId);
+      const selectedTemplate = templates.find(t => t.id === sanitizedData.templateId);
       if (!selectedTemplate) {
         throw new Error("Please select a template");
       }
@@ -74,16 +93,16 @@ export default function NewNDA() {
       const formattedDate = formatOrdinalDate(currentDate);
       
       let content = selectedTemplate.content;
-      content = content.replace(/\[CLIENT_COMPANY\]/g, formData.clientCompany || formData.clientName);
-      content = content.replace(/\[CLIENT_NAME\]/g, formData.clientName);
+      content = content.replace(/\[CLIENT_COMPANY\]/g, sanitizedData.clientCompany || sanitizedData.clientName);
+      content = content.replace(/\[CLIENT_NAME\]/g, sanitizedData.clientName);
       content = content.replace(/\[DATE\]/g, formattedDate);
       content = content.replace(/\[MONTH\]/g, currentDate.toLocaleDateString('en-US', { month: 'long' }));
       content = content.replace(/\[YEAR\]/g, currentDate.getFullYear().toString());
       content = content.replace(/\[COMPANY_NAME\]/g, profile.company_name || "Your Company");
 
       // Add custom content if provided
-      if (formData.customContent) {
-        content += "\n\nADDITIONAL TERMS:\n" + formData.customContent;
+      if (sanitizedData.customContent) {
+        content += "\n\nADDITIONAL TERMS:\n" + sanitizedData.customContent;
       }
 
       // Set expiry date (30 days from now)
@@ -93,11 +112,11 @@ export default function NewNDA() {
       const { data, error } = await supabase
         .from('ndas')
         .insert({
-          client_name: formData.clientName,
-          client_email: formData.clientEmail,
-          client_company: formData.clientCompany,
+          client_name: sanitizedData.clientName,
+          client_email: sanitizedData.clientEmail,
+          client_company: sanitizedData.clientCompany,
           rep_id: profile.id,
-          template_id: formData.templateId,
+          template_id: sanitizedData.templateId,
           content: content,
           expires_at: expiresAt.toISOString(),
           status: 'draft'

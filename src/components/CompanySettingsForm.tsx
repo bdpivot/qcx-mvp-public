@@ -7,6 +7,7 @@ import { Textarea } from "./ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Building, Upload, User, Mail, Phone, MapPin } from "lucide-react";
+import { sanitizeInput, validateEmail } from "@/lib/security";
 
 interface CompanySettings {
   id?: string;
@@ -57,17 +58,49 @@ export function CompanySettingsForm() {
   const handleSave = async () => {
     setLoading(true);
     try {
+      // Validate and sanitize input data
+      const sanitizedSettings = {
+        ...settings,
+        company_name: sanitizeInput(settings.company_name),
+        rep_name: sanitizeInput(settings.rep_name),
+        rep_title: sanitizeInput(settings.rep_title),
+        physical_address: sanitizeInput(settings.physical_address),
+        phone_number: sanitizeInput(settings.phone_number),
+        general_email: sanitizeInput(settings.general_email),
+        company_logo_url: settings.company_logo_url ? sanitizeInput(settings.company_logo_url) : undefined,
+      };
+
+      // Validate email format
+      if (!validateEmail(sanitizedSettings.general_email)) {
+        toast({
+          title: "Invalid Email",
+          description: "Please enter a valid email address.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Validate required fields
+      if (!sanitizedSettings.company_name.trim() || !sanitizedSettings.rep_name.trim()) {
+        toast({
+          title: "Required Fields Missing",
+          description: "Company name and representative name are required.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       if (settings.id) {
         const { error } = await supabase
           .from('company_settings')
-          .update(settings)
+          .update(sanitizedSettings)
           .eq('id', settings.id);
         
         if (error) throw error;
       } else {
         const { error } = await supabase
           .from('company_settings')
-          .insert([settings]);
+          .insert([sanitizedSettings]);
         
         if (error) throw error;
       }
@@ -78,10 +111,10 @@ export function CompanySettingsForm() {
       });
       
       await loadSettings();
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Failed to save settings: " + error.message,
+        description: "Failed to save settings: " + (error.message || "Unknown error"),
         variant: "destructive",
       });
     } finally {
