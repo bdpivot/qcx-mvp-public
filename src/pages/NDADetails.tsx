@@ -153,12 +153,12 @@ export default function NDADetails() {
                   </a>
                 </Button>
               )}
-              {nda.status === 'signed' && (
-                <Button variant="outline">
+              <Button variant="outline" asChild>
+                <a href={`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}`} target="_blank" rel="noopener noreferrer">
                   <Download className="h-4 w-4 mr-2" />
                   Download PDF
-                </Button>
-              )}
+                </a>
+              </Button>
             </div>
           </div>
         </div>

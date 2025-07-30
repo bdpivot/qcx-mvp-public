@@ -33,9 +33,17 @@ serve(async (req) => {
         profiles!rep_id(full_name, company_name)
       `)
       .eq('id', ndaId)
-      .single();
+      .maybeSingle();
 
-    if (ndaError || !nda) {
+    console.log('Download NDA query result:', { nda: !!nda, error: ndaError, ndaId });
+
+    if (ndaError) {
+      console.error('Database error:', ndaError);
+      throw new Error(`Database error: ${ndaError.message}`);
+    }
+
+    if (!nda) {
+      console.error('NDA not found for ID:', ndaId);
       throw new Error('NDA not found');
     }
 
