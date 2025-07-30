@@ -94,17 +94,23 @@ serve(async (req) => {
       throw new Error('Signwell API key not configured');
     }
 
-    console.log('Sending request to Signwell API...', JSON.stringify(signwellRequest, null, 2));
+    console.log('Sending request to Signwell API...');
     
-    const signwellResponse = await fetch('https://api.signwell.com/api/v1/signature_requests', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${signwellApiKey}`,
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: JSON.stringify(signwellRequest),
-    });
+    let signwellResponse;
+    try {
+      signwellResponse = await fetch('https://api.signwell.com/api/v1/signature_requests', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${signwellApiKey}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify(signwellRequest),
+      });
+    } catch (fetchError) {
+      console.error('Network error when calling Signwell API:', fetchError);
+      throw new Error(`Failed to connect to Signwell API: ${fetchError.message}`);
+    }
 
     console.log('Signwell response status:', signwellResponse.status);
     
