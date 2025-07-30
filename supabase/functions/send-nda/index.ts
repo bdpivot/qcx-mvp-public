@@ -94,10 +94,22 @@ serve(async (req) => {
       throw new Error('Signwell API key not configured');
     }
 
+    console.log('Signwell API key present:', !!signwellApiKey);
+    console.log('Signwell API key length:', signwellApiKey?.length || 0);
     console.log('Sending request to Signwell API...');
+    
+    // Test if we can make any outbound request first
+    try {
+      const testResponse = await fetch('https://httpbin.org/get', { method: 'GET' });
+      console.log('Test outbound request successful:', testResponse.ok);
+    } catch (testError) {
+      console.error('Cannot make outbound requests:', testError);
+      throw new Error('Network connectivity issue: Cannot make outbound requests');
+    }
     
     let signwellResponse;
     try {
+      console.log('Making Signwell API request...');
       signwellResponse = await fetch('https://api.signwell.com/api/v1/signature_requests', {
         method: 'POST',
         headers: {
@@ -107,8 +119,11 @@ serve(async (req) => {
         },
         body: JSON.stringify(signwellRequest),
       });
+      console.log('Signwell API request completed');
     } catch (fetchError) {
       console.error('Network error when calling Signwell API:', fetchError);
+      console.error('Error type:', fetchError.constructor.name);
+      console.error('Error cause:', fetchError.cause);
       throw new Error(`Failed to connect to Signwell API: ${fetchError.message}`);
     }
 
