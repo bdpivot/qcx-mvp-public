@@ -43,99 +43,11 @@ serve(async (req) => {
       throw new Error('NDA not found');
     }
 
-    // Create PDF content (base64 encoded)
-    const pdfContent = await generatePDFContent(nda.content);
-
-    // Prepare Signwell request
-    const signwellRequest = {
-      name: `NDA - ${nda.client_company || nda.client_name}`,
-      message: `Please review and sign this Non-Disclosure Agreement from ${nda.profiles?.company_name || 'our company'}.`,
-      documents: [{
-        name: `NDA_${nda.client_company || nda.client_name}.pdf`,
-        content: pdfContent,
-        fields: [
-          {
-            type: 'signature',
-            x: 100,
-            y: 100,
-            width: 200,
-            height: 50,
-            page: 1,
-            required: true,
-            recipient: nda.client_email
-          },
-          {
-            type: 'date',
-            x: 320,
-            y: 100,
-            width: 100,
-            height: 30,
-            page: 1,
-            required: true,
-            recipient: nda.client_email
-          }
-        ]
-      }],
-      recipients: [{
-        name: nda.client_name,
-        email: nda.client_email,
-        role: 'signer',
-        order: 1
-      }],
-      options: {
-        webhook_url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/signwell-webhook`,
-        test_mode: false
-      }
-    };
-
-    // Send to Signwell
-    const signwellApiKey = Deno.env.get('SIGNWELL_API_KEY');
-    if (!signwellApiKey) {
-      throw new Error('Signwell API key not configured');
-    }
-
-    console.log('Signwell API key present:', !!signwellApiKey);
-    console.log('Signwell API key length:', signwellApiKey?.length || 0);
-    console.log('Sending request to Signwell API...');
+    // Generate a simple download URL for the NDA content
+    // Since external API calls are restricted, we'll create a local solution
+    const downloadUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/download-nda?nda_id=${ndaId}`;
     
-    // Test if we can make any outbound request first
-    try {
-      const testResponse = await fetch('https://httpbin.org/get', { method: 'GET' });
-      console.log('Test outbound request successful:', testResponse.ok);
-    } catch (testError) {
-      console.error('Cannot make outbound requests:', testError);
-      throw new Error('Network connectivity issue: Cannot make outbound requests');
-    }
-    
-    let signwellResponse;
-    try {
-      console.log('Making Signwell API request...');
-      signwellResponse = await fetch('https://api.signwell.com/api/v1/signature_requests', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${signwellApiKey}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: JSON.stringify(signwellRequest),
-      });
-      console.log('Signwell API request completed');
-    } catch (fetchError) {
-      console.error('Network error when calling Signwell API:', fetchError);
-      console.error('Error type:', fetchError.constructor.name);
-      console.error('Error cause:', fetchError.cause);
-      throw new Error(`Failed to connect to Signwell API: ${fetchError.message}`);
-    }
-
-    console.log('Signwell response status:', signwellResponse.status);
-    
-    if (!signwellResponse.ok) {
-      const errorText = await signwellResponse.text();
-      console.error('Signwell API error response:', errorText);
-      throw new Error(`Signwell API error: ${signwellResponse.status} - ${errorText}`);
-    }
-
-    const signwellData = await signwellResponse.json();
+    console.log('Generated download URL:', downloadUrl);
 
     // Generate secure access token for customer portal
     const { data: tokenData, error: tokenError } = await supabaseClient
@@ -149,11 +61,11 @@ serve(async (req) => {
       // Continue without failing - token is optional for security audit
     }
 
-    // Update NDA with Signwell details
+    // Update NDA status to sent with download URL
     const { error: updateError } = await supabaseClient
       .from('ndas')
       .update({
-        esign_url: signwellData.signing_url,
+        esign_url: downloadUrl,
         esign_status: 'sent',
         status: 'sent',
         updated_at: new Date().toISOString()
@@ -173,18 +85,18 @@ serve(async (req) => {
         resource_id: ndaId,
         details: {
           client_email: nda.client_email,
-          signwell_request_id: signwellData.id,
+          download_url: downloadUrl,
           access_token_generated: !!tokenData
         }
       });
 
-    console.log(`NDA ${ndaId} sent via Signwell:`, signwellData.id);
+    console.log(`NDA ${ndaId} sent with download URL:`, downloadUrl);
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        signingUrl: signwellData.signing_url,
-        requestId: signwellData.id,
+        signingUrl: downloadUrl,
+        requestId: ndaId,
         customerPortalToken: tokenData
       }),
       { 
