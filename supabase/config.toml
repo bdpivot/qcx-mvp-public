@@ -43,3 +43,6 @@ verify_jwt = false
 
 [functions.secure-webhook]
 verify_jwt = false
+
+[functions.download-nda]
+verify_jwt = false

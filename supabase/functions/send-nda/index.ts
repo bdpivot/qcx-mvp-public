@@ -17,6 +17,8 @@ serve(async (req) => {
   }
 
   try {
+    console.log('Starting send-nda function...');
+    
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
@@ -27,9 +29,12 @@ serve(async (req) => {
       }
     )
 
+    console.log('Supabase client created, parsing request body...');
     const { ndaId }: SendNDARequest = await req.json();
+    console.log('NDA ID received:', ndaId);
 
     // Get NDA details
+    console.log('Fetching NDA details from database...');
     const { data: nda, error: ndaError } = await supabaseClient
       .from('ndas')
       .select(`
@@ -39,7 +44,10 @@ serve(async (req) => {
       .eq('id', ndaId)
       .single();
 
+    console.log('NDA fetch result:', { nda: !!nda, error: ndaError });
+
     if (ndaError || !nda) {
+      console.error('NDA not found error:', ndaError);
       throw new Error('NDA not found');
     }
 
@@ -50,6 +58,7 @@ serve(async (req) => {
     console.log('Generated download URL:', downloadUrl);
 
     // Generate secure access token for customer portal
+    console.log('Generating access token...');
     const { data: tokenData, error: tokenError } = await supabaseClient
       .rpc('generate_nda_access_token', {
         nda_uuid: ndaId,
@@ -60,6 +69,7 @@ serve(async (req) => {
       console.error('Error generating access token:', tokenError);
       // Continue without failing - token is optional for security audit
     }
+    console.log('Access token result:', { tokenData, tokenError });
 
     // Update NDA status to sent with download URL
     const { error: updateError } = await supabaseClient
