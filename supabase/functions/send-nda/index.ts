@@ -76,7 +76,7 @@ serve(async (req) => {
     // Send email notification to client
     console.log('Sending email notification to client...');
     const customerPortalUrl = tokenData 
-      ? `${Deno.env.get('SUPABASE_URL')}/functions/v1/secure-customer-nda-portal?token=${tokenData}`
+      ? `https://xckbpzgkkbjoutgvtpjr.lovableproject.com/secure-portal?token=${tokenData}`
       : downloadUrl;
 
     try {

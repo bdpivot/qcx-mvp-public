@@ -19,6 +19,7 @@ import NewNDA from "./pages/NewNDA";
 import NDAList from "./pages/NDAList";
 import NDADetails from "./pages/NDADetails";
 import CustomerNDAPortal from "./pages/CustomerNDAPortal";
+import SecurePortal from "./pages/SecurePortal";
 import LegalTemplates from "./pages/LegalTemplates";
 
 const queryClient = new QueryClient();
@@ -82,6 +83,7 @@ const App = () => (
                 </ProtectedRoute>
               } />
               <Route path="/customer/nda/:token" element={<CustomerNDAPortal />} />
+              <Route path="/secure-portal" element={<SecurePortal />} />
               
               {/* Admin Routes */}
               <Route path="/admin" element={
