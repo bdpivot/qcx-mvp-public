@@ -7,19 +7,25 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
+  console.log('Secure customer portal accessed:', req.url);
+  
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
+    console.log('Handling CORS preflight');
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
+    console.log('Processing request...');
     const url = new URL(req.url);
     const token = url.searchParams.get('token');
+    console.log('Token received:', token ? 'present' : 'missing');
 
     if (!token) {
+      console.log('No token provided');
       return new Response('Access token required', { 
         status: 400,
-        headers: corsHeaders
+        headers: { ...corsHeaders, 'Content-Type': 'text/plain' }
       });
     }
 
@@ -27,8 +33,10 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+    console.log('Supabase client created');
 
     // Verify token and get NDA
+    console.log('Querying database for token:', token.substring(0, 10) + '...');
     const { data: tokenData, error: tokenError } = await supabaseClient
       .from('nda_access_tokens')
       .select(`
@@ -48,15 +56,33 @@ serve(async (req) => {
       .gt('expires_at', new Date().toISOString())
       .single();
 
+    console.log('Database query result:', { 
+      hasData: !!tokenData, 
+      error: tokenError?.message,
+      tokenFound: !!tokenData?.token,
+      ndaFound: !!tokenData?.ndas
+    });
+
     if (tokenError || !tokenData) {
+      console.log('Token validation failed:', tokenError);
       return new Response('Invalid or expired access token', { 
         status: 401,
-        headers: corsHeaders
+        headers: { ...corsHeaders, 'Content-Type': 'text/plain' }
       });
     }
 
     const nda = tokenData.ndas;
+    if (!nda) {
+      console.log('No NDA found for token');
+      return new Response('NDA not found', { 
+        status: 404,
+        headers: { ...corsHeaders, 'Content-Type': 'text/plain' }
+      });
+    }
+    
+    console.log('Found NDA for client:', nda.client_name);
     const downloadUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/download-nda?nda_id=${nda.id}&token=${token}`;
+    console.log('Generated download URL:', downloadUrl);
 
     // Update access count
     await supabaseClient
@@ -213,10 +239,11 @@ serve(async (req) => {
       </html>
     `;
 
+    console.log('Returning HTML response, content length:', html.length);
     return new Response(html, {
       headers: {
         ...corsHeaders,
-        'Content-Type': 'text/html',
+        'Content-Type': 'text/html; charset=utf-8',
       },
     });
 
