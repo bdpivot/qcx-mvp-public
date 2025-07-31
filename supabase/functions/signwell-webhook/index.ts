@@ -6,6 +6,46 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+interface SignwellWebhookPayload {
+  signature_request: {
+    id: string;
+    status: string;
+    signing_url?: string;
+  };
+}
+
+async function verifySignwellSignature(
+  payload: string,
+  signature: string,
+  secret: string
+): Promise<boolean> {
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    
+    const signatureBytes = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      encoder.encode(payload)
+    );
+    
+    const expectedSignature = Array.from(new Uint8Array(signatureBytes))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+    
+    return signature === expectedSignature;
+  } catch (error) {
+    console.error('Signature verification failed:', error);
+    return false;
+  }
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -18,8 +58,49 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    const webhookData = await req.json();
+    // Get the raw payload for signature verification
+    const rawPayload = await req.text();
+    
+    // Verify webhook signature
+    const signature = req.headers.get('x-signwell-signature');
+    const webhookSecret = Deno.env.get('SIGNWELL_WEBHOOK_SECRET');
+    
+    if (!signature || !webhookSecret) {
+      console.error('Missing signature or webhook secret');
+      return new Response('Unauthorized', { status: 401, headers: corsHeaders });
+    }
+    
+    const isValidSignature = await verifySignwellSignature(
+      rawPayload,
+      signature,
+      webhookSecret
+    );
+    
+    if (!isValidSignature) {
+      console.error('Invalid webhook signature');
+      return new Response('Unauthorized', { status: 401, headers: corsHeaders });
+    }
+
+    const webhookData = JSON.parse(rawPayload) as SignwellWebhookPayload;
     console.log('Signwell webhook received:', webhookData);
+
+    // Log security audit event
+    await supabaseClient
+      .from('security_audit_log')
+      .insert({
+        event_type: 'webhook_received',
+        resource_type: 'nda',
+        resource_id: webhookData.signature_request?.id,
+        details: {
+          webhook_source: 'signwell',
+          signature_request_status: webhookData.signature_request?.status,
+          verified: true
+        },
+        ip_address: req.headers.get('x-forwarded-for') || 
+                   req.headers.get('x-real-ip') || 
+                   'unknown',
+        user_agent: req.headers.get('user-agent')
+      });
 
     const { signature_request } = webhookData;
     
