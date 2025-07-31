@@ -126,78 +126,115 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
           <head>
             <title>NDA - ${ndaData.client_company || ndaData.client_name}</title>
             <style>
+              @page {
+                margin: 0.75in;
+                size: letter;
+              }
               body {
                 font-family: 'Times New Roman', serif;
-                line-height: 1.6;
-                margin: 40px;
+                font-size: 12pt;
+                line-height: 1.4;
+                margin: 0;
                 color: #000;
                 background: white;
               }
               .header {
                 text-align: center;
-                margin-bottom: 30px;
-                border-bottom: 2px solid #000;
-                padding-bottom: 20px;
+                margin-bottom: 20px;
               }
-              .content {
-                margin: 20px 0;
-                white-space: pre-wrap;
+              .title {
+                font-size: 14pt;
+                font-weight: bold;
+                margin-bottom: 15px;
+              }
+              .opening {
+                text-align: justify;
+                margin-bottom: 15px;
+              }
+              .section-title {
+                font-weight: bold;
+                margin: 15px 0 10px 0;
+                font-size: 12pt;
+              }
+              .whereas {
+                margin-left: 20px;
+                text-align: justify;
+                margin-bottom: 8px;
+              }
+              .numbered-item {
+                margin-bottom: 12px;
+                text-align: justify;
               }
               .signature-section {
-                margin-top: 60px;
+                margin-top: 30px;
+                page-break-inside: avoid;
+              }
+              .signature-block {
+                margin: 25px 0;
                 page-break-inside: avoid;
               }
               .signature-line {
                 border-bottom: 1px solid #000;
-                width: 300px;
-                margin: 20px 0 5px 0;
+                width: 250px;
+                margin: 15px 0 3px 0;
                 display: inline-block;
               }
-              .signature-block {
-                margin: 40px 0;
+              .company-name {
+                font-weight: bold;
+                margin-bottom: 10px;
               }
-              @page {
-                margin: 1in;
-                size: letter;
+              .witness-line {
+                text-align: center;
+                margin: 20px 0;
+                font-weight: bold;
               }
             </style>
           </head>
           <body>
             <div class="header">
-              <h1>NON-DISCLOSURE AGREEMENT</h1>
-              <p><strong>Client:</strong> ${ndaData.client_company || ndaData.client_name}</p>
-              <p><strong>Date:</strong> ${new Date(ndaData.created_at).toLocaleDateString()}</p>
+              <div class="title">CONFIDENTIALITY AGREEMENT</div>
             </div>
             
-            <div class="content">
-              ${ndaData.content.replace(/\n/g, '<br>')}
+            <div class="opening">
+              This Confidentiality Agreement is entered into as of the ${new Date(ndaData.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}, by and between ${ndaData.client_company || ndaData.client_name} ("${ndaData.client_name}"), on the one hand, and ${ndaData.profiles?.company_name || 'IT Services Company'} ("Company"), on the other.
             </div>
+
+            <div class="section-title">BACKGROUND</div>
+            <div class="whereas">WHEREAS, Company and ${ndaData.client_name} have entered into an agreement through which Company will be given certain technology documentation and information.</div>
+            <div class="whereas">WHEREAS, Company will receive certain documentation and information that are likely to include confidential and proprietary information of ${ndaData.client_name}; and</div>
+            <div class="whereas">WHEREAS, ${ndaData.client_name} wishes to maintain the confidentiality of such information;</div>
+            <div class="whereas">NOW, THEREFORE, in consideration of the foregoing premises, the mutual covenants and agreements hereinafter set forth and other good and valuable consideration, the receipt and sufficiency of which are hereby acknowledged, the parties hereto covenant and agree as follows:</div>
+
+            <div class="section-title">AGREEMENTS</div>
+            <div class="numbered-item">1. ${ndaData.client_name} agrees to provide Company access to certain of its confidential and proprietary information in order to enable Company to provide business proposals to ${ndaData.client_name}.</div>
             
+            <div class="numbered-item">2. Company understands and agrees that the "Confidential Information" (as that term is defined herein) that becomes available to them is the sole property of ${ndaData.client_name} and constitutes proprietary information and/or trade secrets of ${ndaData.client_name}.</div>
+            
+            <div class="numbered-item">3. For the purposes of this Agreement, "Confidential Information" of ${ndaData.client_name} shall include, but is not limited to business and/or strategic plans; cost and pricing information and/or policies; technology projects; customer information; technology information and documentation. Confidential Information shall not include information that is generally known to the public or information that is in the public domain through no act of Company.</div>
+            
+            <div class="numbered-item">4. Company understands and agrees that any Confidential Information of ${ndaData.client_name} to which it has access will be used solely for the purpose of providing business proposals to ${ndaData.client_name}. Company further understands and agrees that it will keep such Confidential Information confidential and will not possess, use or disclose any such Confidential Information other than for the legitimate business purpose of both ${ndaData.client_name} and Company as described in this Paragraph 4. Company agrees to inform each and every employee or contractor of Company who comes in contact with any Confidential Information of ${ndaData.client_name} of the obligations under this Agreement and agrees that it will be liable for any disclosure by any of its employees or contractors of such Confidential Information.</div>
+            
+            <div class="numbered-item">5. Company acknowledges and agrees that a breach of this Agreement would cause irreparable harm to ${ndaData.client_name} and that ${ndaData.client_name}'s remedy at law for such breach would be inadequate and that, in addition to such other remedies as may be available to it at law or in equity, ${ndaData.client_name} will be entitled to injunctive relief to enforce its rights.</div>
+
+            <div class="witness-line">IN WITNESS WHEREOF, the parties hereto have caused this Agreement to be executed as of the date below.</div>
+
             <div class="signature-section">
-              <h3>SIGNATURES</h3>
-              
               <div class="signature-block">
-                <p><strong>${ndaData.client_company || ndaData.client_name}</strong></p>
-                <div class="signature-line"></div>
-                <p>Signature</p>
-                <br>
-                <div class="signature-line"></div>
-                <p>Print Name</p>
-                <br>
-                <div class="signature-line"></div>
-                <p>Date</p>
+                <div class="company-name">${ndaData.client_company || ndaData.client_name}</div>
+                <div>By <span class="signature-line"></span></div>
+                <div style="margin-left: 40px; margin-top: 5px;">_____________________,___________________</div>
+                <div style="margin-left: 40px; margin-top: 3px;">Name and Title</div>
               </div>
               
               <div class="signature-block">
-                <p><strong>${ndaData.profiles?.company_name || 'IT Services Company'}</strong></p>
-                <div class="signature-line"></div>
-                <p>Signature</p>
-                <br>
-                <div class="signature-line"></div>
-                <p>Print Name: ${ndaData.profiles?.full_name || 'Representative'}</p>
-                <br>
-                <div class="signature-line"></div>
-                <p>Date</p>
+                <div class="company-name">${ndaData.profiles?.company_name || 'IT Services Company'}</div>
+                <div>By <span class="signature-line"></span></div>
+                <div style="margin-left: 40px; margin-top: 5px;">_____________________,___________________</div>
+                <div style="margin-left: 40px; margin-top: 3px;">Name and Title</div>
+              </div>
+              
+              <div style="margin-top: 25px;">
+                Dated<span class="signature-line" style="width: 200px; margin-left: 10px;"></span>
               </div>
             </div>
           </body>
@@ -292,44 +329,76 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
           </AlertDescription>
         </Alert>
 
-        <div className="flex-1 overflow-y-auto bg-white border rounded-lg p-8" style={{ fontFamily: 'Times New Roman, serif' }}>
+        <div className="flex-1 overflow-y-auto bg-white border rounded-lg p-8" style={{ fontFamily: 'Times New Roman, serif', fontSize: '12pt', lineHeight: '1.4' }}>
           <div className="max-w-4xl mx-auto">
             {/* Header */}
-            <div className="text-center mb-8 border-b-2 border-gray-800 pb-6">
-              <h1 className="text-2xl font-bold mb-4">NON-DISCLOSURE AGREEMENT</h1>
-              <p><strong>Client:</strong> {ndaData.client_company || ndaData.client_name}</p>
-              <p><strong>Date:</strong> {new Date(ndaData.created_at).toLocaleDateString()}</p>
+            <div className="text-center mb-5">
+              <h1 className="text-lg font-bold mb-4">CONFIDENTIALITY AGREEMENT</h1>
             </div>
 
-            {/* Content */}
-            <div className="whitespace-pre-wrap leading-relaxed mb-12">
-              {ndaData.content}
+            {/* Opening paragraph */}
+            <div className="text-justify mb-4">
+              This Confidentiality Agreement is entered into as of the {new Date(ndaData.created_at).toLocaleDateString('en-US', { 
+                day: 'numeric', 
+                month: 'long', 
+                year: 'numeric' 
+              })}, by and between {ndaData.client_company || ndaData.client_name} ("{ndaData.client_name}"), on the one hand, and {ndaData.profiles?.company_name || 'IT Services Company'} ("Company"), on the other.
+            </div>
+
+            {/* Background Section */}
+            <div className="mb-4">
+              <h3 className="font-bold mb-3">BACKGROUND</h3>
+              <div className="ml-5 space-y-2 text-justify">
+                <div>WHEREAS, Company and {ndaData.client_name} have entered into an agreement through which Company will be given certain technology documentation and information.</div>
+                <div>WHEREAS, Company will receive certain documentation and information that are likely to include confidential and proprietary information of {ndaData.client_name}; and</div>
+                <div>WHEREAS, {ndaData.client_name} wishes to maintain the confidentiality of such information;</div>
+                <div>NOW, THEREFORE, in consideration of the foregoing premises, the mutual covenants and agreements hereinafter set forth and other good and valuable consideration, the receipt and sufficiency of which are hereby acknowledged, the parties hereto covenant and agree as follows:</div>
+              </div>
+            </div>
+
+            {/* Agreements Section */}
+            <div className="mb-6">
+              <h3 className="font-bold mb-3">AGREEMENTS</h3>
+              <div className="space-y-3 text-justify">
+                <div>1. {ndaData.client_name} agrees to provide Company access to certain of its confidential and proprietary information in order to enable Company to provide business proposals to {ndaData.client_name}.</div>
+                
+                <div>2. Company understands and agrees that the "Confidential Information" (as that term is defined herein) that becomes available to them is the sole property of {ndaData.client_name} and constitutes proprietary information and/or trade secrets of {ndaData.client_name}.</div>
+                
+                <div>3. For the purposes of this Agreement, "Confidential Information" of {ndaData.client_name} shall include, but is not limited to business and/or strategic plans; cost and pricing information and/or policies; technology projects; customer information; technology information and documentation. Confidential Information shall not include information that is generally known to the public or information that is in the public domain through no act of Company.</div>
+                
+                <div>4. Company understands and agrees that any Confidential Information of {ndaData.client_name} to which it has access will be used solely for the purpose of providing business proposals to {ndaData.client_name}. Company further understands and agrees that it will keep such Confidential Information confidential and will not possess, use or disclose any such Confidential Information other than for the legitimate business purpose of both {ndaData.client_name} and Company as described in this Paragraph 4. Company agrees to inform each and every employee or contractor of Company who comes in contact with any Confidential Information of {ndaData.client_name} of the obligations under this Agreement and agrees that it will be liable for any disclosure by any of its employees or contractors of such Confidential Information.</div>
+                
+                <div>5. Company acknowledges and agrees that a breach of this Agreement would cause irreparable harm to {ndaData.client_name} and that {ndaData.client_name}'s remedy at law for such breach would be inadequate and that, in addition to such other remedies as may be available to it at law or in equity, {ndaData.client_name} will be entitled to injunctive relief to enforce its rights.</div>
+              </div>
+            </div>
+
+            {/* Witness Line */}
+            <div className="text-center font-bold my-5">
+              IN WITNESS WHEREOF, the parties hereto have caused this Agreement to be executed as of the date below.
             </div>
 
             {/* Signature Section */}
-            <div className="mt-16">
-              <h3 className="text-lg font-bold mb-6">SIGNATURES</h3>
+            <div className="mt-8 space-y-6">
+              <div>
+                <div className="font-bold mb-3">{ndaData.client_company || ndaData.client_name}</div>
+                <div className="flex items-center mb-2">
+                  By <div className="border-b border-black w-64 mx-2"></div>
+                </div>
+                <div className="ml-10 text-sm">_____________________,___________________</div>
+                <div className="ml-10 text-sm">Name and Title</div>
+              </div>
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-4">
-                  <p><strong>{ndaData.client_company || ndaData.client_name}</strong></p>
-                  <div className="border-b border-gray-800 h-6 w-64"></div>
-                  <p className="text-sm">Signature</p>
-                  <div className="border-b border-gray-800 h-6 w-64"></div>
-                  <p className="text-sm">Print Name</p>
-                  <div className="border-b border-gray-800 h-6 w-64"></div>
-                  <p className="text-sm">Date</p>
+              <div>
+                <div className="font-bold mb-3">{ndaData.profiles?.company_name || 'IT Services Company'}</div>
+                <div className="flex items-center mb-2">
+                  By <div className="border-b border-black w-64 mx-2"></div>
                 </div>
-                
-                <div className="space-y-4">
-                  <p><strong>{ndaData.profiles?.company_name || 'IT Services Company'}</strong></p>
-                  <div className="border-b border-gray-800 h-6 w-64"></div>
-                  <p className="text-sm">Signature</p>
-                  <div className="border-b border-gray-800 h-6 w-64"></div>
-                  <p className="text-sm">Print Name: {ndaData.profiles?.full_name || 'Representative'}</p>
-                  <div className="border-b border-gray-800 h-6 w-64"></div>
-                  <p className="text-sm">Date</p>
-                </div>
+                <div className="ml-10 text-sm">_____________________,___________________</div>
+                <div className="ml-10 text-sm">Name and Title</div>
+              </div>
+              
+              <div className="flex items-center mt-6">
+                Dated<div className="border-b border-black w-48 mx-2"></div>
               </div>
             </div>
           </div>
