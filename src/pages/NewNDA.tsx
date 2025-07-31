@@ -220,12 +220,18 @@ export default function NewNDA() {
                   <SelectTrigger>
                     <SelectValue placeholder="Select an NDA template" />
                   </SelectTrigger>
-                  <SelectContent>
-                    {templates.map((template) => (
-                      <SelectItem key={template.id} value={template.id}>
-                        {template.name}
+                  <SelectContent className="bg-background border shadow-md z-50">
+                    {templates.length > 0 ? (
+                      templates.map((template) => (
+                        <SelectItem key={template.id} value={template.id} className="hover:bg-accent">
+                          {template.name}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="" disabled>
+                        No templates available
                       </SelectItem>
-                    ))}
+                    )}
                   </SelectContent>
                 </Select>
               </div>

@@ -145,6 +145,12 @@ export default function NDADetails() {
                   {sending ? "Sending..." : "Send for Signature"}
                 </Button>
               )}
+              {nda.status === 'sent' && (
+                <Button onClick={handleSendNDA} disabled={sending} variant="outline">
+                  <Send className="h-4 w-4 mr-2" />
+                  {sending ? "Resending..." : "Resend NDA"}
+                </Button>
+              )}
               {nda.esign_url && (
                 <Button variant="outline" asChild>
                   <a href={nda.esign_url} target="_blank" rel="noopener noreferrer">
