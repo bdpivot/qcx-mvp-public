@@ -196,25 +196,25 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
             </div>
             
             <div class="opening">
-              This Confidentiality Agreement is entered into as of the ${new Date(ndaData.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}, by and between ${ndaData.client_company || ndaData.client_name} ("${ndaData.client_name}"), on the one hand, and ${ndaData.profiles?.company_name || 'IT Services Company'} ("Company"), on the other.
+              This Confidentiality Agreement is entered into as of the ${new Date(ndaData.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}, by and between ${ndaData.client_company || ndaData.client_name} ("Client"), on the one hand, and ${ndaData.profiles?.company_name || 'IT Services Company'} ("Company"), on the other.
             </div>
 
             <div class="section-title">BACKGROUND</div>
-            <div class="whereas">WHEREAS, Company and ${ndaData.client_name} have entered into an agreement through which Company will be given certain technology documentation and information.</div>
-            <div class="whereas">WHEREAS, Company will receive certain documentation and information that are likely to include confidential and proprietary information of ${ndaData.client_name}; and</div>
-            <div class="whereas">WHEREAS, ${ndaData.client_name} wishes to maintain the confidentiality of such information;</div>
+            <div class="whereas">WHEREAS, Company and Client have entered into an agreement through which Company will be given certain technology documentation and information.</div>
+            <div class="whereas">WHEREAS, Company will receive certain documentation and information that are likely to include confidential and proprietary information of Client; and</div>
+            <div class="whereas">WHEREAS, Client wishes to maintain the confidentiality of such information;</div>
             <div class="whereas">NOW, THEREFORE, in consideration of the foregoing premises, the mutual covenants and agreements hereinafter set forth and other good and valuable consideration, the receipt and sufficiency of which are hereby acknowledged, the parties hereto covenant and agree as follows:</div>
 
             <div class="section-title">AGREEMENTS</div>
-            <div class="numbered-item">1. ${ndaData.client_name} agrees to provide Company access to certain of its confidential and proprietary information in order to enable Company to provide business proposals to ${ndaData.client_name}.</div>
+            <div class="numbered-item">1. Client agrees to provide Company access to certain of its confidential and proprietary information in order to enable Company to provide business proposals to Client.</div>
             
-            <div class="numbered-item">2. Company understands and agrees that the "Confidential Information" (as that term is defined herein) that becomes available to them is the sole property of ${ndaData.client_name} and constitutes proprietary information and/or trade secrets of ${ndaData.client_name}.</div>
+            <div class="numbered-item">2. Company understands and agrees that the "Confidential Information" (as that term is defined herein) that becomes available to them is the sole property of Client and constitutes proprietary information and/or trade secrets of Client.</div>
             
-            <div class="numbered-item">3. For the purposes of this Agreement, "Confidential Information" of ${ndaData.client_name} shall include, but is not limited to business and/or strategic plans; cost and pricing information and/or policies; technology projects; customer information; technology information and documentation. Confidential Information shall not include information that is generally known to the public or information that is in the public domain through no act of Company.</div>
+            <div class="numbered-item">3. For the purposes of this Agreement, "Confidential Information" of Client shall include, but is not limited to business and/or strategic plans; cost and pricing information and/or policies; technology projects; customer information; technology information and documentation. Confidential Information shall not include information that is generally known to the public or information that is in the public domain through no act of Company.</div>
             
-            <div class="numbered-item">4. Company understands and agrees that any Confidential Information of ${ndaData.client_name} to which it has access will be used solely for the purpose of providing business proposals to ${ndaData.client_name}. Company further understands and agrees that it will keep such Confidential Information confidential and will not possess, use or disclose any such Confidential Information other than for the legitimate business purpose of both ${ndaData.client_name} and Company as described in this Paragraph 4. Company agrees to inform each and every employee or contractor of Company who comes in contact with any Confidential Information of ${ndaData.client_name} of the obligations under this Agreement and agrees that it will be liable for any disclosure by any of its employees or contractors of such Confidential Information.</div>
+            <div class="numbered-item">4. Company understands and agrees that any Confidential Information of Client to which it has access will be used solely for the purpose of providing business proposals to Client. Company further understands and agrees that it will keep such Confidential Information confidential and will not possess, use or disclose any such Confidential Information other than for the legitimate business purpose of both Client and Company as described in this Paragraph 4. Company agrees to inform each and every employee or contractor of Company who comes in contact with any Confidential Information of Client of the obligations under this Agreement and agrees that it will be liable for any disclosure by any of its employees or contractors of such Confidential Information.</div>
             
-            <div class="numbered-item">5. Company acknowledges and agrees that a breach of this Agreement would cause irreparable harm to ${ndaData.client_name} and that ${ndaData.client_name}'s remedy at law for such breach would be inadequate and that, in addition to such other remedies as may be available to it at law or in equity, ${ndaData.client_name} will be entitled to injunctive relief to enforce its rights.</div>
+            <div class="numbered-item">5. Company acknowledges and agrees that a breach of this Agreement would cause irreparable harm to Client and that Client's remedy at law for such breach would be inadequate and that, in addition to such other remedies as may be available to it at law or in equity, Client will be entitled to injunctive relief to enforce its rights.</div>
 
             <div class="witness-line">IN WITNESS WHEREOF, the parties hereto have caused this Agreement to be executed as of the date below.</div>
 
@@ -342,16 +342,16 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
                 day: 'numeric', 
                 month: 'long', 
                 year: 'numeric' 
-              })}, by and between {ndaData.client_company || ndaData.client_name} ("{ndaData.client_name}"), on the one hand, and {ndaData.profiles?.company_name || 'IT Services Company'} ("Company"), on the other.
+              })}, by and between {ndaData.client_company || ndaData.client_name} ("Client"), on the one hand, and {ndaData.profiles?.company_name || 'IT Services Company'} ("Company"), on the other.
             </div>
 
             {/* Background Section */}
             <div className="mb-4">
               <h3 className="font-bold mb-3">BACKGROUND</h3>
               <div className="ml-5 space-y-2 text-justify">
-                <div>WHEREAS, Company and {ndaData.client_name} have entered into an agreement through which Company will be given certain technology documentation and information.</div>
-                <div>WHEREAS, Company will receive certain documentation and information that are likely to include confidential and proprietary information of {ndaData.client_name}; and</div>
-                <div>WHEREAS, {ndaData.client_name} wishes to maintain the confidentiality of such information;</div>
+                <div>WHEREAS, Company and Client have entered into an agreement through which Company will be given certain technology documentation and information.</div>
+                <div>WHEREAS, Company will receive certain documentation and information that are likely to include confidential and proprietary information of Client; and</div>
+                <div>WHEREAS, Client wishes to maintain the confidentiality of such information;</div>
                 <div>NOW, THEREFORE, in consideration of the foregoing premises, the mutual covenants and agreements hereinafter set forth and other good and valuable consideration, the receipt and sufficiency of which are hereby acknowledged, the parties hereto covenant and agree as follows:</div>
               </div>
             </div>
@@ -360,15 +360,15 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
             <div className="mb-6">
               <h3 className="font-bold mb-3">AGREEMENTS</h3>
               <div className="space-y-3 text-justify">
-                <div>1. {ndaData.client_name} agrees to provide Company access to certain of its confidential and proprietary information in order to enable Company to provide business proposals to {ndaData.client_name}.</div>
+                <div>1. Client agrees to provide Company access to certain of its confidential and proprietary information in order to enable Company to provide business proposals to Client.</div>
                 
-                <div>2. Company understands and agrees that the "Confidential Information" (as that term is defined herein) that becomes available to them is the sole property of {ndaData.client_name} and constitutes proprietary information and/or trade secrets of {ndaData.client_name}.</div>
+                <div>2. Company understands and agrees that the "Confidential Information" (as that term is defined herein) that becomes available to them is the sole property of Client and constitutes proprietary information and/or trade secrets of Client.</div>
                 
-                <div>3. For the purposes of this Agreement, "Confidential Information" of {ndaData.client_name} shall include, but is not limited to business and/or strategic plans; cost and pricing information and/or policies; technology projects; customer information; technology information and documentation. Confidential Information shall not include information that is generally known to the public or information that is in the public domain through no act of Company.</div>
+                <div>3. For the purposes of this Agreement, "Confidential Information" of Client shall include, but is not limited to business and/or strategic plans; cost and pricing information and/or policies; technology projects; customer information; technology information and documentation. Confidential Information shall not include information that is generally known to the public or information that is in the public domain through no act of Company.</div>
                 
-                <div>4. Company understands and agrees that any Confidential Information of {ndaData.client_name} to which it has access will be used solely for the purpose of providing business proposals to {ndaData.client_name}. Company further understands and agrees that it will keep such Confidential Information confidential and will not possess, use or disclose any such Confidential Information other than for the legitimate business purpose of both {ndaData.client_name} and Company as described in this Paragraph 4. Company agrees to inform each and every employee or contractor of Company who comes in contact with any Confidential Information of {ndaData.client_name} of the obligations under this Agreement and agrees that it will be liable for any disclosure by any of its employees or contractors of such Confidential Information.</div>
+                <div>4. Company understands and agrees that any Confidential Information of Client to which it has access will be used solely for the purpose of providing business proposals to Client. Company further understands and agrees that it will keep such Confidential Information confidential and will not possess, use or disclose any such Confidential Information other than for the legitimate business purpose of both Client and Company as described in this Paragraph 4. Company agrees to inform each and every employee or contractor of Company who comes in contact with any Confidential Information of Client of the obligations under this Agreement and agrees that it will be liable for any disclosure by any of its employees or contractors of such Confidential Information.</div>
                 
-                <div>5. Company acknowledges and agrees that a breach of this Agreement would cause irreparable harm to {ndaData.client_name} and that {ndaData.client_name}'s remedy at law for such breach would be inadequate and that, in addition to such other remedies as may be available to it at law or in equity, {ndaData.client_name} will be entitled to injunctive relief to enforce its rights.</div>
+                <div>5. Company acknowledges and agrees that a breach of this Agreement would cause irreparable harm to Client and that Client's remedy at law for such breach would be inadequate and that, in addition to such other remedies as may be available to it at law or in equity, Client will be entitled to injunctive relief to enforce its rights.</div>
               </div>
             </div>
 
