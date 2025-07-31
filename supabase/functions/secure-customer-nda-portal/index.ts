@@ -241,9 +241,12 @@ serve(async (req) => {
 
     console.log('Returning HTML response, content length:', html.length);
     return new Response(html, {
+      status: 200,
       headers: {
-        ...corsHeaders,
         'Content-Type': 'text/html; charset=utf-8',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+        'Cache-Control': 'no-cache',
       },
     });
 
