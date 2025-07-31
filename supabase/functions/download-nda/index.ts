@@ -138,11 +138,11 @@ serve(async (req) => {
       ? `inline; filename="NDA_${nda.client_company || nda.client_name}.pdf"`
       : `attachment; filename="NDA_${nda.client_company || nda.client_name}.pdf"`;
 
-    // Return PDF
+    // Return HTML document that can be printed as PDF
     return new Response(pdfContent, {
       headers: {
         ...corsHeaders,
-        'Content-Type': 'application/pdf',
+        'Content-Type': 'text/html; charset=utf-8',
         'Content-Disposition': contentDisposition,
       },
     });
@@ -160,28 +160,123 @@ serve(async (req) => {
 });
 
 async function generatePDFContent(htmlContent: string, nda: any): Promise<Uint8Array> {
-  // Simple text-based PDF generation
-  // In production, you'd use a proper PDF library
+  // For now, let's create a proper HTML document that can be printed as PDF
+  // In production, you'd want to use a proper PDF library like puppeteer or jsPDF
   
-  let textContent = htmlContent
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/\n\s*\n/g, '\n\n')
-    .trim();
+  const htmlDocument = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>NDA - ${nda.client_company || nda.client_name}</title>
+      <style>
+        body {
+          font-family: 'Times New Roman', serif;
+          line-height: 1.6;
+          margin: 40px;
+          color: #000;
+          background: white;
+        }
+        .header {
+          text-align: center;
+          margin-bottom: 30px;
+          border-bottom: 2px solid #000;
+          padding-bottom: 20px;
+        }
+        .content {
+          margin: 20px 0;
+          white-space: pre-wrap;
+        }
+        .signature-section {
+          margin-top: 60px;
+          page-break-inside: avoid;
+        }
+        .signature-line {
+          border-bottom: 1px solid #000;
+          width: 300px;
+          margin: 20px 0 5px 0;
+          display: inline-block;
+        }
+        .signature-block {
+          margin: 40px 0;
+        }
+        @media print {
+          body { margin: 20px; }
+          .no-print { display: none; }
+        }
+        @page {
+          margin: 1in;
+          size: letter;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <h1>NON-DISCLOSURE AGREEMENT</h1>
+        <p><strong>Client:</strong> ${nda.client_company || nda.client_name}</p>
+        <p><strong>Date:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
+      </div>
+      
+      <div class="content">
+${htmlContent
+  .replace(/<br\s*\/?>/gi, '\n')
+  .replace(/<\/p>/gi, '\n\n')
+  .replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/&amp;/g, '&')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/\n\s*\n\s*\n/g, '\n\n')
+  .trim()}
+      </div>
+      
+      <div class="signature-section">
+        <h3>SIGNATURES</h3>
+        
+        <div class="signature-block">
+          <p><strong>${nda.client_company || nda.client_name}</strong></p>
+          <div class="signature-line"></div>
+          <p>Signature</p>
+          <br>
+          <div class="signature-line"></div>
+          <p>Print Name</p>
+          <br>
+          <div class="signature-line"></div>
+          <p>Title</p>
+          <br>
+          <div class="signature-line"></div>
+          <p>Date</p>
+        </div>
+        
+        <div class="signature-block">
+          <p><strong>${nda.profiles?.company_name || 'IT Services Company'}</strong></p>
+          <div class="signature-line"></div>
+          <p>Signature</p>
+          <br>
+          <div class="signature-line"></div>
+          <p>Print Name: ${nda.profiles?.full_name || 'Representative'}</p>
+          <br>
+          <div class="signature-line"></div>
+          <p>Title</p>
+          <br>
+          <div class="signature-line"></div>
+          <p>Date</p>
+        </div>
+      </div>
+      
+      <div class="no-print" style="margin-top: 40px; padding: 20px; background: #f0f0f0; border: 1px solid #ccc;">
+        <p><strong>Note:</strong> This is an HTML version of the NDA. To save as PDF:</p>
+        <ul>
+          <li>Press Ctrl+P (or Cmd+P on Mac)</li>
+          <li>Select "Save as PDF" as destination</li>
+          <li>Click Save</li>
+        </ul>
+      </div>
+    </body>
+    </html>
+  `;
 
-  // Add signature fields at the end
-  textContent += '\n\n\n';
-  textContent += '________________________________________________\n';
-  textContent += `${nda.client_name} Signature                    Date\n\n\n`;
-  textContent += '________________________________________________\n';
-  textContent += `${nda.profiles?.company_name} Representative Signature    Date\n`;
-
-  // Convert to bytes for download
+  // Return HTML as bytes - browsers can handle this for PDF conversion
   const encoder = new TextEncoder();
-  return encoder.encode(textContent);
+  return encoder.encode(htmlDocument);
 }
