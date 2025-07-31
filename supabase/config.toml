@@ -46,3 +46,6 @@ verify_jwt = false
 
 [functions.download-nda]
 verify_jwt = false
+
+[functions.secure-customer-nda-portal]
+verify_jwt = false
