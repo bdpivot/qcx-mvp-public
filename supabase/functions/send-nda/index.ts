@@ -54,12 +54,6 @@ serve(async (req) => {
       throw new Error('NDA not found');
     }
 
-    // Generate a simple download URL for the NDA content
-    // Since external API calls are restricted, we'll create a local solution
-    const downloadUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/download-nda?nda_id=${ndaId}`;
-    
-    console.log('Generated download URL:', downloadUrl);
-
     // Generate secure access token for customer portal
     console.log('Generating access token...');
     const { data: tokenData, error: tokenError } = await supabaseClient
@@ -70,9 +64,14 @@ serve(async (req) => {
 
     if (tokenError) {
       console.error('Error generating access token:', tokenError);
-      // Continue without failing - token is optional for security audit
+      throw new Error('Failed to generate secure access token');
     }
     console.log('Access token result:', { tokenData, tokenError });
+
+    // Generate secure download URL with token
+    const downloadUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/download-nda?nda_id=${ndaId}&token=${tokenData}`;
+    
+    console.log('Generated secure download URL:', downloadUrl);
 
     // Send email notification to client
     console.log('Sending email notification to client...');
