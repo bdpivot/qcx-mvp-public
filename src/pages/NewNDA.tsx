@@ -228,7 +228,7 @@ export default function NewNDA() {
                         </SelectItem>
                       ))
                     ) : (
-                      <SelectItem value="" disabled>
+                      <SelectItem value="no-templates-available" disabled>
                         No templates available
                       </SelectItem>
                     )}
