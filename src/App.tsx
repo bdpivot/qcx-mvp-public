@@ -23,6 +23,8 @@ import SecurePortal from "./pages/SecurePortal";
 import HelpDocumentation from "./pages/HelpDocumentation";
 import LegalTemplates from "./pages/LegalTemplates";
 import UserManagement from "./pages/UserManagement";
+import AdminPricing from "./pages/AdminPricing";
+import WorkflowGuide from "./pages/WorkflowGuide";
 
 const queryClient = new QueryClient();
 
@@ -107,6 +109,16 @@ const App = () => (
               <Route path="/admin/templates" element={
                 <ProtectedRoute requiredRole="admin">
                   <LegalTemplates />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/pricing" element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminPricing />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/workflow-guide" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <WorkflowGuide />
                 </ProtectedRoute>
               } />
               

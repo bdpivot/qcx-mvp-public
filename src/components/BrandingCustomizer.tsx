@@ -189,10 +189,10 @@ export const BrandingCustomizer = () => {
                 <p className="text-sm text-muted-foreground">
                   Get your API key from <a href="https://www.signwell.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Signwell Dashboard</a>
                 </p>
-                <div className="bg-amber-50 border border-amber-200 rounded-md p-3 mt-2">
-                  <p className="text-sm text-amber-800">
-                    <strong>Security Note:</strong> API keys are stored in your browser's local storage. 
-                    For production use, consider using a secure backend integration.
+                <div className="bg-blue-50 border border-blue-200 rounded-md p-3 mt-2">
+                  <p className="text-sm text-blue-800">
+                    <strong>Production Ready:</strong> With Supabase backend integration, API keys are now securely stored 
+                    in the backend environment. This component provides local configuration for testing purposes.
                   </p>
                 </div>
               </div>

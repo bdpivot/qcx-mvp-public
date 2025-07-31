@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, FileText, Settings, BarChart3, Activity, TrendingUp, Shield, Database } from "lucide-react";
+import { Users, FileText, Settings, BarChart3, Activity, TrendingUp, Shield, Database, Calculator, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
@@ -243,6 +243,18 @@ export default function AdminDashboard() {
               <Link to="/quotes">
                 <TrendingUp className="mr-2 h-4 w-4" />
                 View All Quotes
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link to="/admin/pricing">
+                <Calculator className="mr-2 h-4 w-4" />
+                Price Management
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link to="/admin/workflow-guide">
+                <BookOpen className="mr-2 h-4 w-4" />
+                Workflow Guide
               </Link>
             </Button>
           </CardContent>

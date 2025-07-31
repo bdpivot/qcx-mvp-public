@@ -25,44 +25,7 @@ interface ProductPricingManagerProps {
 }
 
 export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerProps) {
-  const [products, setProducts] = useState<ProductPricing[]>([
-    {
-      id: '1',
-      category: 'Managed Services',
-      productName: 'NOAH Complete Care',
-      ourCost: 75,
-      customerPrice: 125,
-      margin: 40,
-      isActive: true
-    },
-    {
-      id: '2',
-      category: 'Microsoft Licenses',
-      productName: 'Office 365 Business Premium',
-      ourCost: 18,
-      customerPrice: 22,
-      margin: 18.18,
-      isActive: true
-    },
-    {
-      id: '3',
-      category: 'Hardware',
-      productName: 'Firewall - SonicWall TZ370',
-      ourCost: 180,
-      customerPrice: 275,
-      margin: 34.55,
-      isActive: true
-    },
-    {
-      id: '4',
-      category: 'Cloud Services',
-      productName: 'Microsoft Defender Business',
-      ourCost: 2.5,
-      customerPrice: 3,
-      margin: 16.67,
-      isActive: true
-    }
-  ]);
+  const [products, setProducts] = useState<ProductPricing[]>([]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newProduct, setNewProduct] = useState<Partial<ProductPricing>>({
@@ -199,9 +162,89 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
         setProducts(JSON.parse(saved));
       } catch (error) {
         console.error('Error loading saved pricing:', error);
+        // Load default products if no saved data
+        loadDefaultProducts();
       }
+    } else {
+      // Load default products on first use
+      loadDefaultProducts();
     }
   }, []);
+
+  const loadDefaultProducts = () => {
+    const defaultProducts = [
+      {
+        id: '1',
+        category: 'Managed Services',
+        productName: 'NOAH Complete Care',
+        ourCost: 75,
+        customerPrice: 125,
+        margin: 40,
+        isActive: true
+      },
+      {
+        id: '2',
+        category: 'Microsoft Licenses',
+        productName: 'Office 365 Business Premium',
+        ourCost: 18,
+        customerPrice: 22,
+        margin: 18.18,
+        isActive: true
+      },
+      {
+        id: '3',
+        category: 'Hardware',
+        productName: 'Firewall - SonicWall TZ370',
+        ourCost: 180,
+        customerPrice: 275,
+        margin: 34.55,
+        isActive: true
+      },
+      {
+        id: '4',
+        category: 'Cloud Services',
+        productName: 'Microsoft Defender Business',
+        ourCost: 2.5,
+        customerPrice: 3,
+        margin: 16.67,
+        isActive: true
+      }
+    ];
+    setProducts(defaultProducts);
+    localStorage.setItem('productPricing', JSON.stringify(defaultProducts));
+  };
+
+  const bulkImport = (csvData: string) => {
+    // Simple CSV parser for bulk product import
+    const lines = csvData.split('\n');
+    const headers = lines[0].split(',');
+    const newProducts: ProductPricing[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+      const values = lines[i].split(',');
+      if (values.length >= 4) {
+        newProducts.push({
+          id: Date.now().toString() + i,
+          category: values[0]?.trim() || 'General',
+          productName: values[1]?.trim() || 'Unnamed Product',
+          ourCost: parseFloat(values[2]) || 0,
+          customerPrice: parseFloat(values[3]) || 0,
+          margin: calculateMargin(parseFloat(values[2]) || 0, parseFloat(values[3]) || 0),
+          isActive: true
+        });
+      }
+    }
+
+    if (newProducts.length > 0) {
+      const updatedProducts = [...products, ...newProducts];
+      setProducts(updatedProducts);
+      localStorage.setItem('productPricing', JSON.stringify(updatedProducts));
+      toast({
+        title: "Products Imported",
+        description: `Successfully imported ${newProducts.length} products.`,
+      });
+    }
+  };
 
   return (
     <Card>
@@ -238,6 +281,47 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
               <p className="text-xs text-muted-foreground">Total Gross Margin</p>
             </CardContent>
           </Card>
+        </div>
+
+        {/* Bulk Operations */}
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={() => {
+              const csvTemplate = "Category,Product Name,Our Cost,Customer Price\nManaged Services,Example Service,50,80\n";
+              const blob = new Blob([csvTemplate], { type: 'text/csv' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'product_template.csv';
+              a.click();
+            }}
+          >
+            Download CSV Template
+          </Button>
+          <input
+            type="file"
+            accept=".csv"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                  const csvData = event.target?.result as string;
+                  bulkImport(csvData);
+                };
+                reader.readAsText(file);
+              }
+            }}
+            style={{ display: 'none' }}
+            id="csv-upload"
+          />
+          <Button 
+            variant="outline" 
+            onClick={() => document.getElementById('csv-upload')?.click()}
+          >
+            Import CSV
+          </Button>
         </div>
 
         {/* Add Product Form */}
