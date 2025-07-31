@@ -88,7 +88,25 @@ serve(async (req) => {
       // Direct access - user must be authenticated and authorized
       console.log('Using direct authenticated access for NDA:', ndaId);
       
-      const { data: ndaData, error: ndaError } = await supabaseClient
+      // First, verify the user has access to this NDA using regular client
+      const { data: userCheck } = await supabaseClient
+        .from('ndas')
+        .select('id')
+        .eq('id', ndaId)
+        .maybeSingle();
+
+      if (!userCheck) {
+        console.error('User does not have access to NDA:', ndaId);
+        throw new Error('NDA not found or access denied');
+      }
+
+      // If user has access, get full NDA data using service role
+      const supabaseServiceClient = createClient(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+      );
+
+      const { data: ndaData, error: ndaError } = await supabaseServiceClient
         .from('ndas')
         .select(`
           *,
