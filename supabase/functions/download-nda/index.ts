@@ -16,6 +16,7 @@ serve(async (req) => {
     const url = new URL(req.url);
     const ndaId = url.searchParams.get('nda_id');
     const token = url.searchParams.get('token');
+    const inline = url.searchParams.get('inline') === 'true';
 
     if (!ndaId) {
       throw new Error('NDA ID is required');
@@ -23,7 +24,14 @@ serve(async (req) => {
 
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? ''
+      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      {
+        global: {
+          headers: { 
+            Authorization: req.headers.get('Authorization') || '',
+          },
+        },
+      }
     );
 
     let nda;
@@ -107,12 +115,17 @@ serve(async (req) => {
     // Generate PDF content
     const pdfContent = await generatePDFContent(nda.content, nda);
 
-    // Return PDF as download
+    // Determine content disposition based on inline parameter
+    const contentDisposition = inline 
+      ? `inline; filename="NDA_${nda.client_company || nda.client_name}.pdf"`
+      : `attachment; filename="NDA_${nda.client_company || nda.client_name}.pdf"`;
+
+    // Return PDF
     return new Response(pdfContent, {
       headers: {
         ...corsHeaders,
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="NDA_${nda.client_company || nda.client_name}.pdf"`,
+        'Content-Disposition': contentDisposition,
       },
     });
 

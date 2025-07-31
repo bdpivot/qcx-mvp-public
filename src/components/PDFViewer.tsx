@@ -23,6 +23,9 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }: PDFV
       // If we have ndaId and token, use the secure download endpoint
       if (ndaId && token) {
         downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${ndaId}&token=${token}`;
+      } else if (ndaId) {
+        // Use authenticated download
+        downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${ndaId}`;
       }
 
       const response = await fetch(downloadUrl);
@@ -102,7 +105,12 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }: PDFV
           )}
           
           <iframe
-            src={`${pdfUrl}#toolbar=1&navpanes=1&scrollbar=1&page=1&view=FitH`}
+            src={ndaId && token 
+              ? `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${ndaId}&token=${token}&inline=true#toolbar=1&navpanes=1&scrollbar=1&page=1&view=FitH`
+              : ndaId 
+                ? `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${ndaId}&inline=true#toolbar=1&navpanes=1&scrollbar=1&page=1&view=FitH`
+                : `${pdfUrl}#toolbar=1&navpanes=1&scrollbar=1&page=1&view=FitH`
+            }
             className="w-full h-full border-0"
             title={title}
             onLoad={() => setLoading(false)}

@@ -159,11 +159,34 @@ export default function NDADetails() {
                   View PDF
                 </Button>
               )}
-              <Button variant="outline" asChild>
-                <a href={`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}`} target="_blank" rel="noopener noreferrer">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download PDF
-                </a>
+              <Button variant="outline" onClick={async () => {
+                try {
+                  const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}`, {
+                    headers: {
+                      'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
+                    }
+                  });
+                  
+                  if (!response.ok) throw new Error('Download failed');
+                  
+                  const blob = await response.blob();
+                  const url = window.URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `NDA_${nda.client_name}.pdf`;
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                  window.URL.revokeObjectURL(url);
+                  
+                  toast({ title: "Success", description: "PDF downloaded successfully" });
+                } catch (error) {
+                  console.error('Download error:', error);
+                  toast({ title: "Error", description: "Failed to download PDF", variant: "destructive" });
+                }
+              }}>
+                <Download className="h-4 w-4 mr-2" />
+                Download PDF
               </Button>
             </div>
           </div>
