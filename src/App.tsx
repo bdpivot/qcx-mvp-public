@@ -22,6 +22,7 @@ import CustomerNDAPortal from "./pages/CustomerNDAPortal";
 import SecurePortal from "./pages/SecurePortal";
 import HelpDocumentation from "./pages/HelpDocumentation";
 import LegalTemplates from "./pages/LegalTemplates";
+import UserManagement from "./pages/UserManagement";
 
 const queryClient = new QueryClient();
 
@@ -89,6 +90,16 @@ const App = () => (
               
               {/* Admin Routes */}
               <Route path="/admin" element={
+                <ProtectedRoute requiredRole="admin">
+                  <AdminDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/users" element={
+                <ProtectedRoute requiredRole="admin">
+                  <UserManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/settings" element={
                 <ProtectedRoute requiredRole="admin">
                   <AdminPanel />
                 </ProtectedRoute>

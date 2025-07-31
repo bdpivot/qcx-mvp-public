@@ -1,11 +1,151 @@
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, FileText, Settings, BarChart3 } from "lucide-react";
+import { Users, FileText, Settings, BarChart3, Activity, TrendingUp, Shield, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+
+interface DashboardStats {
+  totalUsers: number;
+  totalNDAs: number;
+  totalQuotes: number;
+  recentActivity: Array<{
+    id: string;
+    type: string;
+    message: string;
+    timestamp: string;
+    status: string;
+  }>;
+}
 
 export default function AdminDashboard() {
-  const { profile } = useAuth();
+  const { profile, isAdmin } = useAuth();
+  const [stats, setStats] = useState<DashboardStats>({
+    totalUsers: 0,
+    totalNDAs: 0,
+    totalQuotes: 0,
+    recentActivity: []
+  });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (isAdmin) {
+      fetchDashboardData();
+    }
+  }, [isAdmin]);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      
+      // Fetch user count
+      const { count: userCount } = await supabase
+        .from('profiles')
+        .select('*', { count: 'exact', head: true });
+
+      // Fetch NDA count
+      const { count: ndaCount } = await supabase
+        .from('ndas')
+        .select('*', { count: 'exact', head: true });
+
+      // Fetch quotes count
+      const { count: quoteCount } = await supabase
+        .from('quotes')
+        .select('*', { count: 'exact', head: true });
+
+      // Fetch recent NDAs for activity
+      const { data: recentNDAs } = await supabase
+        .from('ndas')
+        .select(`
+          id,
+          client_name,
+          client_company,
+          status,
+          created_at,
+          profiles!rep_id(full_name)
+        `)
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      // Fetch recent quotes for activity
+      const { data: recentQuotes } = await supabase
+        .from('quotes')
+        .select('id, quote_number, company_name, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(3);
+
+      // Combine activity data
+      const activity = [
+        ...(recentNDAs || []).map(nda => ({
+          id: nda.id,
+          type: 'nda',
+          message: `New NDA created for ${nda.client_company || nda.client_name}`,
+          timestamp: nda.created_at,
+          status: nda.status
+        })),
+        ...(recentQuotes || []).map(quote => ({
+          id: quote.id,
+          type: 'quote',
+          message: `Quote ${quote.quote_number} created for ${quote.company_name}`,
+          timestamp: quote.created_at,
+          status: quote.status
+        }))
+      ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+        .slice(0, 5);
+
+      setStats({
+        totalUsers: userCount || 0,
+        totalNDAs: ndaCount || 0,
+        totalQuotes: quoteCount || 0,
+        recentActivity: activity
+      });
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getActivityIcon = (type: string) => {
+    switch (type) {
+      case 'nda': return '📄';
+      case 'quote': return '💼';
+      default: return '📋';
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'signed':
+      case 'approved': return 'bg-green-500';
+      case 'pending': return 'bg-yellow-500';
+      case 'draft': return 'bg-blue-500';
+      default: return 'bg-gray-500';
+    }
+  };
+
+  if (!isAdmin) {
+    return (
+      <div className="p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Access Denied
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p>You need admin privileges to access the admin dashboard.</p>
+            <div className="mt-2">
+              <Badge variant="outline">Current Role: {profile?.role}</Badge>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 space-y-6">
@@ -13,6 +153,9 @@ export default function AdminDashboard() {
         <div>
           <h1 className="text-3xl font-bold">Admin Dashboard</h1>
           <p className="text-muted-foreground">Welcome back, {profile?.full_name}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="destructive">Administrator</Badge>
         </div>
       </div>
 
@@ -23,41 +166,50 @@ export default function AdminDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">156</div>
-            <p className="text-xs text-muted-foreground">+12% from last month</p>
+            <div className="text-2xl font-bold">
+              {loading ? '...' : stats.totalUsers}
+            </div>
+            <p className="text-xs text-muted-foreground">Registered users</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Quotes</CardTitle>
+            <CardTitle className="text-sm font-medium">NDAs Created</CardTitle>
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">42</div>
-            <p className="text-xs text-muted-foreground">+8% from last month</p>
+            <div className="text-2xl font-bold">
+              {loading ? '...' : stats.totalNDAs}
+            </div>
+            <p className="text-xs text-muted-foreground">Total agreements</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Revenue</CardTitle>
+            <CardTitle className="text-sm font-medium">Quotes Generated</CardTitle>
             <BarChart3 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">$124,500</div>
-            <p className="text-xs text-muted-foreground">+23% from last month</p>
+            <div className="text-2xl font-bold">
+              {loading ? '...' : stats.totalQuotes}
+            </div>
+            <p className="text-xs text-muted-foreground">Total quotes</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Settings</CardTitle>
-            <Settings className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">System Status</CardTitle>
+            <Database className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">System</div>
-            <p className="text-xs text-muted-foreground">All systems operational</p>
+            <div className="flex items-center space-x-2">
+              <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+              <span className="text-sm font-medium">Operational</span>
+            </div>
+            <p className="text-xs text-muted-foreground">All systems running</p>
           </CardContent>
         </Card>
       </div>
@@ -70,21 +222,27 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent className="space-y-4">
             <Button asChild className="w-full justify-start">
-              <Link to="/admin">
+              <Link to="/admin/users">
                 <Users className="mr-2 h-4 w-4" />
                 Manage Users
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
-              <Link to="/quotes">
-                <FileText className="mr-2 h-4 w-4" />
-                View All Quotes
+              <Link to="/admin/settings">
+                <Settings className="mr-2 h-4 w-4" />
+                Company Settings
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start">
-              <Link to="/settings">
-                <Settings className="mr-2 h-4 w-4" />
-                System Settings
+              <Link to="/nda-list">
+                <FileText className="mr-2 h-4 w-4" />
+                View All NDAs
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-start">
+              <Link to="/quotes">
+                <TrendingUp className="mr-2 h-4 w-4" />
+                View All Quotes
               </Link>
             </Button>
           </CardContent>
@@ -92,36 +250,42 @@ export default function AdminDashboard() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Activity className="h-4 w-4" />
+              Recent Activity
+            </CardTitle>
             <CardDescription>Latest system activity</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center space-x-4">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <div className="flex-1 text-sm">
-                  <p className="font-medium">New quote created</p>
-                  <p className="text-muted-foreground">Quote #Q-2024-001 by John Doe</p>
-                </div>
-                <span className="text-xs text-muted-foreground">2m ago</span>
+            {loading ? (
+              <div className="flex items-center justify-center py-4">
+                <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
               </div>
-              <div className="flex items-center space-x-4">
-                <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                <div className="flex-1 text-sm">
-                  <p className="font-medium">User registered</p>
-                  <p className="text-muted-foreground">New customer: ABC Corp</p>
-                </div>
-                <span className="text-xs text-muted-foreground">1h ago</span>
+            ) : (
+              <div className="space-y-4">
+                {stats.recentActivity.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No recent activity</p>
+                ) : (
+                  stats.recentActivity.map((activity) => (
+                    <div key={activity.id} className="flex items-center space-x-4">
+                      <div className={`w-2 h-2 ${getStatusColor(activity.status)} rounded-full`}></div>
+                      <div className="flex-1 text-sm">
+                        <p className="font-medium flex items-center gap-1">
+                          <span>{getActivityIcon(activity.type)}</span>
+                          {activity.message}
+                        </p>
+                        <p className="text-muted-foreground">
+                          Status: {activity.status}
+                        </p>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(activity.timestamp).toLocaleDateString()}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
-              <div className="flex items-center space-x-4">
-                <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                <div className="flex-1 text-sm">
-                  <p className="font-medium">Quote approved</p>
-                  <p className="text-muted-foreground">Quote #Q-2024-002 for $45,000</p>
-                </div>
-                <span className="text-xs text-muted-foreground">3h ago</span>
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
