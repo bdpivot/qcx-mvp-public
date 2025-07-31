@@ -3,10 +3,11 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { PDFViewer } from "@/components/PDFViewer";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { FileSignature, ArrowLeft, Send, Download, ExternalLink } from "lucide-react";
+import { FileSignature, ArrowLeft, Send, Download, ExternalLink, Eye } from "lucide-react";
 
 export default function NDADetails() {
   const { id } = useParams<{ id: string }>();
@@ -16,6 +17,7 @@ export default function NDADetails() {
   
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [showPDFViewer, setShowPDFViewer] = useState(false);
   const [nda, setNda] = useState<any>(null);
 
   useEffect(() => {
@@ -152,11 +154,9 @@ export default function NDADetails() {
                 </Button>
               )}
               {nda.esign_url && (
-                <Button variant="outline" asChild>
-                  <a href={nda.esign_url} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-4 w-4 mr-2" />
-                    View in Signwell
-                  </a>
+                <Button variant="outline" onClick={() => setShowPDFViewer(true)}>
+                  <Eye className="h-4 w-4 mr-2" />
+                  View PDF
                 </Button>
               )}
               <Button variant="outline" asChild>
@@ -260,6 +260,17 @@ export default function NDADetails() {
           </div>
         </div>
       </main>
+
+      {/* PDF Viewer Modal */}
+      {nda.esign_url && (
+        <PDFViewer
+          isOpen={showPDFViewer}
+          onClose={() => setShowPDFViewer(false)}
+          pdfUrl={nda.esign_url}
+          title={`NDA - ${nda.client_name}`}
+          ndaId={nda.id}
+        />
+      )}
     </div>
   );
 }

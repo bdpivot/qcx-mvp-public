@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, Download, FileText, Calendar, User, Building } from 'lucide-react';
+import { PDFViewer } from '@/components/PDFViewer';
+import { Loader2, Download, FileText, Calendar, User, Building, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface NDAData {
@@ -36,6 +37,7 @@ export default function SecurePortal() {
   const [loading, setLoading] = useState(true);
   const [tokenData, setTokenData] = useState<TokenData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showPDFViewer, setShowPDFViewer] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -67,10 +69,18 @@ export default function SecurePortal() {
         `)
         .eq('token', token)
         .gt('expires_at', new Date().toISOString())
-        .single();
+        .maybeSingle();
 
-      if (error || !data) {
+      console.log('Database query result:', { data, error });
+
+      if (error) {
         console.error('Token validation error:', error);
+        setError('Database error occurred');
+        return;
+      }
+
+      if (!data) {
+        console.log('No data found for token');
         setError('Invalid or expired access token');
         return;
       }
@@ -192,8 +202,14 @@ export default function SecurePortal() {
 
         {/* Action Buttons */}
         <div className="flex gap-4 justify-center mb-8">
+          {nda.esign_url && (
+            <Button onClick={() => setShowPDFViewer(true)} className="flex items-center gap-2">
+              <Eye className="w-4 h-4" />
+              View PDF
+            </Button>
+          )}
           {nda.status === 'signed' && (
-            <Button onClick={handleDownloadPDF} className="flex items-center gap-2">
+            <Button onClick={handleDownloadPDF} className="flex items-center gap-2" variant="outline">
               <Download className="w-4 h-4" />
               Download PDF
             </Button>
@@ -302,6 +318,18 @@ export default function SecurePortal() {
         <div className="text-center mt-8 p-4 text-sm text-gray-600 border-t">
           If you have any questions about this document, please contact the sender directly.
         </div>
+
+        {/* PDF Viewer Modal */}
+        {nda.esign_url && (
+          <PDFViewer
+            isOpen={showPDFViewer}
+            onClose={() => setShowPDFViewer(false)}
+            pdfUrl={nda.esign_url}
+            title={`NDA - ${nda.client_name}`}
+            ndaId={nda.id}
+            token={token || undefined}
+          />
+        )}
       </div>
     </div>
   );
