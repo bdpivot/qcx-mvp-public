@@ -82,7 +82,7 @@ serve(async (req) => {
 
     try {
       const emailResponse = await resend.emails.send({
-        from: `${nda.profiles?.company_name || 'Legal Team'} bdelisa@coopsys.com>`, // Replace with your domain
+        from: `${nda.profiles?.company_name || 'Legal Team'} <noreply@yourdomain.com>`, // Replace with your verified domain
         to: [nda.client_email],
         subject: `NDA Ready for Review - ${nda.client_company || nda.client_name}`,
         html: `
