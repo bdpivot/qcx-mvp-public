@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { PDFViewer } from "@/components/PDFViewer";
+import { DocumentViewer } from "@/components/DocumentViewer";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,7 +17,7 @@ export default function NDADetails() {
   
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [showPDFViewer, setShowPDFViewer] = useState(false);
+  const [showDocumentViewer, setShowDocumentViewer] = useState(false);
   const [nda, setNda] = useState<any>(null);
 
   useEffect(() => {
@@ -154,9 +154,9 @@ export default function NDADetails() {
                 </Button>
               )}
               {nda.esign_url && (
-                <Button variant="outline" onClick={() => setShowPDFViewer(true)}>
+                <Button variant="outline" onClick={() => setShowDocumentViewer(true)}>
                   <Eye className="h-4 w-4 mr-2" />
-                  View PDF
+                  View Document
                 </Button>
               )}
               <Button variant="outline" onClick={async () => {
@@ -284,11 +284,11 @@ export default function NDADetails() {
         </div>
       </main>
 
-      {/* PDF Viewer Modal */}
+      {/* Document Viewer Modal */}
       {nda.esign_url && (
-        <PDFViewer
-          isOpen={showPDFViewer}
-          onClose={() => setShowPDFViewer(false)}
+        <DocumentViewer
+          isOpen={showDocumentViewer}
+          onClose={() => setShowDocumentViewer(false)}
           pdfUrl={nda.esign_url}
           title={`NDA - ${nda.client_name}`}
           ndaId={nda.id}

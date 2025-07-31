@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { PDFViewer } from '@/components/PDFViewer';
+import { DocumentViewer } from '@/components/DocumentViewer';
 import { Loader2, Download, FileText, Calendar, User, Building, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -37,7 +37,7 @@ export default function SecurePortal() {
   const [loading, setLoading] = useState(true);
   const [tokenData, setTokenData] = useState<TokenData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showPDFViewer, setShowPDFViewer] = useState(false);
+  const [showDocumentViewer, setShowDocumentViewer] = useState(false);
 
   useEffect(() => {
     if (token) {
@@ -203,9 +203,9 @@ export default function SecurePortal() {
         {/* Action Buttons */}
         <div className="flex gap-4 justify-center mb-8">
           {nda.esign_url && (
-            <Button onClick={() => setShowPDFViewer(true)} className="flex items-center gap-2">
+            <Button onClick={() => setShowDocumentViewer(true)} className="flex items-center gap-2">
               <Eye className="w-4 h-4" />
-              View PDF
+              View Document
             </Button>
           )}
           {nda.status === 'signed' && (
@@ -319,11 +319,11 @@ export default function SecurePortal() {
           If you have any questions about this document, please contact the sender directly.
         </div>
 
-        {/* PDF Viewer Modal */}
+        {/* Document Viewer Modal */}
         {nda.esign_url && (
-          <PDFViewer
-            isOpen={showPDFViewer}
-            onClose={() => setShowPDFViewer(false)}
+          <DocumentViewer
+            isOpen={showDocumentViewer}
+            onClose={() => setShowDocumentViewer(false)}
             pdfUrl={nda.esign_url}
             title={`NDA - ${nda.client_name}`}
             ndaId={nda.id}

@@ -17,6 +17,7 @@ serve(async (req) => {
     const ndaId = url.searchParams.get('nda_id');
     const token = url.searchParams.get('token');
     const inline = url.searchParams.get('inline') === 'true';
+    const format = url.searchParams.get('format') || 'html'; // 'html' or 'pdf'
 
     if (!ndaId) {
       throw new Error('NDA ID is required');
