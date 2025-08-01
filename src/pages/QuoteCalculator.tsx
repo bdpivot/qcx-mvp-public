@@ -625,6 +625,8 @@ const QuoteCalculator: React.FC = () => {
     ...initialQuoteState, 
     id: Math.random().toString(36).substr(2, 9) 
   });
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
   const [newItem, setNewItem] = useState({
     category: '',
     productName: '',
@@ -795,18 +797,59 @@ const QuoteCalculator: React.FC = () => {
     });
   };
 
+  const handleCategoryChange = (categoryName: string) => {
+    setSelectedCategory(categoryName);
+    setSelectedProducts([]);
+    setNewItem(prev => ({
+      ...prev,
+      category: categoryName,
+      productName: '',
+      microsoftName: '',
+      unitPrice: 0,
+      description: ''
+    }));
+  };
+
   const handleProductSelect = (productId: string) => {
-    const product = products.find(p => p.id === productId);
-    if (product) {
-      setNewItem(prev => ({
-        ...prev,
-        category: product.category_name,
-        productName: product.name,
-        microsoftName: product.microsoft_name || '',
-        unitPrice: product.unit_price || 0,
-        description: product.description || ''
-      }));
-    }
+    setSelectedProducts(prev => {
+      const isSelected = prev.includes(productId);
+      const newSelection = isSelected 
+        ? prev.filter(id => id !== productId)
+        : [...prev, productId];
+      
+      // Update newItem with combined product information
+      const selectedProductsData = products.filter(p => newSelection.includes(p.id));
+      if (selectedProductsData.length > 0) {
+        const productNames = selectedProductsData.map(p => p.name).join(', ');
+        const microsoftNames = selectedProductsData
+          .map(p => p.microsoft_name)
+          .filter(Boolean)
+          .join(', ');
+        const averagePrice = selectedProductsData.reduce((sum, p) => sum + (p.unit_price || 0), 0) / selectedProductsData.length;
+        const combinedDescription = selectedProductsData
+          .map(p => p.description)
+          .filter(Boolean)
+          .join('; ');
+        
+        setNewItem(prev => ({
+          ...prev,
+          productName: productNames,
+          microsoftName: microsoftNames,
+          unitPrice: averagePrice,
+          description: combinedDescription
+        }));
+      } else {
+        setNewItem(prev => ({
+          ...prev,
+          productName: '',
+          microsoftName: '',
+          unitPrice: 0,
+          description: ''
+        }));
+      }
+      
+      return newSelection;
+    });
   };
 
   const handleAddItem = () => {
@@ -839,6 +882,8 @@ const QuoteCalculator: React.FC = () => {
     dispatch({ type: 'ADD_ITEM', payload: item });
     
     // Reset form
+    setSelectedCategory('');
+    setSelectedProducts([]);
     setNewItem({
       category: '',
       productName: '',
@@ -1235,37 +1280,13 @@ const QuoteCalculator: React.FC = () => {
               <CardContent>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="productSelect">Select Product</Label>
-                    <Select onValueChange={handleProductSelect}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Choose from catalog" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {categories.map((category) => (
-                          <div key={category.id}>
-                            <div className="px-2 py-1 text-sm font-medium text-muted-foreground">
-                              {category.name}
-                            </div>
-                            {products
-                              .filter(p => p.category_id === category.id)
-                              .map((product) => (
-                                <SelectItem key={product.id} value={product.id}>
-                                  {product.name} - {formatCurrency(product.unit_price)}
-                                </SelectItem>
-                              ))}
-                          </div>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
                     <Label htmlFor="category">Category</Label>
                     <Select
-                      value={newItem.category}
-                      onValueChange={(value) => setNewItem({ ...newItem, category: value })}
+                      value={selectedCategory}
+                      onValueChange={handleCategoryChange}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="Select category" />
+                        <SelectValue placeholder="Select category first" />
                       </SelectTrigger>
                       <SelectContent>
                         {categories.map((category) => (
@@ -1277,12 +1298,73 @@ const QuoteCalculator: React.FC = () => {
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="productName">Product Name</Label>
+                    <Label htmlFor="productSelect">
+                      Select Products 
+                      {selectedProducts.length > 0 && (
+                        <Badge variant="secondary" className="ml-2">
+                          {selectedProducts.length} selected
+                        </Badge>
+                      )}
+                    </Label>
+                    <Select 
+                      onValueChange={handleProductSelect}
+                      disabled={!selectedCategory}
+                    >
+                      <SelectTrigger>
+                        <SelectValue 
+                          placeholder={selectedCategory ? "Choose products" : "Select category first"} 
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {selectedCategory && products
+                          .filter(p => p.category_name === selectedCategory)
+                          .map((product) => (
+                            <SelectItem 
+                              key={product.id} 
+                              value={product.id}
+                              className={selectedProducts.includes(product.id) ? "bg-primary/10" : ""}
+                            >
+                              <div className="flex items-center justify-between w-full">
+                                <span>{product.name}</span>
+                                <span className="text-sm text-muted-foreground ml-2">
+                                  {formatCurrency(product.unit_price)}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {selectedProducts.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {selectedProducts.map(productId => {
+                          const product = products.find(p => p.id === productId);
+                          return product ? (
+                            <Badge 
+                              key={productId} 
+                              variant="outline" 
+                              className="text-xs cursor-pointer hover:bg-destructive/10"
+                              onClick={() => handleProductSelect(productId)}
+                            >
+                              {product.name} ×
+                            </Badge>
+                          ) : null;
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Label htmlFor="productName">
+                      Product Name
+                      <span className="text-xs text-muted-foreground ml-1">
+                        (auto-filled from selections)
+                      </span>
+                    </Label>
                     <Input
                       id="productName"
                       value={newItem.productName}
                       onChange={(e) => setNewItem({ ...newItem, productName: sanitizeInput(e.target.value) })}
-                      placeholder="Product name"
+                      placeholder={selectedProducts.length > 0 ? "Auto-filled from product selection" : "Select products above or type manually"}
+                      className={selectedProducts.length > 0 ? "bg-muted/50" : ""}
                     />
                   </div>
                   <div>
