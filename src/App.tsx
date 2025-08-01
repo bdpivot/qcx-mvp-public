@@ -8,6 +8,7 @@ import { AuthLayout } from "./components/AuthLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import Index from "./pages/Index";
 import QuoteCalculator from "./pages/QuoteCalculator";
+import QuoteList from "./pages/QuoteList";
 import { ManagedServicesWizard } from "./components/ManagedServicesWizard";
 import { BrandingCustomizer } from "./components/BrandingCustomizer";
 import { AdminPanel } from "./components/AdminPanel";
@@ -60,6 +61,16 @@ const App = () => (
               
               {/* Business Tools Routes */}
               <Route path="/quotes" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <QuoteList />
+                </ProtectedRoute>
+              } />
+              <Route path="/quotes/new" element={
+                <ProtectedRoute allowedRoles={['admin', 'rep']}>
+                  <QuoteCalculator />
+                </ProtectedRoute>
+              } />
+              <Route path="/quotes/edit/:id" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <QuoteCalculator />
                 </ProtectedRoute>
