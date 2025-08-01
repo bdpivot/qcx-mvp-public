@@ -20,6 +20,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool, Eye } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 // Types
 interface QuoteItem {
@@ -876,30 +877,35 @@ const QuoteCalculator: React.FC = () => {
               </CardHeader>
               <CardContent className="space-y-3">
                 {templates.length > 0 ? (
-                  templates.map((template) => (
-                    <Button
-                      key={template.id}
-                      variant="outline"
-                      className="w-full justify-start h-auto p-4"
-                      onClick={() => handleLoadTemplate(template)}
-                    >
-                      <div className="text-left">
-                        <div className="font-medium">{template.name}</div>
-                        <div className="text-sm text-muted-foreground line-clamp-2">
-                          {template.description}
-                        </div>
-                        <div className="flex gap-2 mt-2">
-                          <Badge variant="secondary" className="text-xs">
-                            <Users className="h-3 w-3 mr-1" />
-                            {template.default_values?.users || 50} users
-                          </Badge>
-                          <Badge variant="secondary" className="text-xs">
-                            {template.template_items?.length || 0} items
-                          </Badge>
-                        </div>
-                      </div>
-                    </Button>
-                  ))
+                  <TooltipProvider>
+                    {templates.map((template) => (
+                      <Tooltip key={template.id}>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className="w-full justify-start h-auto p-4"
+                            onClick={() => handleLoadTemplate(template)}
+                          >
+                            <div className="text-left">
+                              <div className="font-medium">{template.name}</div>
+                              <div className="flex gap-2 mt-2">
+                                <Badge variant="secondary" className="text-xs">
+                                  <Users className="h-3 w-3 mr-1" />
+                                  {template.default_values?.users || 50} users
+                                </Badge>
+                                <Badge variant="secondary" className="text-xs">
+                                  {template.template_items?.length || 0} items
+                                </Badge>
+                              </div>
+                            </div>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-xs">
+                          <p>{template.description}</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    ))}
+                  </TooltipProvider>
                 ) : (
                   <div className="text-center py-4">
                     <p className="text-muted-foreground text-sm">No templates available</p>
