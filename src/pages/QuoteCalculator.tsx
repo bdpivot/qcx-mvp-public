@@ -19,6 +19,7 @@ import { QuotePreview } from '@/components/QuotePreview';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool, Eye } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 
 // Types
 interface QuoteItem {
@@ -1132,34 +1133,34 @@ const QuoteCalculator: React.FC = () => {
                         </Badge>
                       )}
                     </Label>
-                    <Select 
-                      onValueChange={handleProductSelect}
-                      disabled={!selectedCategory}
-                    >
-                      <SelectTrigger>
-                        <SelectValue 
-                          placeholder={selectedCategory ? "Choose products" : "Select category first"} 
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {selectedCategory && products
+                    <div className="border rounded-md p-3 space-y-2 max-h-48 overflow-y-auto">
+                      {selectedCategory ? (
+                        products
                           .filter(p => p.category_name === selectedCategory)
                           .map((product) => (
-                            <SelectItem 
-                              key={product.id} 
-                              value={product.id}
-                              className={selectedProducts.includes(product.id) ? "bg-primary/10" : ""}
-                            >
-                              <div className="flex items-center justify-between w-full">
+                            <div key={product.id} className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`product-${product.id}`}
+                                checked={selectedProducts.includes(product.id)}
+                                onCheckedChange={() => handleProductSelect(product.id)}
+                              />
+                              <label
+                                htmlFor={`product-${product.id}`}
+                                className="flex-1 flex items-center justify-between text-sm cursor-pointer"
+                              >
                                 <span>{product.name}</span>
-                                <span className="text-sm text-muted-foreground ml-2">
+                                <span className="text-muted-foreground">
                                   {formatCurrency(product.unit_price)}
                                 </span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
+                              </label>
+                            </div>
+                          ))
+                      ) : (
+                        <div className="text-center py-4 text-muted-foreground text-sm">
+                          Select a category first
+                        </div>
+                      )}
+                    </div>
                     {selectedProducts.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-1">
                         {selectedProducts.map(productId => {
@@ -1177,21 +1178,6 @@ const QuoteCalculator: React.FC = () => {
                         })}
                       </div>
                     )}
-                  </div>
-                  <div>
-                    <Label htmlFor="productName">
-                      Product Name
-                      <span className="text-xs text-muted-foreground ml-1">
-                        (auto-filled from selections)
-                      </span>
-                    </Label>
-                    <Input
-                      id="productName"
-                      value={newItem.productName}
-                      onChange={(e) => setNewItem({ ...newItem, productName: sanitizeInput(e.target.value) })}
-                      placeholder={selectedProducts.length > 0 ? "Auto-filled from product selection" : "Select products above or type manually"}
-                      className={selectedProducts.length > 0 ? "bg-muted/50" : ""}
-                    />
                   </div>
                   <div>
                     <Label htmlFor="microsoftName">Microsoft Product Name</Label>
@@ -1254,18 +1240,32 @@ const QuoteCalculator: React.FC = () => {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {quote.items.map((item, index) => (
-                      <div key={item.id} className="border rounded-lg p-4">
-                        <div className="grid md:grid-cols-5 gap-4 items-center">
-                          <div>
-                            <Badge variant="outline">{item.category}</Badge>
-                            <div className="font-medium mt-1">{item.productName}</div>
-                            {item.microsoftName && (
-                              <div className="text-sm text-muted-foreground">
-                                MS: {item.microsoftName}
+                    {quote.items.map((item, index) => {
+                      // Generate 3-4 letter abbreviation from product name
+                      const getProductAbbreviation = (productName: string) => {
+                        const words = productName.split(' ').filter(word => word.length > 0);
+                        if (words.length === 1) {
+                          return words[0].substring(0, 4).toUpperCase();
+                        }
+                        return words.map(word => word.charAt(0)).join('').substring(0, 4).toUpperCase();
+                      };
+
+                      return (
+                        <div key={item.id} className="border rounded-lg p-4">
+                          <div className="grid md:grid-cols-5 gap-4 items-center">
+                            <div>
+                              <div className="font-medium">
+                                {item.category} 
+                                <span className="text-muted-foreground ml-1">
+                                  ({getProductAbbreviation(item.productName)})
+                                </span>
                               </div>
-                            )}
-                          </div>
+                              {item.microsoftName && (
+                                <div className="text-sm text-muted-foreground">
+                                  MS: {item.microsoftName}
+                                </div>
+                              )}
+                            </div>
                           <div>
                             <Label>Quantity</Label>
                             <Input
@@ -1308,8 +1308,9 @@ const QuoteCalculator: React.FC = () => {
                             {item.description}
                           </div>
                         )}
-                      </div>
-                    ))}
+                       </div>
+                      );
+                    })}
 
                     <Separator />
 
