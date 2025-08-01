@@ -1240,26 +1240,17 @@ const QuoteCalculator: React.FC = () => {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {quote.items.map((item, index) => {
-                      // Generate 3-4 letter abbreviation from product name
-                      const getProductAbbreviation = (productName: string) => {
-                        const words = productName.split(' ').filter(word => word.length > 0);
-                        if (words.length === 1) {
-                          return words[0].substring(0, 4).toUpperCase();
-                        }
-                        return words.map(word => word.charAt(0)).join('').substring(0, 4).toUpperCase();
-                      };
-
-                      return (
-                        <div key={item.id} className="border rounded-lg p-4">
-                          <div className="grid md:grid-cols-5 gap-4 items-center">
-                            <div>
-                              <div className="font-medium">
-                                {item.category} 
-                                <span className="text-muted-foreground ml-1">
-                                  ({getProductAbbreviation(item.productName)})
-                                </span>
-                              </div>
+                     {quote.items.map((item, index) => {
+                       return (
+                         <div key={item.id} className="border rounded-lg p-4">
+                           <div className="grid md:grid-cols-5 gap-4 items-center">
+                             <div>
+                               <div className="font-medium">
+                                 {item.category} 
+                                 <span className="text-muted-foreground ml-1">
+                                   ({item.description || item.productName.substring(0, 4).toUpperCase()})
+                                 </span>
+                               </div>
                               {item.microsoftName && (
                                 <div className="text-sm text-muted-foreground">
                                   MS: {item.microsoftName}
