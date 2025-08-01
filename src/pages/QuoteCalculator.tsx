@@ -472,6 +472,9 @@ const QuoteCalculator: React.FC = () => {
 
   // Fetch templates and products on component mount
   useEffect(() => {
+    // Clear any old localStorage product data that might interfere
+    localStorage.removeItem('productPricing');
+    
     fetchTemplates();
     fetchRecentQuotes();
     fetchProducts();
@@ -532,6 +535,7 @@ const QuoteCalculator: React.FC = () => {
         category_name: product.product_categories.name
       })) || [];
       
+      console.log('Fetched products from Supabase:', formattedProducts);
       setProducts(formattedProducts);
     } catch (error) {
       console.error('Failed to fetch products:', error);
@@ -618,6 +622,9 @@ const QuoteCalculator: React.FC = () => {
   };
 
   const handleCategoryChange = (categoryName: string) => {
+    console.log('Category changed to:', categoryName);
+    console.log('Available products:', products);
+    console.log('Products in this category:', products.filter(p => p.category_name === categoryName));
     setSelectedCategory(categoryName);
     setSelectedProducts([]);
     setNewItem(prev => ({
@@ -673,6 +680,9 @@ const QuoteCalculator: React.FC = () => {
   };
 
   const handleAddItem = () => {
+    console.log('Adding item with current products state:', products);
+    console.log('Selected products:', selectedProducts);
+    console.log('New item data:', newItem);
     const sanitizedProductName = sanitizeInput(newItem.productName);
     const sanitizedMicrosoftName = sanitizeInput(newItem.microsoftName);
     const sanitizedDescription = sanitizeInput(newItem.description);
