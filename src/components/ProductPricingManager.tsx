@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput, validateNumericInput } from '@/lib/security';
 import { formatCurrency, formatPercentage } from '@/lib/formatters';
@@ -14,6 +15,7 @@ import { supabase } from '@/integrations/supabase/client';
 interface ProductPricing {
   id: string;
   category: string;
+  categoryId: string;
   productName: string;
   ourCost: number;
   customerPrice: number;
@@ -27,10 +29,11 @@ interface ProductPricingManagerProps {
 
 export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerProps) {
   const [products, setProducts] = useState<ProductPricing[]>([]);
-
+  const [categories, setCategories] = useState<Array<{id: string, name: string}>>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newProduct, setNewProduct] = useState<Partial<ProductPricing>>({
     category: '',
+    categoryId: '',
     productName: '',
     ourCost: 0,
     customerPrice: 0,
@@ -62,26 +65,44 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
     setEditingId(id);
   };
 
-  const handleSave = (product: ProductPricing) => {
-    const updatedProducts = products.map(p => 
-      p.id === product.id ? { 
-        ...product, 
-        margin: calculateMargin(product.ourCost, product.customerPrice)
-      } : p
-    );
-    setProducts(updatedProducts);
-    setEditingId(null);
-    
-    // Save to localStorage
-    localStorage.setItem('productPricing', JSON.stringify(updatedProducts));
-    
-    // Notify parent component of margin update
-    onMarginUpdate?.(product.id, calculateMargin(product.ourCost, product.customerPrice));
-    
-    toast({
-      title: "Product Updated",
-      description: `${product.productName} pricing has been updated.`,
-    });
+  const handleSave = async (product: ProductPricing) => {
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({
+          unit_cost: product.ourCost,
+          unit_price: product.customerPrice,
+          category_id: product.categoryId
+        })
+        .eq('id', product.id);
+
+      if (error) throw error;
+
+      // Update local state
+      const updatedProducts = products.map(p => 
+        p.id === product.id ? { 
+          ...product, 
+          margin: calculateMargin(product.ourCost, product.customerPrice)
+        } : p
+      );
+      setProducts(updatedProducts);
+      setEditingId(null);
+      
+      // Notify parent component of margin update
+      onMarginUpdate?.(product.id, calculateMargin(product.ourCost, product.customerPrice));
+      
+      toast({
+        title: "Product Updated",
+        description: `${product.productName} pricing has been updated.`,
+      });
+    } catch (error) {
+      console.error('Error updating product:', error);
+      toast({
+        title: "Update Failed",
+        description: "Failed to update product pricing.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleFieldUpdate = (id: string, field: keyof ProductPricing, value: any) => {
@@ -105,115 +126,149 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
     }));
   };
 
-  const handleAddProduct = () => {
-    if (!newProduct.productName || !newProduct.category) {
+  const handleAddProduct = async () => {
+    if (!newProduct.categoryId || !newProduct.productName) {
       toast({
-        title: "Missing Information",
-        description: "Please fill in product name and category.",
-        variant: "destructive"
+        title: "Validation Error",
+        description: "Please select a category and enter a product name.",
+        variant: "destructive",
       });
       return;
     }
 
-    const product: ProductPricing = {
-      id: Date.now().toString(),
-      category: sanitizeInput(newProduct.category || ''),
-      productName: sanitizeInput(newProduct.productName || ''),
-      ourCost: newProduct.ourCost || 0,
-      customerPrice: newProduct.customerPrice || 0,
-      margin: calculateMargin(newProduct.ourCost || 0, newProduct.customerPrice || 0),
-      isActive: newProduct.isActive ?? true
-    };
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .insert({
+          name: sanitizeInput(newProduct.productName || ''),
+          category_id: newProduct.categoryId,
+          unit_cost: validateNumericInput(newProduct.ourCost || 0),
+          unit_price: validateNumericInput(newProduct.customerPrice || 0),
+          is_active: true
+        })
+        .select()
+        .single();
 
-    setProducts([...products, product]);
-    setNewProduct({
-      category: '',
-      productName: '',
-      ourCost: 0,
-      customerPrice: 0,
-      isActive: true
-    });
-    setShowAddForm(false);
+      if (error) throw error;
 
-    // Save to localStorage
-    localStorage.setItem('productPricing', JSON.stringify([...products, product]));
-
-    toast({
-      title: "Product Added",
-      description: `${product.productName} has been added to the pricing list.`,
-    });
-  };
-
-  const handleDelete = (id: string) => {
-    const updatedProducts = products.filter(p => p.id !== id);
-    setProducts(updatedProducts);
-    localStorage.setItem('productPricing', JSON.stringify(updatedProducts));
-    
-    toast({
-      title: "Product Deleted",
-      description: "Product has been removed from the pricing list.",
-    });
-  };
-
-  // Load saved pricing from localStorage on mount
-  useEffect(() => {
-    const saved = localStorage.getItem('productPricing');
-    if (saved) {
-      try {
-        setProducts(JSON.parse(saved));
-      } catch (error) {
-        console.error('Error loading saved pricing:', error);
-        // Load default products if no saved data
-        loadDefaultProducts();
-      }
-    } else {
-      // Load default products on first use
-      loadDefaultProducts();
+      // Refresh products list
+      await fetchProducts();
+      
+      // Reset form
+      setNewProduct({
+        category: '',
+        categoryId: '',
+        productName: '',
+        ourCost: 0,
+        customerPrice: 0,
+        isActive: true
+      });
+      setShowAddForm(false);
+      
+      toast({
+        title: "Product Added",
+        description: `${newProduct.productName} has been added to the pricing list.`,
+      });
+    } catch (error) {
+      console.error('Error adding product:', error);
+      toast({
+        title: "Add Failed",
+        description: "Failed to add new product.",
+        variant: "destructive",
+      });
     }
-  }, []);
-
-  const loadDefaultProducts = () => {
-    const defaultProducts = [
-      {
-        id: '1',
-        category: 'Managed Services',
-        productName: 'NOAH Complete Care',
-        ourCost: 75,
-        customerPrice: 125,
-        margin: 40,
-        isActive: true
-      },
-      {
-        id: '2',
-        category: 'Microsoft Licenses',
-        productName: 'Office 365 Business Premium',
-        ourCost: 18,
-        customerPrice: 22,
-        margin: 18.18,
-        isActive: true
-      },
-      {
-        id: '3',
-        category: 'Hardware',
-        productName: 'Firewall - SonicWall TZ370',
-        ourCost: 180,
-        customerPrice: 275,
-        margin: 34.55,
-        isActive: true
-      },
-      {
-        id: '4',
-        category: 'Cloud Services',
-        productName: 'Microsoft Defender Business',
-        ourCost: 2.5,
-        customerPrice: 3,
-        margin: 16.67,
-        isActive: true
-      }
-    ];
-    setProducts(defaultProducts);
-    localStorage.setItem('productPricing', JSON.stringify(defaultProducts));
   };
+
+  const handleDelete = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ is_active: false })
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // Update local state
+      const updatedProducts = products.filter(p => p.id !== id);
+      setProducts(updatedProducts);
+      
+      toast({
+        title: "Product Deleted",
+        description: "Product has been removed from the pricing list.",
+      });
+    } catch (error) {
+      console.error('Error deleting product:', error);
+      toast({
+        title: "Delete Failed",
+        description: "Failed to delete product.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Fetch products from Supabase
+  const fetchProducts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select(`
+          id,
+          name,
+          unit_price,
+          unit_cost,
+          category_id,
+          is_active,
+          product_categories!inner(name)
+        `)
+        .eq('is_active', true)
+        .order('name');
+
+      if (error) throw error;
+
+      const formattedProducts: ProductPricing[] = data?.map(product => ({
+        id: product.id,
+        productName: product.name,
+        category: product.product_categories.name,
+        categoryId: product.category_id,
+        ourCost: Number(product.unit_cost || 0),
+        customerPrice: Number(product.unit_price || 0),
+        margin: calculateMargin(Number(product.unit_cost || 0), Number(product.unit_price || 0)),
+        isActive: product.is_active
+      })) || [];
+
+      setProducts(formattedProducts);
+    } catch (error) {
+      console.error('Failed to fetch products:', error);
+      toast({
+        title: "Load Failed",
+        description: "Failed to load products from database.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Fetch categories from Supabase
+  const fetchCategories = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('product_categories')
+        .select('id, name')
+        .eq('is_active', true)
+        .order('sort_order');
+
+      if (error) throw error;
+
+      setCategories(data || []);
+    } catch (error) {
+      console.error('Failed to fetch categories:', error);
+    }
+  };
+
+  // Load data on mount
+  useEffect(() => {
+    fetchProducts();
+    fetchCategories();
+  }, []);
 
   const bulkImport = async (csvData: string) => {
     // Parse CSV and sync with database
@@ -226,8 +281,6 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
       });
       return;
     }
-
-    const newProducts: ProductPricing[] = [];
 
     try {
       // Get existing categories
@@ -248,60 +301,45 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
           if (!categoryId) {
             const { data: newCategory } = await supabase
               .from('product_categories')
-              .insert({ name: categoryName, description: `Imported category: ${categoryName}` })
-              .select('id')
+              .insert({ name: categoryName, description: `Auto-created from CSV import`, is_active: true })
+              .select()
               .single();
+            
             if (newCategory) {
               categoryId = newCategory.id;
               categoryMap.set(categoryName, categoryId);
             }
           }
 
-          // Insert product into database
-          const unitCost = parseFloat(values[2]) || 0;
-          const unitPrice = parseFloat(values[3]) || 0;
-          
-          const { data: newProduct } = await supabase
+          const productName = values[1];
+          const ourCost = parseFloat(values[2]) || 0;
+          const customerPrice = parseFloat(values[3]) || 0;
+
+          // Insert into database
+          await supabase
             .from('products')
             .insert({
-              name: values[1],
+              name: productName,
               category_id: categoryId,
-              unit_cost: unitCost,
-              unit_price: unitPrice,
-              description: `Imported product: ${values[1]}`,
+              unit_cost: ourCost,
+              unit_price: customerPrice,
               is_active: true
-            })
-            .select('*')
-            .single();
-
-          if (newProduct) {
-            newProducts.push({
-              id: newProduct.id,
-              category: categoryName,
-              productName: newProduct.name,
-              ourCost: unitCost,
-              customerPrice: unitPrice,
-              margin: calculateMargin(unitCost, unitPrice),
-              isActive: true
             });
-          }
         }
       }
 
-      if (newProducts.length > 0) {
-        const updatedProducts = [...products, ...newProducts];
-        setProducts(updatedProducts);
-        localStorage.setItem('productPricing', JSON.stringify(updatedProducts));
-        toast({
-          title: "Products Imported",
-          description: `Successfully imported ${newProducts.length} products to database. Refresh the quote page to see them.`,
-        });
-      }
+      // Refresh the products list from database
+      await fetchProducts();
+
+      toast({
+        title: "Import Successful",
+        description: `Successfully imported CSV data.`,
+      });
     } catch (error) {
       console.error('Import error:', error);
       toast({
-        title: "Import Error",
-        description: "Failed to import products to database.",
+        title: "Import Failed",
+        description: "Failed to import CSV data. Please check the format.",
         variant: "destructive",
       });
     }
@@ -395,12 +433,28 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="new-category">Category</Label>
-                  <Input
-                    id="new-category"
-                    value={newProduct.category || ''}
-                    onChange={(e) => setNewProduct({...newProduct, category: e.target.value})}
-                    placeholder="e.g., Managed Services"
-                  />
+                  <Select
+                    value={newProduct.categoryId || ''}
+                    onValueChange={(value) => {
+                      const selectedCategory = categories.find(c => c.id === value);
+                      setNewProduct({
+                        ...newProduct, 
+                        categoryId: value,
+                        category: selectedCategory?.name || ''
+                      });
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          {category.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <Label htmlFor="new-product-name">Product Name</Label>
@@ -475,11 +529,25 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
                   <TableRow key={product.id}>
                     <TableCell>
                       {editingId === product.id ? (
-                        <Input
-                          value={product.category}
-                          onChange={(e) => handleFieldUpdate(product.id, 'category', e.target.value)}
-                          className="w-full"
-                        />
+                        <Select
+                          value={product.categoryId}
+                          onValueChange={(value) => {
+                            const selectedCategory = categories.find(c => c.id === value);
+                            handleFieldUpdate(product.id, 'categoryId', value);
+                            handleFieldUpdate(product.id, 'category', selectedCategory?.name || '');
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {categories.map((category) => (
+                              <SelectItem key={category.id} value={category.id}>
+                                {category.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       ) : (
                         <Badge variant="outline">{product.category}</Badge>
                       )}
