@@ -684,33 +684,50 @@ const QuoteCalculator: React.FC = () => {
     console.log('Adding item with current products state:', products);
     console.log('Selected products:', selectedProducts);
     console.log('New item data:', newItem);
-    const sanitizedProductName = sanitizeInput(newItem.productName);
-    const sanitizedMicrosoftName = sanitizeInput(newItem.microsoftName);
-    const sanitizedDescription = sanitizeInput(newItem.description);
-    const validatedQuantity = validateNumericInput(newItem.quantity, 1);
-    const validatedUnitPrice = validateNumericInput(newItem.unitPrice, 0);
     
-    if (!newItem.category || !sanitizedProductName || validatedUnitPrice <= 0) {
+    if (!newItem.category || selectedProducts.length === 0) {
       toast({
         title: "Invalid Item",
-        description: "Please fill in all required fields with valid values.",
+        description: "Please select a category and at least one product.",
         variant: "destructive"
       });
       return;
     }
 
-    const item: QuoteItem = {
-      id: Math.random().toString(36).substr(2, 9),
-      category: newItem.category,
-      productName: sanitizedProductName,
-      microsoftName: sanitizedMicrosoftName,
-      quantity: validatedQuantity,
-      unitPrice: validatedUnitPrice,
-      total: validatedQuantity * validatedUnitPrice,
-      description: sanitizedDescription
-    };
+    // Create separate line items for each selected product
+    selectedProducts.forEach(productId => {
+      const product = products.find(p => p.id === productId);
+      if (!product) return;
 
-    dispatch({ type: 'ADD_ITEM', payload: item });
+      const sanitizedProductName = sanitizeInput(product.name);
+      const sanitizedMicrosoftName = sanitizeInput(product.microsoft_name || '');
+      const sanitizedDescription = sanitizeInput(product.description || '');
+      const validatedQuantity = validateNumericInput(newItem.quantity, 1);
+      const validatedUnitPrice = validateNumericInput(product.unit_price || 0, 0);
+      
+      if (validatedUnitPrice <= 0) {
+        toast({
+          title: "Invalid Price",
+          description: `Product "${product.name}" has no price set. Please check pricing configuration.`,
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const item: QuoteItem = {
+        id: Math.random().toString(36).substr(2, 9),
+        category: newItem.category,
+        productName: sanitizedProductName,
+        microsoftName: sanitizedMicrosoftName,
+        quantity: validatedQuantity,
+        unitPrice: validatedUnitPrice,
+        unitCost: product.unit_cost || 0,
+        total: validatedQuantity * validatedUnitPrice,
+        description: sanitizedDescription
+      };
+
+      dispatch({ type: 'ADD_ITEM', payload: item });
+    });
     
     // Reset form
     setSelectedCategory('');
@@ -725,8 +742,8 @@ const QuoteCalculator: React.FC = () => {
     });
 
     toast({
-      title: "Item Added",
-      description: "Quote item has been added successfully.",
+      title: "Items Added",
+      description: `${selectedProducts.length} item(s) have been added to the quote as separate line items.`,
     });
   };
 
