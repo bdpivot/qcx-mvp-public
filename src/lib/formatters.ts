@@ -41,19 +41,48 @@ export function calculateTax(
 }
 
 /**
- * Separate Microsoft products from other items
+ * Separate Microsoft products from other items - for PricingCalculator
  */
-export function separateMicrosoftProducts<T extends { category: string; primaryVendor?: string }>(
+export function separateMicrosoftProducts<T extends { 
+  product: { category: string; primaryVendor?: string; }; 
+  total: number; 
+  quantity: number; 
+  productId: string; 
+}>(
   items: T[]
-): { mspItems: T[]; microsoftItems: T[] } {
-  const mspItems: T[] = [];
-  const microsoftItems: T[] = [];
+): { mspItems: T[]; microsoftItems: T[] };
+
+/**
+ * Separate Microsoft products from other items - for QuoteCalculator  
+ */
+export function separateMicrosoftProducts<T extends { 
+  category: string; 
+  primaryVendor?: string; 
+  total: number;
+}>(
+  items: T[]
+): { mspItems: T[]; microsoftItems: T[] };
+
+export function separateMicrosoftProducts(items: any[]): { mspItems: any[]; microsoftItems: any[] } {
+  const mspItems: any[] = [];
+  const microsoftItems: any[] = [];
 
   items.forEach(item => {
-    if (item.primaryVendor === 'Office 365' || item.category.toLowerCase().includes('microsoft')) {
-      microsoftItems.push(item);
-    } else {
-      mspItems.push(item);
+    // Handle PricingCalculator structure
+    if (item.product) {
+      if (item.product.primaryVendor === 'Office 365' || item.product.category.toLowerCase().includes('microsoft')) {
+        microsoftItems.push(item);
+      } else {
+        mspItems.push(item);
+      }
+    } 
+    // Handle QuoteCalculator structure
+    else if (item.category) {
+      if (item.primaryVendor === 'Office 365' || item.category.toLowerCase().includes('microsoft')) {
+        microsoftItems.push(item);
+      } else {
+        mspItems.push(item);
+      }
     }
   });
 
