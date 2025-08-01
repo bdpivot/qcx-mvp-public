@@ -25,6 +25,7 @@ import LegalTemplates from "./pages/LegalTemplates";
 import UserManagement from "./pages/UserManagement";
 import AdminPricing from "./pages/AdminPricing";
 import WorkflowGuide from "./pages/WorkflowGuide";
+import BugReports from "./pages/BugReports";
 
 const queryClient = new QueryClient();
 
@@ -89,6 +90,7 @@ const App = () => (
               <Route path="/customer/nda/:token" element={<CustomerNDAPortal />} />
               <Route path="/secure-portal" element={<SecurePortal />} />
               <Route path="/help" element={<HelpDocumentation />} />
+              <Route path="/bug-reports" element={<BugReports />} />
               
               {/* Admin Routes */}
               <Route path="/admin" element={

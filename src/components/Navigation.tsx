@@ -9,7 +9,8 @@ import {
   Shield,
   BookOpen,
   Menu,
-  LogOut
+  LogOut,
+  Bug
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -65,6 +66,12 @@ const navigationItems: NavigationItem[] = [
     icon: Settings,
     description: 'Service configuration wizard',
     roles: ['admin', 'rep'],
+  },
+  {
+    title: 'Bug Reports',
+    href: '/bug-reports',
+    icon: Bug,
+    description: 'Submit and track bug reports',
   },
 ];
 
