@@ -535,7 +535,6 @@ const QuoteCalculator: React.FC = () => {
         category_name: product.product_categories.name
       })) || [];
       
-      console.log('Fetched products from Supabase:', formattedProducts);
       setProducts(formattedProducts);
     } catch (error) {
       console.error('Failed to fetch products:', error);
@@ -622,9 +621,6 @@ const QuoteCalculator: React.FC = () => {
   };
 
   const handleCategoryChange = (categoryName: string) => {
-    console.log('Category changed to:', categoryName);
-    console.log('Available products:', products);
-    console.log('Products in this category:', products.filter(p => p.category_name === categoryName));
     setSelectedCategory(categoryName);
     setSelectedProducts([]);
     setNewItem(prev => ({
