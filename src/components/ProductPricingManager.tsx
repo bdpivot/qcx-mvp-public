@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput, validateNumericInput } from '@/lib/security';
 import { formatCurrency, formatPercentage } from '@/lib/formatters';
 import { Edit, Save, Plus, Trash2, Calculator } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 interface ProductPricing {
   id: string;
@@ -214,34 +215,94 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
     localStorage.setItem('productPricing', JSON.stringify(defaultProducts));
   };
 
-  const bulkImport = (csvData: string) => {
-    // Simple CSV parser for bulk product import
-    const lines = csvData.split('\n');
-    const headers = lines[0].split(',');
-    const newProducts: ProductPricing[] = [];
-
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(',');
-      if (values.length >= 4) {
-        newProducts.push({
-          id: Date.now().toString() + i,
-          category: values[0]?.trim() || 'General',
-          productName: values[1]?.trim() || 'Unnamed Product',
-          ourCost: parseFloat(values[2]) || 0,
-          customerPrice: parseFloat(values[3]) || 0,
-          margin: calculateMargin(parseFloat(values[2]) || 0, parseFloat(values[3]) || 0),
-          isActive: true
-        });
-      }
+  const bulkImport = async (csvData: string) => {
+    // Parse CSV and sync with database
+    const lines = csvData.trim().split('\n');
+    if (lines.length < 2) {
+      toast({
+        title: "Import Error",
+        description: "CSV file must have at least one data row.",
+        variant: "destructive",
+      });
+      return;
     }
 
-    if (newProducts.length > 0) {
-      const updatedProducts = [...products, ...newProducts];
-      setProducts(updatedProducts);
-      localStorage.setItem('productPricing', JSON.stringify(updatedProducts));
+    const newProducts: ProductPricing[] = [];
+
+    try {
+      // Get existing categories
+      const { data: existingCategories } = await supabase
+        .from('product_categories')
+        .select('id, name');
+      
+      const categoryMap = new Map();
+      existingCategories?.forEach(cat => categoryMap.set(cat.name, cat.id));
+
+      for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(',').map(v => v.trim());
+        if (values.length >= 4 && values[1]) { // Ensure product name exists
+          const categoryName = values[0] || 'General';
+          
+          // Create category if it doesn't exist
+          let categoryId = categoryMap.get(categoryName);
+          if (!categoryId) {
+            const { data: newCategory } = await supabase
+              .from('product_categories')
+              .insert({ name: categoryName, description: `Imported category: ${categoryName}` })
+              .select('id')
+              .single();
+            if (newCategory) {
+              categoryId = newCategory.id;
+              categoryMap.set(categoryName, categoryId);
+            }
+          }
+
+          // Insert product into database
+          const unitCost = parseFloat(values[2]) || 0;
+          const unitPrice = parseFloat(values[3]) || 0;
+          
+          const { data: newProduct } = await supabase
+            .from('products')
+            .insert({
+              name: values[1],
+              category_id: categoryId,
+              unit_cost: unitCost,
+              unit_price: unitPrice,
+              description: `Imported product: ${values[1]}`,
+              is_active: true
+            })
+            .select('*')
+            .single();
+
+          if (newProduct) {
+            newProducts.push({
+              id: newProduct.id,
+              category: categoryName,
+              productName: newProduct.name,
+              ourCost: unitCost,
+              customerPrice: unitPrice,
+              margin: calculateMargin(unitCost, unitPrice),
+              isActive: true
+            });
+          }
+        }
+      }
+
+      if (newProducts.length > 0) {
+        const updatedProducts = [...products, ...newProducts];
+        setProducts(updatedProducts);
+        localStorage.setItem('productPricing', JSON.stringify(updatedProducts));
+        toast({
+          title: "Products Imported",
+          description: `Successfully imported ${newProducts.length} products to database. Refresh the quote page to see them.`,
+        });
+      }
+    } catch (error) {
+      console.error('Import error:', error);
       toast({
-        title: "Products Imported",
-        description: `Successfully imported ${newProducts.length} products.`,
+        title: "Import Error",
+        description: "Failed to import products to database.",
+        variant: "destructive",
       });
     }
   };
