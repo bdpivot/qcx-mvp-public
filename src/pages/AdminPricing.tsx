@@ -3,6 +3,7 @@ import { ProductPricingManager } from '@/components/ProductPricingManager';
 import { PricingCalculator } from '@/components/PricingCalculator';
 import WhatIfScenarioBuilder from '@/components/WhatIfScenarioBuilder';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
 
 export default function AdminPricing() {
   return (
@@ -16,6 +17,7 @@ export default function AdminPricing() {
         <TabsList>
           <TabsTrigger value="calculator">Discovery Calculator</TabsTrigger>
           <TabsTrigger value="pricing">Product Pricing</TabsTrigger>
+          <TabsTrigger value="templates">Quote Templates</TabsTrigger>
           <TabsTrigger value="scenarios">What-If Scenarios</TabsTrigger>
         </TabsList>
         
@@ -25,6 +27,10 @@ export default function AdminPricing() {
         
         <TabsContent value="pricing">
           <ProductPricingManager />
+        </TabsContent>
+        
+        <TabsContent value="templates">
+          <QuoteTemplateManager />
         </TabsContent>
         
         <TabsContent value="scenarios">

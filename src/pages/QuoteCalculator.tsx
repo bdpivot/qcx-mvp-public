@@ -201,194 +201,7 @@ function createQuoteReducer(adminConfig: AdminConfig) {
   };
 }
 
-// Quick Quote Templates
-const quoteTemplates: QuoteTemplate[] = [
-  {
-    id: 'template-managed-complete',
-    name: 'Complete Managed Services Package',
-    description: 'Full managed IT services with Complete Care and Core Protection',
-    defaultValues: {
-      users: 25,
-      mailboxes: 25,
-      devices: 30,
-      sites: 1,
-      lightUserPercent: 20
-    },
-    items: [
-      {
-        category: 'Managed Services',
-        productName: 'Complete Care - Fully Managed IT Services',
-        quantity: 25,
-        unitPrice: 106.15,
-        unitCost: 0,
-        description: 'IT administration, help desk, virtual CIO, system monitoring, and cybersecurity',
-        primaryVendor: 'Coopsys',
-        pricingModel: 'per user',
-        isManaged: true
-      },
-      {
-        category: 'Security',
-        productName: 'Core Protection Suite',
-        quantity: 30,
-        unitPrice: 16.00,
-        unitCost: 7.25,
-        description: 'Remote support and monitoring agent',
-        primaryVendor: 'Multiple',
-        pricingModel: 'per device',
-        isManaged: true
-      },
-      {
-        category: 'Email Security',
-        productName: 'Email Security',
-        quantity: 25,
-        unitPrice: 5.00,
-        unitCost: 2.48,
-        description: 'Spam protection, AV, Encryption, 10 year retention',
-        primaryVendor: 'Proofpoint',
-        pricingModel: 'per mailbox',
-        isManaged: true
-      },
-      {
-        category: 'Microsoft 365',
-        productName: 'Microsoft 365 Business Premium',
-        quantity: 25,
-        unitPrice: 26.40,
-        unitCost: 21.12,
-        description: 'Complete productivity suite',
-        primaryVendor: 'Office 365',
-        pricingModel: 'per mailbox',
-        isProduct: true
-      }
-    ]
-  },
-  {
-    id: 'template-security-focused',
-    name: 'Enhanced Security Package',
-    description: 'Security-focused package with Core Protection and advanced features',
-    defaultValues: {
-      users: 50,
-      mailboxes: 50,
-      devices: 60,
-      sites: 2,
-      lightUserPercent: 15
-    },
-    items: [
-      {
-        category: 'Security',
-        productName: 'Core Protection Suite',
-        quantity: 60,
-        unitPrice: 16.00,
-        unitCost: 7.25,
-        description: 'Complete endpoint protection',
-        primaryVendor: 'Multiple',
-        pricingModel: 'per device',
-        isManaged: true
-      },
-      {
-        category: 'Security',
-        productName: 'Endpoint Detection and Response',
-        quantity: 60,
-        unitPrice: 6.00,
-        unitCost: 3.50,
-        description: 'Advanced threat detection',
-        primaryVendor: 'CW/SentinelOne',
-        pricingModel: 'per device',
-        isManaged: true
-      },
-      {
-        category: 'Training',
-        productName: 'SAFE - Security Awareness Training',
-        quantity: 50,
-        unitPrice: 1.60,
-        unitCost: 0.79,
-        description: 'User security training',
-        primaryVendor: 'KnowBe4',
-        pricingModel: 'per user',
-        isManaged: true
-      },
-      {
-        category: 'Security',
-        productName: 'Dark Web Scanning',
-        quantity: 2,
-        unitPrice: 55.00,
-        unitCost: 27.27,
-        description: 'Domain monitoring',
-        primaryVendor: 'Darkweb',
-        pricingModel: 'per domain',
-        isManaged: true
-      },
-      {
-        category: 'Access Management',
-        productName: 'Multi-Factor Authentication (Duo MFA)',
-        quantity: 50,
-        unitPrice: 4.00,
-        unitCost: 2.40,
-        description: 'Enhanced access security',
-        primaryVendor: 'Duo',
-        pricingModel: 'per user',
-        isManaged: true
-      }
-    ]
-  },
-  {
-    id: 'template-microsoft365',
-    name: 'Microsoft 365 Enterprise Package',
-    description: 'Complete Microsoft 365 solution with various license types',
-    defaultValues: {
-      users: 75,
-      mailboxes: 75,
-      devices: 75,
-      sites: 1,
-      lightUserPercent: 30
-    },
-    items: [
-      {
-        category: 'Microsoft 365',
-        productName: 'Microsoft 365 E3',
-        quantity: 50,
-        unitPrice: 43.20,
-        unitCost: 34.56,
-        description: 'Enterprise productivity suite',
-        primaryVendor: 'Office 365',
-        pricingModel: 'per mailbox',
-        isProduct: true
-      },
-      {
-        category: 'Microsoft 365',
-        productName: 'Microsoft 365 Business Premium',
-        quantity: 25,
-        unitPrice: 26.40,
-        unitCost: 21.12,
-        description: 'Business productivity suite',
-        primaryVendor: 'Office 365',
-        pricingModel: 'per mailbox',
-        isProduct: true
-      },
-      {
-        category: 'Backup',
-        productName: 'Backup for Office 365',
-        quantity: 75,
-        unitPrice: 6.00,
-        unitCost: 2.93,
-        description: 'Office 365 data protection',
-        primaryVendor: 'Skykick',
-        pricingModel: 'per mailbox',
-        isManaged: true
-      },
-      {
-        category: 'Email Signatures',
-        productName: 'Custom Signature for Office 365 - Pro',
-        quantity: 75,
-        unitPrice: 3.29,
-        unitCost: 1.66,
-        description: 'Professional email signatures',
-        primaryVendor: 'Exclaimer',
-        pricingModel: 'per mailbox',
-        isProduct: true
-      }
-    ]
-  }
-];
+// Templates are now loaded from Supabase database
 
 // PDF Generator Class
 class PDFGenerator {
@@ -776,16 +589,23 @@ const QuoteCalculator: React.FC = () => {
     if (template.template_items && template.template_items.length > 0) {
       // Add template items to quote
       template.template_items.forEach((templateItem: any) => {
+        // Find the actual product from our products list to get current pricing
+        const product = products.find(p => p.name === templateItem.productName);
+        
         const item: QuoteItem = {
           id: Math.random().toString(36).substr(2, 9),
-          category: templateItem.category || 'Other',
+          category: templateItem.category || product?.category_name || 'Other',
           productName: templateItem.productName,
-          microsoftName: templateItem.microsoftName || '',
+          microsoftName: templateItem.microsoftName || product?.microsoft_name || '',
           quantity: templateItem.quantity || 1,
-          unitPrice: templateItem.unitPrice || 0,
-          unitCost: templateItem.unitCost || 0,
-          total: (templateItem.quantity || 1) * (templateItem.unitPrice || 0),
-          description: templateItem.description || ''
+          unitPrice: product?.unit_price || templateItem.unitPrice || 0,
+          unitCost: product?.unit_cost || templateItem.unitCost || 0,
+          total: (templateItem.quantity || 1) * (product?.unit_price || templateItem.unitPrice || 0),
+          description: templateItem.description || product?.description || '',
+          primaryVendor: templateItem.primaryVendor || '',
+          pricingModel: templateItem.pricingModel || '',
+          isManaged: templateItem.isManaged || false,
+          isProduct: templateItem.isProduct || false
         };
         dispatch({ type: 'ADD_ITEM', payload: item });
       });
@@ -793,7 +613,7 @@ const QuoteCalculator: React.FC = () => {
     
     toast({
       title: "Template Loaded",
-      description: `${template.name} has been applied to your quote.`,
+      description: `${template.name} has been applied to your quote with current pricing.`,
     });
   };
 
