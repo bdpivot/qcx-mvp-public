@@ -96,7 +96,7 @@ const Index = () => {
               <Button asChild variant="outline" className="h-20 flex-col gap-2">
                 <Link to="/managed-services">
                   <Settings className="h-6 w-6" />
-                  Service Wizard
+                  MSP Wizard
                 </Link>
               </Button>
               <Button asChild variant="outline" className="h-20 flex-col gap-2">
@@ -132,7 +132,7 @@ const Index = () => {
                     </Link>
                   </Button>
                   <Button asChild variant="ghost" className="w-full justify-start">
-                    <Link to={`/dashboard/${profile.role}`}>
+                    <Link to="/quotes">
                       <FileText className="h-4 w-4 mr-2" />
                       View All Quotes
                     </Link>
@@ -183,12 +183,12 @@ const Index = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  <Button asChild variant="outline" className="w-full justify-start">
-                    <Link to="/managed-services">
-                      <Plus className="h-4 w-4 mr-2" />
-                      Service Wizard
-                    </Link>
-                  </Button>
+                    <Button asChild variant="outline" className="w-full justify-start">
+                      <Link to="/managed-services">
+                        <Plus className="h-4 w-4 mr-2" />
+                        MSP Wizard
+                      </Link>
+                    </Button>
                   <Button asChild variant="ghost" className="w-full justify-start">
                     <Link to="/settings">
                       <Settings className="h-4 w-4 mr-2" />

@@ -524,9 +524,12 @@ const QuoteCalculator: React.FC = () => {
           description,
           category_id,
           microsoft_name,
-          product_categories!inner(name)
+          sort_order,
+          product_categories!inner(name, sort_order)
         `)
         .eq('is_active', true)
+        .order('product_categories(sort_order)', { ascending: true })
+        .order('sort_order', { ascending: true })
         .order('name');
 
       if (error) throw error;
@@ -882,7 +885,7 @@ const QuoteCalculator: React.FC = () => {
                     >
                       <div className="text-left">
                         <div className="font-medium">{template.name}</div>
-                        <div className="text-sm text-muted-foreground">
+                        <div className="text-sm text-muted-foreground line-clamp-2">
                           {template.description}
                         </div>
                         <div className="flex gap-2 mt-2">
@@ -1137,6 +1140,14 @@ const QuoteCalculator: React.FC = () => {
                       {selectedCategory ? (
                         products
                           .filter(p => p.category_name === selectedCategory)
+                          .sort((a, b) => {
+                            // Sort NOAH Complete Care first
+                            const aIsCompletecare = a.name.toLowerCase().includes('complete care');
+                            const bIsCompletecare = b.name.toLowerCase().includes('complete care');
+                            if (aIsCompletecare && !bIsCompletecare) return -1;
+                            if (bIsCompletecare && !aIsCompletecare) return 1;
+                            return a.name.localeCompare(b.name);
+                          })
                           .map((product) => (
                             <div key={product.id} className="flex items-center space-x-2">
                               <Checkbox
@@ -1244,13 +1255,13 @@ const QuoteCalculator: React.FC = () => {
                        return (
                          <div key={item.id} className="border rounded-lg p-4">
                            <div className="grid md:grid-cols-5 gap-4 items-center">
-                             <div>
-                               <div className="font-medium">
-                                 {item.category} 
-                                 <span className="text-muted-foreground ml-1">
-                                   ({item.description || item.productName.substring(0, 4).toUpperCase()})
-                                 </span>
-                               </div>
+                              <div>
+                                <div className="font-medium">
+                                  {item.category} 
+                                  <span className="text-muted-foreground ml-1">
+                                    ({item.description || item.productName.substring(0, 4).toUpperCase()})
+                                  </span>
+                                </div>
                               {item.microsoftName && (
                                 <div className="text-sm text-muted-foreground">
                                   MS: {item.microsoftName}
