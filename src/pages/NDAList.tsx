@@ -26,7 +26,7 @@ export default function NDAList() {
         .from('ndas')
         .select(`
           *,
-          legal_templates!template_id(name)
+          legal_templates(name)
         `)
         .order('created_at', { ascending: false });
 
