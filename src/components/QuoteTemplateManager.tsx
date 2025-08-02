@@ -90,7 +90,7 @@ export function QuoteTemplateManager() {
           unit_cost,
           description,
           category_id,
-          product_categories!inner(name)
+          product_categories(name)
         `)
         .eq('is_active', true)
         .order('name');
@@ -99,11 +99,12 @@ export function QuoteTemplateManager() {
       
       const formattedProducts = data?.map(product => ({
         ...product,
-        category_name: product.product_categories.name
+        category_name: product.product_categories?.name || 'Unknown'
       })) || [];
       
       setProducts(formattedProducts);
     } catch (error) {
+      console.error('Failed to fetch products:', error);
       toast({
         title: "Error",
         description: "Failed to fetch products",
