@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
 import { supabase } from '@/integrations/supabase/client';
+import { formatCurrency, formatNumber } from '@/lib/formatters';
 import { 
   ChevronRight, 
   ChevronLeft, 
@@ -25,7 +26,8 @@ import {
   Trash2,
   FileText,
   Download,
-  Save
+  Save,
+  Calculator
 } from 'lucide-react';
 
 // Types for Managed Services
@@ -52,6 +54,10 @@ interface ManagedServiceItem {
   unitPrice: number;
   total: number;
   isCustom?: boolean;
+  unitCost?: number;
+  totalCost?: number;
+  margin?: number;
+  marginPercent?: number;
 }
 
 interface ManagedQuote {
@@ -75,6 +81,17 @@ const PRICING_RULES = {
   emailSecurity: 8, // per mailbox per month
   siteManagement: 200, // per site per month
   coManagedDiscount: 0.7, // 30% discount for co-managed
+};
+
+// Cost rules for margin calculations (estimated costs)
+const COST_RULES = {
+  serverManagement: 90, // cost per server per month
+  workstationManagement: 25, // cost per workstation per month
+  deviceManagement: 15, // cost per device per month
+  userSupport: 7, // cost per user per month
+  applicationManagement: 20, // cost per application per month
+  emailSecurity: 4, // cost per mailbox per month
+  siteManagement: 120, // cost per site per month
 };
 
 const LICENSE_RULES = {
@@ -124,86 +141,163 @@ function calculateManagedServices(inputs: ManagedServiceInputs): ManagedServiceI
   const discount = inputs.isCoManaged ? PRICING_RULES.coManagedDiscount : 1;
 
   if (inputs.servers > 0) {
+    const unitPrice = PRICING_RULES.serverManagement * discount;
+    const unitCost = COST_RULES.serverManagement * discount;
+    const total = inputs.servers * unitPrice;
+    const totalCost = inputs.servers * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'server-management',
       category: 'Infrastructure',
       service: 'Server Management',
       description: '24/7 monitoring, patching, maintenance, and support',
       quantity: inputs.servers,
-      unitPrice: PRICING_RULES.serverManagement * discount,
-      total: inputs.servers * PRICING_RULES.serverManagement * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
   if (inputs.workstations > 0) {
+    const unitPrice = PRICING_RULES.workstationManagement * discount;
+    const unitCost = COST_RULES.workstationManagement * discount;
+    const total = inputs.workstations * unitPrice;
+    const totalCost = inputs.workstations * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'workstation-management',
       category: 'Endpoint Management',
       service: 'Workstation Management',
       description: 'Endpoint monitoring, patching, and remote support',
       quantity: inputs.workstations,
-      unitPrice: PRICING_RULES.workstationManagement * discount,
-      total: inputs.workstations * PRICING_RULES.workstationManagement * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
   if (inputs.devices > 0) {
+    const unitPrice = PRICING_RULES.deviceManagement * discount;
+    const unitCost = COST_RULES.deviceManagement * discount;
+    const total = inputs.devices * unitPrice;
+    const totalCost = inputs.devices * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'device-management',
       category: 'Endpoint Management',
       service: 'Mobile Device Management',
       description: 'Mobile device security, configuration, and support',
       quantity: inputs.devices,
-      unitPrice: PRICING_RULES.deviceManagement * discount,
-      total: inputs.devices * PRICING_RULES.deviceManagement * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
   if (inputs.users > 0) {
+    const unitPrice = PRICING_RULES.userSupport * discount;
+    const unitCost = COST_RULES.userSupport * discount;
+    const total = inputs.users * unitPrice;
+    const totalCost = inputs.users * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'user-support',
       category: 'User Support',
       service: 'End User Support',
       description: 'Help desk support, user training, and account management',
       quantity: inputs.users,
-      unitPrice: PRICING_RULES.userSupport * discount,
-      total: inputs.users * PRICING_RULES.userSupport * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
   if (inputs.applications > 0) {
+    const unitPrice = PRICING_RULES.applicationManagement * discount;
+    const unitCost = COST_RULES.applicationManagement * discount;
+    const total = inputs.applications * unitPrice;
+    const totalCost = inputs.applications * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'application-management',
       category: 'Application Services',
       service: 'Application Management',
       description: 'Application deployment, updates, and configuration management',
       quantity: inputs.applications,
-      unitPrice: PRICING_RULES.applicationManagement * discount,
-      total: inputs.applications * PRICING_RULES.applicationManagement * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
   if (inputs.mailboxes > 0) {
+    const unitPrice = PRICING_RULES.emailSecurity * discount;
+    const unitCost = COST_RULES.emailSecurity * discount;
+    const total = inputs.mailboxes * unitPrice;
+    const totalCost = inputs.mailboxes * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'email-security',
       category: 'Security Services',
       service: 'Email Security & Management',
       description: 'Email filtering, backup, compliance, and security monitoring',
       quantity: inputs.mailboxes,
-      unitPrice: PRICING_RULES.emailSecurity * discount,
-      total: inputs.mailboxes * PRICING_RULES.emailSecurity * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
   if (inputs.sites > 0) {
+    const unitPrice = PRICING_RULES.siteManagement * discount;
+    const unitCost = COST_RULES.siteManagement * discount;
+    const total = inputs.sites * unitPrice;
+    const totalCost = inputs.sites * unitCost;
+    const margin = total - totalCost;
+    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
     baseItems.push({
       id: 'site-management',
       category: 'Site Services',
       service: 'Site Management',
       description: 'Network monitoring, firewall management, and on-site support coordination',
       quantity: inputs.sites,
-      unitPrice: PRICING_RULES.siteManagement * discount,
-      total: inputs.sites * PRICING_RULES.siteManagement * discount
+      unitPrice,
+      total,
+      unitCost,
+      totalCost,
+      margin,
+      marginPercent
     });
   }
 
@@ -459,8 +553,8 @@ export function ManagedServicesWizard() {
     if (field === 'customerName' || field === 'customerEmail') {
       sanitizedValue = sanitizeInput(value);
       
-      // Additional email validation
-      if (field === 'customerEmail' && sanitizedValue && !validateEmail(sanitizedValue)) {
+      // Additional email validation - but allow partial input while typing
+      if (field === 'customerEmail' && sanitizedValue && sanitizedValue.includes('@') && !validateEmail(sanitizedValue)) {
         toast({
           title: "Invalid Email",
           description: "Please enter a valid email address.",
@@ -963,18 +1057,18 @@ export function ManagedServicesWizard() {
                     <div className="space-y-2">
                       <div className="flex justify-between">
                         <span>Monthly Total:</span>
-                        <span className="font-bold text-lg">${quote.total.toFixed(2)}</span>
+                        <span className="font-bold text-lg">{formatCurrency(quote.total)}</span>
                       </div>
                       {quote.inputs.users > 0 && (
                         <div className="flex justify-between text-sm text-muted-foreground">
                           <span>Per User/Month:</span>
-                          <span>${quote.pricePerUser.toFixed(2)}</span>
+                           <span>{formatCurrency(quote.pricePerUser)}</span>
                         </div>
                       )}
                       <Separator />
                       <div className="flex justify-between text-lg font-bold">
                         <span>Annual Total:</span>
-                        <span>${(quote.total * 12).toFixed(2)}</span>
+                        <span>{formatCurrency(quote.total * 12)}</span>
                       </div>
                     </div>
                   </CardContent>
@@ -1082,12 +1176,13 @@ export function ManagedServicesWizard() {
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
-                      <thead>
+                       <thead>
                         <tr className="border-b">
                           <th className="text-left py-2">Service</th>
                           <th className="text-center py-2">Qty</th>
                           <th className="text-right py-2">Unit Price</th>
                           <th className="text-right py-2">Total</th>
+                          <th className="text-right py-2">Margin</th>
                           <th className="text-center py-2">Actions</th>
                         </tr>
                       </thead>
@@ -1136,13 +1231,23 @@ export function ManagedServicesWizard() {
                                   min="0"
                                   step="0.01"
                                 />
-                              ) : (
-                                `$${item.unitPrice.toFixed(2)}`
-                              )}
-                            </td>
-                            <td className="text-right py-2 font-medium">
-                              ${item.total.toFixed(2)}
-                            </td>
+                               ) : (
+                                formatCurrency(item.unitPrice)
+                               )}
+                             </td>
+                             <td className="text-right py-2 font-medium">
+                               {formatCurrency(item.total)}
+                             </td>
+                             <td className="text-right py-2">
+                               {item.margin !== undefined ? (
+                                 <div className="text-xs">
+                                   <div className="font-medium text-green-600">{formatCurrency(item.margin)}</div>
+                                   <div className="text-muted-foreground">{item.marginPercent?.toFixed(1)}%</div>
+                                 </div>
+                               ) : (
+                                 <span className="text-xs text-muted-foreground">Custom</span>
+                               )}
+                             </td>
                             <td className="text-center py-2">
                               <div className="flex justify-center gap-1">
                                 {editingItem === item.id ? (
@@ -1189,19 +1294,64 @@ export function ManagedServicesWizard() {
                     </table>
                   </div>
                   
-                  {/* Summary totals */}
-                  <div className="mt-4 pt-4 border-t">
-                    <div className="flex justify-between items-center">
-                      <span className="text-lg font-semibold">Monthly Total:</span>
-                      <span className="text-xl font-bold">${quote.total.toFixed(2)}</span>
-                    </div>
-                    {quote.inputs.users > 0 && (
-                      <div className="flex justify-between items-center text-sm text-muted-foreground">
-                        <span>Per User/Month:</span>
-                        <span>${quote.pricePerUser.toFixed(2)}</span>
-                      </div>
-                    )}
-                  </div>
+                   {/* Summary totals */}
+                   <div className="mt-4 pt-4 border-t space-y-3">
+                     {/* Calculate total margins */}
+                     {(() => {
+                       const totalMargin = quote.items.reduce((sum, item) => sum + (item.margin || 0), 0);
+                       const totalCost = quote.items.reduce((sum, item) => sum + (item.totalCost || 0), 0);
+                       const overallMarginPercent = quote.total > 0 ? (totalMargin / quote.total) * 100 : 0;
+                       
+                       return (
+                         <>
+                           <div className="grid grid-cols-2 gap-4 text-sm">
+                             <div className="space-y-2">
+                               <div className="flex justify-between">
+                                 <span>Complete Care Total:</span>
+                                 <span className="font-medium">{formatCurrency(quote.total)}</span>
+                               </div>
+                               <div className="flex justify-between">
+                                 <span>Total Cost:</span>
+                                 <span className="font-medium">{formatCurrency(totalCost)}</span>
+                               </div>
+                               <div className="flex justify-between text-green-600">
+                                 <span>Gross Margin:</span>
+                                 <span className="font-medium">{formatCurrency(totalMargin)}</span>
+                               </div>
+                               <div className="flex justify-between text-green-600">
+                                 <span>Margin %:</span>
+                                 <span className="font-bold">{overallMarginPercent.toFixed(1)}%</span>
+                               </div>
+                             </div>
+                             <div className="space-y-2">
+                               {quote.bottomLineDiscount && quote.bottomLineDiscount > 0 && (
+                                 <>
+                                   <div className="flex justify-between text-orange-600">
+                                     <span>After {quote.bottomLineDiscount}% Discount:</span>
+                                     <span className="font-medium">{formatCurrency(quote.total)}</span>
+                                   </div>
+                                   <div className="flex justify-between text-green-600">
+                                     <span>Discounted Margin:</span>
+                                     <span className="font-medium">{formatCurrency(totalMargin)}</span>
+                                   </div>
+                                 </>
+                               )}
+                               {quote.inputs.users > 0 && (
+                                 <div className="flex justify-between">
+                                   <span>Per User/Month:</span>
+                                   <span className="font-medium">{formatCurrency(quote.pricePerUser)}</span>
+                                 </div>
+                               )}
+                               <div className="flex justify-between text-lg font-bold">
+                                 <span>Annual Total:</span>
+                                 <span>{formatCurrency(quote.total * 12)}</span>
+                               </div>
+                             </div>
+                           </div>
+                         </>
+                       );
+                     })()}
+                   </div>
                 </Card>
 
                 {/* Notes */}
@@ -1214,6 +1364,26 @@ export function ManagedServicesWizard() {
                     className="w-full p-3 border rounded-md resize-none"
                     rows={3}
                   />
+                </Card>
+
+                {/* What-If Scenarios Link */}
+                <Card className="p-4 bg-blue-50 border-blue-200">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h4 className="font-medium text-blue-900">Want to explore different pricing scenarios?</h4>
+                      <p className="text-sm text-blue-700 mt-1">
+                        Use our What-If Scenario Builder to adjust assumptions and see impact on pricing and margins.
+                      </p>
+                    </div>
+                    <Button 
+                      variant="outline" 
+                      className="border-blue-300 text-blue-700 hover:bg-blue-100"
+                      onClick={() => window.location.href = '/admin-pricing?tab=scenarios'}
+                    >
+                      <Calculator className="w-4 h-4 mr-2" />
+                      What-If Scenarios
+                    </Button>
+                  </div>
                 </Card>
 
                 {/* Action buttons */}
