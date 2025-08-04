@@ -49,6 +49,15 @@ interface ManagedServiceInputs {
   contractTerm: 12 | 24 | 36 | 39;
 }
 
+interface DatabaseProduct {
+  id: string;
+  name: string;
+  unit_price: number;
+  unit_cost: number;
+  category_id: string;
+  category_name: string;
+}
+
 interface ManagedServiceItem {
   id: string;
   category: string;
@@ -201,9 +210,14 @@ const initialInputs: ManagedServiceInputs = {
   contractTerm: 36
 };
 
-function calculateManagedServices(inputs: ManagedServiceInputs): ManagedServiceItem[] {
+function calculateManagedServices(inputs: ManagedServiceInputs, products: DatabaseProduct[] = []): ManagedServiceItem[] {
   const baseItems: ManagedServiceItem[] = [];
   const discount = inputs.isCoManaged ? PRICING_RULES.coManagedDiscount : 1;
+  
+  // Helper function to find product pricing from database
+  const findProduct = (namePattern: string) => {
+    return products.find(p => p.name.toLowerCase().includes(namePattern.toLowerCase()));
+  };
 
   if (inputs.servers > 0) {
     const unitPrice = PRICING_RULES.serverManagement * discount;
@@ -570,7 +584,7 @@ function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
       };
     
     case 'RECALCULATE':
-      const recalcItems = calculateManagedServices(state.inputs);
+      const recalcItems = calculateManagedServices(state.inputs, (action as any).payload?.products || []);
       const existingCustom = state.items.filter(item => item.isCustom);
       const existingAddons = state.items.filter(item => item.category === 'NOAH Add-ons');
       const recalcAllItems = [...recalcItems, ...existingCustom, ...existingAddons];
@@ -601,6 +615,15 @@ const initialQuoteState: ManagedQuote = {
   bottomLineDiscount: 0
 };
 
+interface DatabaseProduct {
+  id: string;
+  name: string;
+  unit_price: number;
+  unit_cost: number;
+  category_id: string;
+  category_name: string;
+}
+
 export function ManagedServicesWizard() {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
@@ -611,6 +634,8 @@ export function ManagedServicesWizard() {
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [showDetailedPricing, setShowDetailedPricing] = useState(false);
   const [showQuoteManager, setShowQuoteManager] = useState(false);
+  const [databaseProducts, setDatabaseProducts] = useState<DatabaseProduct[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [customItem, setCustomItem] = useState({
     service: '',
     description: '',
@@ -661,19 +686,25 @@ export function ManagedServicesWizard() {
 
   const addSelectedAddOns = () => {
     const addonItems: ManagedServiceItem[] = selectedAddOns.map(addonId => {
+      // Find product in database first, fallback to hardcoded NOAH_ADDONS
+      const dbProduct = databaseProducts.find(p => 
+        p.category_name === 'NOAH Add-ons' && 
+        (p.name.toLowerCase().includes(addonId.toLowerCase()) || p.id === addonId)
+      );
+      
       const addon = NOAH_ADDONS.find(a => a.id === addonId)!;
       const quantity = quote.inputs.users || 1; // Most add-ons are per-user
-      const unitPrice = addon.price;
-      const unitCost = addon.cost;
+      const unitPrice = dbProduct?.unit_price || addon.price;
+      const unitCost = dbProduct?.unit_cost || addon.cost;
       const total = quantity * unitPrice;
       const totalCost = quantity * unitCost;
       const margin = total - totalCost;
       const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
       return {
-        id: addon.id,
+        id: dbProduct?.id || addon.id,
         category: 'NOAH Add-ons',
-        service: addon.name,
+        service: dbProduct?.name || addon.name,
         description: addon.description,
         quantity,
         unitPrice,
@@ -1212,44 +1243,55 @@ export function ManagedServicesWizard() {
                 </CardHeader>
                 <CardContent>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {NOAH_ADDONS.map((addon) => (
-                      <Card 
-                        key={addon.id}
-                        className={`cursor-pointer transition-all border-2 ${
-                          selectedAddOns.includes(addon.id)
-                            ? 'border-primary bg-primary/5' 
-                            : 'border-border hover:border-primary/50'
-                        }`}
-                        onClick={() => {
-                          setSelectedAddOns(prev => 
-                            prev.includes(addon.id)
-                              ? prev.filter(id => id !== addon.id)
-                              : [...prev, addon.id]
-                          );
-                        }}
-                      >
-                        <CardContent className="p-4">
-                          <div className="space-y-2">
-                            <div className="flex justify-between items-start">
-                              <div className="font-semibold text-sm leading-tight flex-1">
-                                {addon.name}
+                    {/* Use database products for NOAH Add-ons or fallback to hardcoded */}
+                    {(databaseProducts.filter(p => p.category_name === 'NOAH Add-ons').length > 0 
+                      ? databaseProducts.filter(p => p.category_name === 'NOAH Add-ons')
+                      : NOAH_ADDONS
+                    ).map((addon) => {
+                      const addonId = 'unit_price' in addon ? addon.id : addon.id;
+                      const addonName = 'unit_price' in addon ? addon.name : addon.name;
+                      const addonPrice = 'unit_price' in addon ? addon.unit_price : addon.price;
+                      const addonDescription = 'unit_price' in addon ? `Database product: ${addon.name}` : addon.description;
+                      
+                      return (
+                        <Card 
+                          key={addonId}
+                          className={`cursor-pointer transition-all border-2 ${
+                            selectedAddOns.includes(addonId)
+                              ? 'border-primary bg-primary/5' 
+                              : 'border-border hover:border-primary/50'
+                          }`}
+                          onClick={() => {
+                            setSelectedAddOns(prev => 
+                              prev.includes(addonId)
+                                ? prev.filter(id => id !== addonId)
+                                : [...prev, addonId]
+                            );
+                          }}
+                        >
+                          <CardContent className="p-4">
+                            <div className="space-y-2">
+                              <div className="flex justify-between items-start">
+                                <div className="font-semibold text-sm leading-tight flex-1">
+                                  {addonName}
+                                </div>
+                                <div className="text-right ml-2">
+                                  <div className="font-bold text-primary">
+                                    {formatCurrency(addonPrice)}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    per user/month
+                                  </div>
+                                </div>
                               </div>
-                              <div className="text-right ml-2">
-                                <div className="font-bold text-primary">
-                                  {formatCurrency(addon.price)}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                  per user/month
-                                </div>
+                              <div className="text-xs text-muted-foreground">
+                                {addonDescription}
                               </div>
                             </div>
-                            <div className="text-xs text-muted-foreground">
-                              {addon.description}
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
                   
                   {selectedAddOns.length > 0 && (
@@ -1262,8 +1304,11 @@ export function ManagedServicesWizard() {
                           <div className="text-sm text-muted-foreground">
                             Monthly cost: {formatCurrency(
                               selectedAddOns.reduce((total, addonId) => {
-                                const addon = NOAH_ADDONS.find(a => a.id === addonId)!;
-                                return total + (addon.price * (quote.inputs.users || 1));
+                                // Find price from database products first, fallback to NOAH_ADDONS
+                                const dbProduct = databaseProducts.find(p => p.id === addonId);
+                                const addon = NOAH_ADDONS.find(a => a.id === addonId);
+                                const price = dbProduct?.unit_price || addon?.price || 0;
+                                return total + (price * (quote.inputs.users || 1));
                               }, 0)
                             )}
                           </div>
@@ -1307,6 +1352,124 @@ export function ManagedServicesWizard() {
               {/* Current Quote Summary */}
               <div className="space-y-6">
                 {/* NOAH Complete Care & Core Protection Suite Summary */}
+                {quote.items.filter(item => 
+                  item.category === 'NOAH Complete Care' || 
+                  item.category === 'NOAH Core Protection Suite'
+                ).length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">NOAH Foundation Services</CardTitle>
+                      <CardDescription>
+                        Core managed services included in your quote
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-4">
+                        {/* NOAH Complete Care Aggregation */}
+                        {(() => {
+                          const completeCareItems = quote.items.filter(item => 
+                            item.category === 'NOAH Complete Care' || 
+                            databaseProducts.some(p => p.category_name === 'NOAH Complete Care' && p.id === item.id)
+                          );
+                          
+                          if (completeCareItems.length === 0) return null;
+                          
+                          const totalCompleteCare = completeCareItems.reduce((sum, item) => sum + item.total, 0);
+                          const totalMargin = completeCareItems.reduce((sum, item) => sum + (item.margin || 0), 0);
+                          const avgMargin = totalCompleteCare > 0 ? (totalMargin / totalCompleteCare) * 100 : 0;
+                          
+                          return (
+                            <div className="border rounded-lg p-4">
+                              <div className="flex justify-between items-start mb-2">
+                                <div>
+                                  <h4 className="font-semibold text-base">NOAH Complete Care</h4>
+                                  <p className="text-sm text-muted-foreground">
+                                    Comprehensive managed services foundation
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <div className="font-bold text-lg text-primary">
+                                    {formatCurrency(totalCompleteCare)}/month
+                                  </div>
+                                  {showDetailedPricing && (
+                                    <div className="text-sm text-green-600">
+                                      Margin: {avgMargin.toFixed(1)}%
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              {showDetailedPricing && (
+                                <div className="mt-3 pt-3 border-t">
+                                  <h5 className="text-sm font-medium mb-2">Included Services:</h5>
+                                  <div className="grid grid-cols-1 gap-1">
+                                    {completeCareItems.map(item => (
+                                      <div key={item.id} className="flex justify-between text-sm">
+                                        <span>• {item.service} (Qty: {item.quantity})</span>
+                                        <span>{formatCurrency(item.total)}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                        
+                        {/* NOAH Core Protection Suite Aggregation */}
+                        {(() => {
+                          const coreProtectionItems = quote.items.filter(item => 
+                            item.category === 'NOAH Core Protection Suite' || 
+                            databaseProducts.some(p => p.category_name === 'NOAH Core Protection Suite' && p.id === item.id)
+                          );
+                          
+                          if (coreProtectionItems.length === 0) return null;
+                          
+                          const totalCoreProtection = coreProtectionItems.reduce((sum, item) => sum + item.total, 0);
+                          const totalMargin = coreProtectionItems.reduce((sum, item) => sum + (item.margin || 0), 0);
+                          const avgMargin = totalCoreProtection > 0 ? (totalMargin / totalCoreProtection) * 100 : 0;
+                          
+                          return (
+                            <div className="border rounded-lg p-4">
+                              <div className="flex justify-between items-start mb-2">
+                                <div>
+                                  <h4 className="font-semibold text-base">NOAH Core Protection Suite</h4>
+                                  <p className="text-sm text-muted-foreground">
+                                    Essential security and protection services
+                                  </p>
+                                </div>
+                                <div className="text-right">
+                                  <div className="font-bold text-lg text-primary">
+                                    {formatCurrency(totalCoreProtection)}/month
+                                  </div>
+                                  {showDetailedPricing && (
+                                    <div className="text-sm text-green-600">
+                                      Margin: {avgMargin.toFixed(1)}%
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              
+                              {showDetailedPricing && (
+                                <div className="mt-3 pt-3 border-t">
+                                  <h5 className="text-sm font-medium mb-2">Included Services:</h5>
+                                  <div className="grid grid-cols-1 gap-1">
+                                    {coreProtectionItems.map(item => (
+                                      <div key={item.id} className="flex justify-between text-sm">
+                                        <span>• {item.service} (Qty: {item.quantity})</span>
+                                        <span>{formatCurrency(item.total)}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
                 <Card className="border-primary/20 bg-primary/5">
                   <CardHeader>
                     <CardTitle className="text-lg text-primary flex items-center gap-2">
