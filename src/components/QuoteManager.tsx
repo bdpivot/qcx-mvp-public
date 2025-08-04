@@ -124,7 +124,8 @@ export function QuoteManager() {
   const openWhatIfScenarios = (quote: Quote) => {
     // Store quote data in sessionStorage for What-If Scenarios
     sessionStorage.setItem('whatIfQuoteData', JSON.stringify(quote));
-    window.location.href = '/admin/pricing?tab=scenarios';
+    // Use window.open to navigate to avoid the spinner issue
+    window.open('/admin/pricing?tab=scenarios', '_blank');
   };
 
   const getStatusColor = (status: string) => {
@@ -293,14 +294,14 @@ export function QuoteManager() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          title="View Details"
+                          title="Edit Quote"
                           onClick={() => {
                             // Store quote for editing
                             sessionStorage.setItem('editQuoteData', JSON.stringify(quote));
                             if (quote.quote_data?.type === 'managed_services') {
-                              window.location.href = '/managed-services';
+                              window.location.reload(); // Reload to pick up the edit data
                             } else {
-                              window.location.href = `/quotes/edit/${quote.id}`;
+                              window.open(`/quotes/edit/${quote.id}`, '_blank');
                             }
                           }}
                         >

@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
 import { supabase } from '@/integrations/supabase/client';
 import { formatCurrency, formatNumber } from '@/lib/formatters';
+import { QuoteManager } from './QuoteManager';
 import { useNavigate } from 'react-router-dom';
 import { 
   ChevronRight, 
@@ -29,7 +30,8 @@ import {
   Download,
   Save,
   Calculator,
-  Zap
+  Zap,
+  Eye
 } from 'lucide-react';
 
 // Types for Managed Services
@@ -607,6 +609,8 @@ export function ManagedServicesWizard() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null);
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
+  const [showDetailedPricing, setShowDetailedPricing] = useState(false);
+  const [showQuoteManager, setShowQuoteManager] = useState(false);
   const [customItem, setCustomItem] = useState({
     service: '',
     description: '',
@@ -648,13 +652,11 @@ export function ManagedServicesWizard() {
   }, []);
 
   const steps = [
-    { id: 1, title: 'Customer Info', icon: Users },
-    { id: 2, title: 'Contract Terms', icon: FileText },
-    { id: 3, title: 'Infrastructure', icon: Server },
-    { id: 4, title: 'Users & Apps', icon: Settings },
-    { id: 5, title: 'NOAH Add-ons', icon: Zap },
-    { id: 6, title: 'Review & Customize', icon: FileText },
-    { id: 7, title: 'Generate Quote', icon: CheckCircle }
+    { id: 1, title: 'Business Information', icon: Users },
+    { id: 2, title: 'Infrastructure & Users', icon: Server },
+    { id: 3, title: 'NOAH Add-ons', icon: Zap },
+    { id: 4, title: 'Review & Customize', icon: FileText },
+    { id: 5, title: 'Generate Quote', icon: CheckCircle }
   ];
 
   const addSelectedAddOns = () => {
@@ -699,14 +701,17 @@ export function ManagedServicesWizard() {
     if (field === 'customerName' || field === 'customerEmail') {
       sanitizedValue = sanitizeInput(value);
       
-      // Additional email validation - but allow partial input while typing
-      if (field === 'customerEmail' && sanitizedValue && sanitizedValue.includes('@') && !validateEmail(sanitizedValue)) {
-        toast({
-          title: "Invalid Email",
-          description: "Please enter a valid email address.",
-          variant: "destructive"
-        });
-        return;
+      // Only validate email when it's complete (contains @ and at least one dot after @)
+      if (field === 'customerEmail' && sanitizedValue) {
+        const emailParts = sanitizedValue.split('@');
+        if (emailParts.length === 2 && emailParts[1].includes('.') && !validateEmail(sanitizedValue)) {
+          toast({
+            title: "Invalid Email",
+            description: "Please enter a valid email address.",
+            variant: "destructive"
+          });
+          return;
+        }
       }
     } else if (typeof value === 'number') {
       sanitizedValue = validateNumericInput(value, 0, 10000);
@@ -864,7 +869,29 @@ export function ManagedServicesWizard() {
         <p className="text-muted-foreground">
           Create comprehensive managed services quotes with Microsoft licensing addendum
         </p>
+        <div className="flex justify-center gap-4 mt-4">
+          <Button 
+            variant="outline" 
+            onClick={() => setShowQuoteManager(!showQuoteManager)}
+          >
+            <Eye className="w-4 h-4 mr-2" />
+            {showQuoteManager ? 'Hide' : 'View All'} Quotes
+          </Button>
+        </div>
       </div>
+
+      {/* Quote Manager */}
+      {showQuoteManager && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Existing Quotes</CardTitle>
+            <CardDescription>View and manage your previous quotes</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <QuoteManager />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Progress Steps */}
       <div className="flex justify-center">
@@ -908,51 +935,53 @@ export function ManagedServicesWizard() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Step 1: Customer Information */}
+          {/* Step 1: Business Information (consolidated) */}
           {currentStep === 1 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="customerName">Customer Name</Label>
-                <Input
-                  id="customerName"
-                  value={quote.inputs.customerName}
-                  onChange={(e) => handleInputChange('customerName', e.target.value)}
-                  placeholder="Enter customer name"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="customerEmail">Customer Email</Label>
-                <Input
-                  id="customerEmail"
-                  type="email"
-                  value={quote.inputs.customerEmail}
-                  onChange={(e) => handleInputChange('customerEmail', e.target.value)}
-                  placeholder="Enter customer email"
-                />
-              </div>
-              <div className="col-span-1 md:col-span-2">
-                <div className="flex items-center space-x-2">
-                  <Switch
-                    id="isCoManaged"
-                    checked={quote.inputs.isCoManaged}
-                    onCheckedChange={(checked) => handleInputChange('isCoManaged', checked)}
-                  />
-                  <Label htmlFor="isCoManaged" className="text-sm font-medium">
-                    Co-Managed Services (30% discount)
-                  </Label>
+            <div className="space-y-8">
+              {/* Customer & Contract Info */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Customer & Contract Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="customerName">Customer Name</Label>
+                    <Input
+                      id="customerName"
+                      value={quote.inputs.customerName}
+                      onChange={(e) => handleInputChange('customerName', e.target.value)}
+                      placeholder="Enter customer name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="customerEmail">Customer Email</Label>
+                    <Input
+                      id="customerEmail"
+                      type="email"
+                      value={quote.inputs.customerEmail}
+                      onChange={(e) => handleInputChange('customerEmail', e.target.value)}
+                      placeholder="Enter customer email"
+                    />
+                  </div>
+                  <div className="col-span-1 md:col-span-2">
+                    <div className="flex items-center space-x-2">
+                      <Switch
+                        id="isCoManaged"
+                        checked={quote.inputs.isCoManaged}
+                        onCheckedChange={(checked) => handleInputChange('isCoManaged', checked)}
+                      />
+                      <Label htmlFor="isCoManaged" className="text-sm font-medium">
+                        Co-Managed Services (30% discount)
+                      </Label>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Check if customer will retain some internal IT responsibilities
+                    </p>
+                  </div>
                 </div>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Check if customer will retain some internal IT responsibilities
-                </p>
               </div>
-            </div>
-          )}
 
-          {/* Step 2: Contract Terms */}
-          {currentStep === 2 && (
-            <div className="space-y-6">
-              <div className="space-y-4">
-                <Label className="text-base font-medium">Contract Term Length</Label>
+              {/* Contract Terms */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Contract Term Length</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
                     { value: 12, label: "12 Months", description: "Annual contract with annual renewal" },
@@ -978,177 +1007,173 @@ export function ManagedServicesWizard() {
                     </Card>
                   ))}
                 </div>
-              </div>
-              
-              {/* Additional Options */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {quote.inputs.contractTerm === 39 && (
+                
+                {/* Additional Options */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                  {quote.inputs.contractTerm === 39 && (
+                    <div className="space-y-2">
+                      <Label htmlFor="trialAmount">Trial Monthly Amount</Label>
+                      <Input
+                        id="trialAmount"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={quote.trialMonthlyAmount || 0}
+                        onChange={(e) => dispatch({ 
+                          type: 'SET_TRIAL_AMOUNT', 
+                          payload: Number(e.target.value) 
+                        })}
+                        placeholder="Based on NOAH quote total"
+                      />
+                      <p className="text-sm text-muted-foreground">
+                        Enter initial amount for 90-day trial period
+                      </p>
+                    </div>
+                  )}
+                  
                   <div className="space-y-2">
-                    <Label htmlFor="trialAmount">Trial Monthly Amount</Label>
+                    <Label htmlFor="bottomDiscount">Bottom Line Discount (%)</Label>
                     <Input
-                      id="trialAmount"
+                      id="bottomDiscount"
                       type="number"
                       min="0"
-                      step="0.01"
-                      value={quote.trialMonthlyAmount || 0}
+                      max="50"
+                      step="0.1"
+                      value={quote.bottomLineDiscount || 0}
                       onChange={(e) => dispatch({ 
-                        type: 'SET_TRIAL_AMOUNT', 
+                        type: 'SET_BOTTOM_DISCOUNT', 
                         payload: Number(e.target.value) 
                       })}
-                      placeholder="Based on NOAH quote total"
+                      placeholder="0"
                     />
                     <p className="text-sm text-muted-foreground">
-                      Enter initial amount for 90-day trial period
+                      Applies only to NOAH products and Complete Care
                     </p>
                   </div>
-                )}
-                
-                <div className="space-y-2">
-                  <Label htmlFor="bottomDiscount">Bottom Line Discount (%)</Label>
-                  <Input
-                    id="bottomDiscount"
-                    type="number"
-                    min="0"
-                    max="50"
-                    step="0.1"
-                    value={quote.bottomLineDiscount || 0}
-                    onChange={(e) => dispatch({ 
-                      type: 'SET_BOTTOM_DISCOUNT', 
-                      payload: Number(e.target.value) 
-                    })}
-                    placeholder="0"
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    Applies only to NOAH products and Complete Care
-                  </p>
                 </div>
               </div>
-              
-              <Card className="bg-muted/20">
-                <CardHeader>
-                  <CardTitle className="text-sm font-medium">Legal Terms Preview</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-sm leading-relaxed text-muted-foreground">
-                    {getContractTermsLanguage(quote.inputs.contractTerm)}
+            </div>
+          )}
+
+          {/* Step 2: Infrastructure & Users (consolidated) */}
+          {currentStep === 2 && (
+            <div className="space-y-8">
+              {/* Infrastructure */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Infrastructure Components</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="servers" className="flex items-center gap-2">
+                      <Server className="w-4 h-4" />
+                      Servers
+                    </Label>
+                    <Input
+                      id="servers"
+                      type="number"
+                      min="0"
+                      value={quote.inputs.servers}
+                      onChange={(e) => handleInputChange('servers', parseInt(e.target.value) || 0)}
+                      placeholder="Number of servers"
+                    />
                   </div>
-                </CardContent>
-              </Card>
+                  <div className="space-y-2">
+                    <Label htmlFor="workstations" className="flex items-center gap-2">
+                      <Monitor className="w-4 h-4" />
+                      Workstations
+                    </Label>
+                    <Input
+                      id="workstations"
+                      type="number"
+                      min="0"
+                      value={quote.inputs.workstations}
+                      onChange={(e) => handleInputChange('workstations', parseInt(e.target.value) || 0)}
+                      placeholder="Number of workstations"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="devices" className="flex items-center gap-2">
+                      <Smartphone className="w-4 h-4" />
+                      Mobile Devices
+                    </Label>
+                    <Input
+                      id="devices"
+                      type="number"
+                      min="0"
+                      value={quote.inputs.devices}
+                      onChange={(e) => handleInputChange('devices', parseInt(e.target.value) || 0)}
+                      placeholder="Number of mobile devices"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="sites" className="flex items-center gap-2">
+                      <Building className="w-4 h-4" />
+                      Sites/Locations
+                    </Label>
+                    <Input
+                      id="sites"
+                      type="number"
+                      min="1"
+                      value={quote.inputs.sites}
+                      onChange={(e) => handleInputChange('sites', parseInt(e.target.value) || 1)}
+                      placeholder="Number of sites"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Users & Applications */}
+              <div>
+                <h3 className="text-lg font-semibold mb-4">Users & Applications</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="users" className="flex items-center gap-2">
+                      <Users className="w-4 h-4" />
+                      Users
+                    </Label>
+                    <Input
+                      id="users"
+                      type="number"
+                      min="0"
+                      value={quote.inputs.users}
+                      onChange={(e) => handleInputChange('users', parseInt(e.target.value) || 0)}
+                      placeholder="Number of users"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="mailboxes" className="flex items-center gap-2">
+                      <Mail className="w-4 h-4" />
+                      Mailboxes
+                    </Label>
+                    <Input
+                      id="mailboxes"
+                      type="number"
+                      min="0"
+                      value={quote.inputs.mailboxes}
+                      onChange={(e) => handleInputChange('mailboxes', parseInt(e.target.value) || 0)}
+                      placeholder="Number of mailboxes"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="applications" className="flex items-center gap-2">
+                      <Settings className="w-4 h-4" />
+                      Applications
+                    </Label>
+                    <Input
+                      id="applications"
+                      type="number"
+                      min="0"
+                      value={quote.inputs.applications}
+                      onChange={(e) => handleInputChange('applications', parseInt(e.target.value) || 0)}
+                      placeholder="Number of applications"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
-          {/* Step 3: Infrastructure */}
+          {/* Step 3: NOAH Add-ons */}
           {currentStep === 3 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="servers" className="flex items-center gap-2">
-                  <Server className="w-4 h-4" />
-                  Servers
-                </Label>
-                <Input
-                  id="servers"
-                  type="number"
-                  min="0"
-                  value={quote.inputs.servers}
-                  onChange={(e) => handleInputChange('servers', parseInt(e.target.value) || 0)}
-                  placeholder="Number of servers"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="workstations" className="flex items-center gap-2">
-                  <Monitor className="w-4 h-4" />
-                  Workstations
-                </Label>
-                <Input
-                  id="workstations"
-                  type="number"
-                  min="0"
-                  value={quote.inputs.workstations}
-                  onChange={(e) => handleInputChange('workstations', parseInt(e.target.value) || 0)}
-                  placeholder="Number of workstations"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="devices" className="flex items-center gap-2">
-                  <Smartphone className="w-4 h-4" />
-                  Mobile Devices
-                </Label>
-                <Input
-                  id="devices"
-                  type="number"
-                  min="0"
-                  value={quote.inputs.devices}
-                  onChange={(e) => handleInputChange('devices', parseInt(e.target.value) || 0)}
-                  placeholder="Number of mobile devices"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sites" className="flex items-center gap-2">
-                  <Building className="w-4 h-4" />
-                  Sites/Locations
-                </Label>
-                <Input
-                  id="sites"
-                  type="number"
-                  min="1"
-                  value={quote.inputs.sites}
-                  onChange={(e) => handleInputChange('sites', parseInt(e.target.value) || 1)}
-                  placeholder="Number of sites"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Step 4: Users & Applications */}
-          {currentStep === 4 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              <div className="space-y-2">
-                <Label htmlFor="users" className="flex items-center gap-2">
-                  <Users className="w-4 h-4" />
-                  Users
-                </Label>
-                <Input
-                  id="users"
-                  type="number"
-                  min="0"
-                  value={quote.inputs.users}
-                  onChange={(e) => handleInputChange('users', parseInt(e.target.value) || 0)}
-                  placeholder="Number of users"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="mailboxes" className="flex items-center gap-2">
-                  <Mail className="w-4 h-4" />
-                  Mailboxes
-                </Label>
-                <Input
-                  id="mailboxes"
-                  type="number"
-                  min="0"
-                  value={quote.inputs.mailboxes}
-                  onChange={(e) => handleInputChange('mailboxes', parseInt(e.target.value) || 0)}
-                  placeholder="Number of mailboxes"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="applications" className="flex items-center gap-2">
-                  <Settings className="w-4 h-4" />
-                  Applications
-                </Label>
-                <Input
-                  id="applications"
-                  type="number"
-                  min="0"
-                  value={quote.inputs.applications}
-                  onChange={(e) => handleInputChange('applications', parseInt(e.target.value) || 0)}
-                  placeholder="Number of applications"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Step 5: NOAH Add-ons */}
-          {currentStep === 5 && (
             <div className="space-y-6">
               <div className="text-center">
                 <h3 className="text-xl font-semibold mb-2">NOAH Complete Care is Required</h3>
@@ -1254,53 +1279,154 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 6: Review & Customize */}
-          {currentStep === 6 && (
+          {/* Step 4: Review & Customize */}
+          {currentStep === 4 && (
             <div className="space-y-6">
+              {/* Pricing Detail Toggle */}
+              <Card className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-medium">Pricing Detail Level</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Toggle to show/hide detailed cost and margin information
+                    </p>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Label htmlFor="pricing-toggle" className="text-sm">
+                      Show Details
+                    </Label>
+                    <Switch
+                      id="pricing-toggle"
+                      checked={showDetailedPricing}
+                      onCheckedChange={setShowDetailedPricing}
+                    />
+                  </div>
+                </div>
+              </Card>
+
               {/* Current Quote Summary */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card className="lg:col-span-2">
+              <div className="space-y-6">
+                {/* NOAH Complete Care & Core Protection Suite Summary */}
+                <Card className="border-primary/20 bg-primary/5">
                   <CardHeader>
-                    <CardTitle className="text-lg">Quote Line Items</CardTitle>
+                    <CardTitle className="text-lg text-primary flex items-center gap-2">
+                      <CheckCircle className="w-5 h-5" />
+                      NOAH Complete Care & Core Protection Suite
+                    </CardTitle>
+                    <CardDescription>
+                      Comprehensive managed services foundation (aggregated pricing)
+                    </CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                    {quote.items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between p-4 border rounded-lg">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-medium">{item.service}</h4>
-                            <Badge variant="secondary">{item.category}</Badge>
-                            {item.isCustom && <Badge variant="outline">Custom</Badge>}
-                          </div>
-                          <p className="text-sm text-muted-foreground">{item.description}</p>
-                          <div className="flex items-center gap-4 mt-2">
-                            <span className="text-sm">Qty: {item.quantity}</span>
-                            <span className="text-sm">Unit: ${item.unitPrice.toFixed(2)}</span>
-                            <span className="font-medium">${item.total.toFixed(2)}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setEditingItem(item.id)}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          {item.isCustom && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => dispatch({ type: 'REMOVE_ITEM', payload: item.id })}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </div>
+                  <CardContent>
+                    {/* Aggregated NOAH Services */}
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-center text-lg font-semibold">
+                        <span>Total NOAH Services</span>
+                        <span className="text-primary">{formatCurrency(
+                          quote.items
+                            .filter(item => !item.category.includes('Microsoft') && !item.category.includes('Add-on'))
+                            .reduce((sum, item) => sum + item.total, 0)
+                        )}/month</span>
                       </div>
-                    ))}
+                      
+                      {/* Included Services List */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm text-muted-foreground">
+                        {quote.items
+                          .filter(item => !item.category.includes('Microsoft') && !item.category.includes('Add-on'))
+                          .map(item => (
+                            <div key={item.id} className="flex justify-between">
+                              <span>• {item.service} ({formatNumber(item.quantity)})</span>
+                              {showDetailedPricing && (
+                                <span className="font-medium">{formatCurrency(item.total)}</span>
+                              )}
+                            </div>
+                          ))
+                        }
+                      </div>
+
+                      {/* Margin Information (if detailed view) */}
+                      {showDetailedPricing && (
+                        <div className="mt-4 pt-4 border-t space-y-2">
+                          {(() => {
+                            const noahItems = quote.items.filter(item => !item.category.includes('Microsoft') && !item.category.includes('Add-on'));
+                            const totalCost = noahItems.reduce((sum, item) => sum + (item.totalCost || 0), 0);
+                            const totalRevenue = noahItems.reduce((sum, item) => sum + item.total, 0);
+                            const margin = totalRevenue - totalCost;
+                            const marginPercent = totalRevenue > 0 ? (margin / totalRevenue) * 100 : 0;
+                            
+                            return (
+                              <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div className="flex justify-between">
+                                  <span>Total Cost:</span>
+                                  <span>{formatCurrency(totalCost)}</span>
+                                </div>
+                                <div className="flex justify-between text-green-600">
+                                  <span>Gross Margin:</span>
+                                  <span className="font-medium">{formatCurrency(margin)} ({marginPercent.toFixed(1)}%)</span>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
+
+                {/* Add-ons Section */}
+                {quote.items.filter(item => item.category.includes('Add-on')).length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">NOAH Add-ons</CardTitle>
+                      <CardDescription>
+                        Optional additional services
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {quote.items
+                          .filter(item => item.category.includes('Add-on'))
+                          .map(item => (
+                            <div key={item.id} className="flex justify-between items-center">
+                              <div className="flex-1">
+                                <div className="font-medium">{item.service}</div>
+                                <div className="text-sm text-muted-foreground">
+                                  Qty: {formatNumber(item.quantity)} × {formatCurrency(item.unitPrice)}
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <div className="font-medium">{formatCurrency(item.total)}/month</div>
+                                {showDetailedPricing && item.margin && (
+                                  <div className="text-sm text-green-600">
+                                    Margin: {formatCurrency(item.margin)} ({item.marginPercent?.toFixed(1)}%)
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 ml-4">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setEditingItem(item.id)}
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                {item.isCustom && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => dispatch({ type: 'REMOVE_ITEM', payload: item.id })}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                        }
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
 
                 <Card>
                   <CardHeader>
@@ -1386,8 +1512,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 7: Generate Quote */}
-          {currentStep === 7 && (
+          {/* Step 5: Generate Quote */}
+          {currentStep === 5 && (
             <div className="space-y-6">
               <div className="flex justify-between items-center">
                 <div>
