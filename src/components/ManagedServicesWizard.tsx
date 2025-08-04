@@ -733,19 +733,8 @@ export function ManagedServicesWizard() {
     if (field === 'customerName' || field === 'customerEmail') {
       sanitizedValue = sanitizeInput(value);
       
-      // Only validate email when it's complete and contains @ symbol
-      if (field === 'customerEmail' && sanitizedValue && sanitizedValue.includes('@')) {
-        // More lenient email validation - only check basic format
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(sanitizedValue)) {
-          toast({
-            title: "Invalid Email",
-            description: "Please enter a valid email address.",
-            variant: "destructive"
-          });
-          return;
-        }
-      }
+      // Skip email validation entirely - just store the value
+      // Let the user type freely without validation interruptions
     } else if (typeof value === 'number') {
       sanitizedValue = validateNumericInput(value, 0, 10000);
     }
@@ -1235,94 +1224,101 @@ export function ManagedServicesWizard() {
                 </CardContent>
               </Card>
 
-              {/* NOAH Add-ons Selection */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Additional NOAH Products</CardTitle>
-                  <CardDescription>
-                    Enhance your Complete Care with these optional NOAH products
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Use database products for NOAH Add-ons or fallback to hardcoded */}
-                    {(databaseProducts.filter(p => p.category_name === 'NOAH Add-ons').length > 0 
-                      ? databaseProducts.filter(p => p.category_name === 'NOAH Add-ons')
-                      : NOAH_ADDONS
-                    ).map((addon) => {
-                      const addonId = 'unit_price' in addon ? addon.id : addon.id;
-                      const addonName = 'unit_price' in addon ? addon.name : addon.name;
-                      const addonPrice = 'unit_price' in addon ? addon.unit_price : addon.price;
-                      const addonDescription = 'unit_price' in addon ? `Database product: ${addon.name}` : addon.description;
-                      
-                      return (
-                        <Card 
-                          key={addonId}
-                          className={`cursor-pointer transition-all border-2 ${
-                            selectedAddOns.includes(addonId)
-                              ? 'border-primary bg-primary/5' 
-                              : 'border-border hover:border-primary/50'
-                          }`}
-                          onClick={() => {
-                            setSelectedAddOns(prev => 
-                              prev.includes(addonId)
-                                ? prev.filter(id => id !== addonId)
-                                : [...prev, addonId]
-                            );
-                          }}
-                        >
-                          <CardContent className="p-4">
-                            <div className="space-y-2">
-                              <div className="flex justify-between items-start">
-                                <div className="font-semibold text-sm leading-tight flex-1">
-                                  {addonName}
+              {/* NOAH Additional Products - Organized by Category */}
+              {(() => {
+                // Group database products by category, excluding Complete Care and Core Protection Suite
+                const productsByCategory = databaseProducts
+                  .filter(p => p.category_name !== 'NOAH Complete Care' && p.category_name !== 'NOAH Core Protection Suite')
+                  .reduce((acc, product) => {
+                    if (!acc[product.category_name]) {
+                      acc[product.category_name] = [];
+                    }
+                    acc[product.category_name].push(product);
+                    return acc;
+                  }, {} as Record<string, DatabaseProduct[]>);
+
+                return Object.entries(productsByCategory).map(([categoryName, products]) => (
+                  <Card key={categoryName}>
+                    <CardHeader>
+                      <CardTitle>{categoryName}</CardTitle>
+                      <CardDescription>
+                        {categoryName === 'NOAH Add-ons' 
+                          ? 'Enhance your Complete Care with these optional NOAH products'
+                          : `Available ${categoryName.toLowerCase()} options`
+                        }
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {products.map((product) => (
+                          <Card 
+                            key={product.id}
+                            className={`cursor-pointer transition-all border-2 ${
+                              selectedAddOns.includes(product.id)
+                                ? 'border-primary bg-primary/5' 
+                                : 'border-border hover:border-primary/50'
+                            }`}
+                            onClick={() => {
+                              setSelectedAddOns(prev => 
+                                prev.includes(product.id)
+                                  ? prev.filter(id => id !== product.id)
+                                  : [...prev, product.id]
+                              );
+                            }}
+                          >
+                            <CardContent className="p-4">
+                              <div className="space-y-2">
+                                <div className="flex justify-between items-start">
+                                  <div className="font-semibold text-sm leading-tight flex-1">
+                                    {product.name}
+                                  </div>
+                                  <div className="text-right ml-2">
+                                    <div className="font-bold text-primary">
+                                      {formatCurrency(product.unit_price)}
+                                    </div>
+                                    <div className="text-xs text-muted-foreground">
+                                      per user/month
+                                    </div>
+                                  </div>
                                 </div>
-                                <div className="text-right ml-2">
-                                  <div className="font-bold text-primary">
-                                    {formatCurrency(addonPrice)}
-                                  </div>
-                                  <div className="text-xs text-muted-foreground">
-                                    per user/month
-                                  </div>
+                                <div className="text-xs text-muted-foreground">
+                                  {categoryName} - {product.name}
                                 </div>
                               </div>
-                              <div className="text-xs text-muted-foreground">
-                                {addonDescription}
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                  
-                  {selectedAddOns.length > 0 && (
-                    <div className="mt-6 p-4 bg-muted/20 rounded-lg">
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <div className="font-medium">
-                            {selectedAddOns.length} add-on{selectedAddOns.length > 1 ? 's' : ''} selected
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            Monthly cost: {formatCurrency(
-                              selectedAddOns.reduce((total, addonId) => {
-                                // Find price from database products first, fallback to NOAH_ADDONS
-                                const dbProduct = databaseProducts.find(p => p.id === addonId);
-                                const addon = NOAH_ADDONS.find(a => a.id === addonId);
-                                const price = dbProduct?.unit_price || addon?.price || 0;
-                                return total + (price * (quote.inputs.users || 1));
-                              }, 0)
-                            )}
-                          </div>
-                        </div>
-                        <Button onClick={addSelectedAddOns}>
-                          Add Selected Add-ons
-                        </Button>
+                            </CardContent>
+                          </Card>
+                        ))}
                       </div>
+                    </CardContent>
+                  </Card>
+                ));
+              })()}
+
+              {selectedAddOns.length > 0 && (
+                <Card>
+                  <CardContent className="p-4">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <div className="font-medium">
+                          {selectedAddOns.length} product{selectedAddOns.length > 1 ? 's' : ''} selected
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          Monthly cost: {formatCurrency(
+                            selectedAddOns.reduce((total, productId) => {
+                              const dbProduct = databaseProducts.find(p => p.id === productId);
+                              const price = dbProduct?.unit_price || 0;
+                              return total + (price * (quote.inputs.users || 1));
+                            }, 0)
+                          )}
+                        </div>
+                      </div>
+                      <Button onClick={addSelectedAddOns}>
+                        Add Selected Products
+                      </Button>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              )}
             </div>
           )}
 
@@ -1367,106 +1363,68 @@ export function ManagedServicesWizard() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {/* NOAH Complete Care Aggregation */}
+                        {/* CATEGORY, BREAKDOWN (with detail toggle), and TOTAL structure */}
                         {(() => {
-                          const completeCareItems = quote.items.filter(item => 
-                            item.category === 'NOAH Complete Care' || 
-                            databaseProducts.some(p => p.category_name === 'NOAH Complete Care' && p.id === item.id)
-                          );
-                          
-                          if (completeCareItems.length === 0) return null;
-                          
-                          const totalCompleteCare = completeCareItems.reduce((sum, item) => sum + item.total, 0);
-                          const totalMargin = completeCareItems.reduce((sum, item) => sum + (item.margin || 0), 0);
-                          const avgMargin = totalCompleteCare > 0 ? (totalMargin / totalCompleteCare) * 100 : 0;
-                          
-                          return (
-                            <div className="border rounded-lg p-4">
-                              <div className="flex justify-between items-start mb-2">
-                                <div>
-                                  <h4 className="font-semibold text-base">NOAH Complete Care</h4>
-                                  <p className="text-sm text-muted-foreground">
-                                    Comprehensive managed services foundation
-                                  </p>
-                                </div>
-                                <div className="text-right">
-                                  <div className="font-bold text-lg text-primary">
-                                    {formatCurrency(totalCompleteCare)}/month
+                          // Group items by category from the database
+                          const itemsByCategory = quote.items.reduce((acc, item) => {
+                            // Find the actual category name from database products
+                            const dbProduct = databaseProducts.find(p => p.id === item.id);
+                            const categoryName = dbProduct?.category_name || item.category;
+                            
+                            if (!acc[categoryName]) {
+                              acc[categoryName] = [];
+                            }
+                            acc[categoryName].push({
+                              ...item,
+                              actualName: dbProduct?.name || item.service
+                            });
+                            return acc;
+                          }, {} as Record<string, (ManagedServiceItem & { actualName: string })[]>);
+
+                          return Object.entries(itemsByCategory).map(([categoryName, items]) => {
+                            const categoryTotal = items.reduce((sum, item) => sum + item.total, 0);
+                            const categoryMargin = items.reduce((sum, item) => sum + (item.margin || 0), 0);
+                            const categoryMarginPercent = categoryTotal > 0 ? (categoryMargin / categoryTotal) * 100 : 0;
+
+                            return (
+                              <div key={categoryName} className="border rounded-lg p-4">
+                                <div className="flex justify-between items-start mb-2">
+                                  <div>
+                                    <h4 className="font-semibold text-base">{categoryName}</h4>
+                                    <p className="text-sm text-muted-foreground">
+                                      {categoryName === 'NOAH Complete Care' && 'Comprehensive managed services foundation'}
+                                      {categoryName === 'NOAH Core Protection Suite' && 'Essential security and protection services'}
+                                      {!categoryName.includes('NOAH') && `${categoryName} services`}
+                                    </p>
                                   </div>
-                                  {showDetailedPricing && (
-                                    <div className="text-sm text-green-600">
-                                      Margin: {avgMargin.toFixed(1)}%
+                                  <div className="text-right">
+                                    <div className="font-bold text-lg text-primary">
+                                      {formatCurrency(categoryTotal)}/month
                                     </div>
-                                  )}
-                                </div>
-                              </div>
-                              
-                              {showDetailedPricing && (
-                                <div className="mt-3 pt-3 border-t">
-                                  <h5 className="text-sm font-medium mb-2">Included Services:</h5>
-                                  <div className="grid grid-cols-1 gap-1">
-                                    {completeCareItems.map(item => (
-                                      <div key={item.id} className="flex justify-between text-sm">
-                                        <span>• {item.service} (Qty: {item.quantity})</span>
-                                        <span>{formatCurrency(item.total)}</span>
+                                    {showDetailedPricing && (
+                                      <div className="text-sm text-green-600">
+                                        Margin: {categoryMarginPercent.toFixed(1)}%
                                       </div>
-                                    ))}
+                                    )}
                                   </div>
                                 </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                        
-                        {/* NOAH Core Protection Suite Aggregation */}
-                        {(() => {
-                          const coreProtectionItems = quote.items.filter(item => 
-                            item.category === 'NOAH Core Protection Suite' || 
-                            databaseProducts.some(p => p.category_name === 'NOAH Core Protection Suite' && p.id === item.id)
-                          );
-                          
-                          if (coreProtectionItems.length === 0) return null;
-                          
-                          const totalCoreProtection = coreProtectionItems.reduce((sum, item) => sum + item.total, 0);
-                          const totalMargin = coreProtectionItems.reduce((sum, item) => sum + (item.margin || 0), 0);
-                          const avgMargin = totalCoreProtection > 0 ? (totalMargin / totalCoreProtection) * 100 : 0;
-                          
-                          return (
-                            <div className="border rounded-lg p-4">
-                              <div className="flex justify-between items-start mb-2">
-                                <div>
-                                  <h4 className="font-semibold text-base">NOAH Core Protection Suite</h4>
-                                  <p className="text-sm text-muted-foreground">
-                                    Essential security and protection services
-                                  </p>
-                                </div>
-                                <div className="text-right">
-                                  <div className="font-bold text-lg text-primary">
-                                    {formatCurrency(totalCoreProtection)}/month
-                                  </div>
-                                  {showDetailedPricing && (
-                                    <div className="text-sm text-green-600">
-                                      Margin: {avgMargin.toFixed(1)}%
+                                
+                                {showDetailedPricing && (
+                                  <div className="mt-3 pt-3 border-t">
+                                    <h5 className="text-sm font-medium mb-2">Breakdown:</h5>
+                                    <div className="grid grid-cols-1 gap-1">
+                                      {items.map(item => (
+                                        <div key={item.id} className="flex justify-between text-sm">
+                                          <span>• {item.actualName} (Qty: {item.quantity})</span>
+                                          <span>{formatCurrency(item.total)}</span>
+                                        </div>
+                                      ))}
                                     </div>
-                                  )}
-                                </div>
-                              </div>
-                              
-                              {showDetailedPricing && (
-                                <div className="mt-3 pt-3 border-t">
-                                  <h5 className="text-sm font-medium mb-2">Included Services:</h5>
-                                  <div className="grid grid-cols-1 gap-1">
-                                    {coreProtectionItems.map(item => (
-                                      <div key={item.id} className="flex justify-between text-sm">
-                                        <span>• {item.service} (Qty: {item.quantity})</span>
-                                        <span>{formatCurrency(item.total)}</span>
-                                      </div>
-                                    ))}
                                   </div>
-                                </div>
-                              )}
-                            </div>
-                          );
+                                )}
+                              </div>
+                            );
+                          });
                         })()}
                       </div>
                     </CardContent>
@@ -1730,16 +1688,21 @@ export function ManagedServicesWizard() {
                           <th className="text-center py-2">Actions</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {quote.items.map((item) => (
-                          <tr key={item.id} className="border-b">
-                            <td className="py-2">
-                              <div>
-                                <div className="font-medium">{item.service}</div>
-                                <div className="text-xs text-muted-foreground">{item.description}</div>
-                                <Badge variant="outline" className="text-xs mt-1">{item.category}</Badge>
-                              </div>
-                            </td>
+                       <tbody>
+                        {quote.items.map((item) => {
+                          // Get the actual product name from database
+                          const dbProduct = databaseProducts.find(p => p.id === item.id);
+                          const actualName = dbProduct?.name || item.service;
+                          const actualCategory = dbProduct?.category_name || item.category;
+                          
+                          return (
+                            <tr key={item.id} className="border-b">
+                               <td className="py-2">
+                                 <div>
+                                   <div className="font-medium">{actualName}</div>
+                                   <div className="text-xs text-muted-foreground">{actualCategory}</div>
+                                 </div>
+                               </td>
                             <td className="text-center py-2">
                               {editingItem === item.id ? (
                                 <Input
@@ -1832,8 +1795,9 @@ export function ManagedServicesWizard() {
                                 )}
                               </div>
                             </td>
-                          </tr>
-                        ))}
+                           </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
