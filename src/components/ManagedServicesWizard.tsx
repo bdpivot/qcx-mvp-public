@@ -685,27 +685,28 @@ export function ManagedServicesWizard() {
   ];
 
   const addSelectedAddOns = () => {
-    const addonItems: ManagedServiceItem[] = selectedAddOns.map(addonId => {
-      // Find product in database first, fallback to hardcoded NOAH_ADDONS
-      const dbProduct = databaseProducts.find(p => 
-        p.category_name === 'NOAH Add-ons' && 
-        (p.name.toLowerCase().includes(addonId.toLowerCase()) || p.id === addonId)
-      );
+    const addonItems: ManagedServiceItem[] = selectedAddOns.map(productId => {
+      // Find product in database
+      const dbProduct = databaseProducts.find(p => p.id === productId);
       
-      const addon = NOAH_ADDONS.find(a => a.id === addonId)!;
+      if (!dbProduct) {
+        console.warn(`Product with ID ${productId} not found in database`);
+        return null;
+      }
+      
       const quantity = quote.inputs.users || 1; // Most add-ons are per-user
-      const unitPrice = dbProduct?.unit_price || addon.price;
-      const unitCost = dbProduct?.unit_cost || addon.cost;
+      const unitPrice = dbProduct.unit_price;
+      const unitCost = dbProduct.unit_cost;
       const total = quantity * unitPrice;
       const totalCost = quantity * unitCost;
       const margin = total - totalCost;
       const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
       return {
-        id: dbProduct?.id || addon.id,
-        category: 'NOAH Add-ons',
-        service: dbProduct?.name || addon.name,
-        description: addon.description,
+        id: dbProduct.id,
+        category: dbProduct.category_name,
+        service: dbProduct.name,
+        description: `${dbProduct.category_name} - ${dbProduct.name}`,
         quantity,
         unitPrice,
         total,
@@ -714,14 +715,14 @@ export function ManagedServicesWizard() {
         margin,
         marginPercent
       };
-    });
+    }).filter(Boolean); // Remove null items
 
     dispatch({ type: 'ADD_ADDON_ITEMS', payload: addonItems });
     setSelectedAddOns([]);
     
     toast({
-      title: "Add-ons Added",
-      description: `${addonItems.length} NOAH add-on services have been added to your quote.`
+      title: "Products Added",
+      description: `${addonItems.length} NOAH products have been added to your quote.`
     });
   };
 
@@ -732,10 +733,11 @@ export function ManagedServicesWizard() {
     if (field === 'customerName' || field === 'customerEmail') {
       sanitizedValue = sanitizeInput(value);
       
-      // Only validate email when it's complete (contains @ and at least one dot after @)
-      if (field === 'customerEmail' && sanitizedValue) {
-        const emailParts = sanitizedValue.split('@');
-        if (emailParts.length === 2 && emailParts[1].includes('.') && !validateEmail(sanitizedValue)) {
+      // Only validate email when it's complete and contains @ symbol
+      if (field === 'customerEmail' && sanitizedValue && sanitizedValue.includes('@')) {
+        // More lenient email validation - only check basic format
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(sanitizedValue)) {
           toast({
             title: "Invalid Email",
             description: "Please enter a valid email address.",
