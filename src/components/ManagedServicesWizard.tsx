@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
 import { supabase } from '@/integrations/supabase/client';
 import { formatCurrency, formatNumber } from '@/lib/formatters';
+import { useNavigate } from 'react-router-dom';
 import { 
   ChevronRight, 
   ChevronLeft, 
@@ -27,7 +28,8 @@ import {
   FileText,
   Download,
   Save,
-  Calculator
+  Calculator,
+  Zap
 } from 'lucide-react';
 
 // Types for Managed Services
@@ -112,6 +114,66 @@ const LICENSE_RULES = {
   }
 };
 
+// NOAH Add-on Products
+const NOAH_ADDONS = [
+  {
+    id: 'noah-reconnect',
+    name: 'NOAH ReConnect Internet Failover - Up to 1GB',
+    price: 150,
+    cost: 90,
+    description: 'Automatic internet failover protection with up to 1GB capacity'
+  },
+  {
+    id: 'noah-phone-support',
+    name: 'NOAH Business Phone System Support',
+    price: 75,
+    cost: 45,
+    description: 'Comprehensive phone system management and support'
+  },
+  {
+    id: 'noah-csm-logs',
+    name: 'NOAH CSM - 365 Day Log Retention',
+    price: 25,
+    cost: 15,
+    description: 'Extended log retention for compliance and monitoring'
+  },
+  {
+    id: 'noah-passportal',
+    name: 'NOAH PassPortal Centralized Password Management',
+    price: 3,
+    cost: 1.8,
+    description: 'Centralized password management for enhanced security'
+  },
+  {
+    id: 'noah-duo-mfa',
+    name: 'NOAH Multi-Factor Authentication (Duo MFA)',
+    price: 3,
+    cost: 1.8,
+    description: 'Advanced multi-factor authentication protection'
+  },
+  {
+    id: 'noah-pam',
+    name: 'NOAH Privileged Access Management (PAM)',
+    price: 8,
+    cost: 4.8,
+    description: 'Privileged access controls and monitoring'
+  },
+  {
+    id: 'noah-ticketing',
+    name: 'NOAH Ticketing (Streamline IT)',
+    price: 2,
+    cost: 1.2,
+    description: 'Streamlined IT ticketing and workflow management'
+  },
+  {
+    id: 'noah-monitoring',
+    name: 'NOAH Firewall, Router & Switch Monitoring',
+    price: 50,
+    cost: 30,
+    description: 'Comprehensive network infrastructure monitoring'
+  }
+];
+
 type WizardAction = 
   | { type: 'UPDATE_INPUTS'; payload: Partial<ManagedServiceInputs> }
   | { type: 'ADD_CUSTOM_ITEM'; payload: ManagedServiceItem }
@@ -120,6 +182,7 @@ type WizardAction =
   | { type: 'SET_NOTES'; payload: string }
   | { type: 'SET_TRIAL_AMOUNT'; payload: number }
   | { type: 'SET_BOTTOM_DISCOUNT'; payload: number }
+  | { type: 'ADD_ADDON_ITEMS'; payload: ManagedServiceItem[] }
   | { type: 'RECALCULATE' };
 
 const initialInputs: ManagedServiceInputs = {
@@ -491,10 +554,24 @@ function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
         pricePerUser: discountedPricePerUser
       };
     
+    case 'ADD_ADDON_ITEMS':
+      const itemsWithAddons = [...state.items, ...action.payload];
+      const addonSubtotal = itemsWithAddons.reduce((sum, item) => sum + item.total, 0);
+      const addonPricePerUser = state.inputs.users > 0 ? addonSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        items: itemsWithAddons,
+        subtotal: addonSubtotal,
+        total: addonSubtotal,
+        pricePerUser: addonPricePerUser
+      };
+    
     case 'RECALCULATE':
       const recalcItems = calculateManagedServices(state.inputs);
       const existingCustom = state.items.filter(item => item.isCustom);
-      const recalcAllItems = [...recalcItems, ...existingCustom];
+      const existingAddons = state.items.filter(item => item.category === 'NOAH Add-ons');
+      const recalcAllItems = [...recalcItems, ...existingCustom, ...existingAddons];
       const recalcSubtotal = recalcAllItems.reduce((sum, item) => sum + item.total, 0);
       const recalcPricePerUser = state.inputs.users > 0 ? recalcSubtotal / state.inputs.users : 0;
       
@@ -523,11 +600,13 @@ const initialQuoteState: ManagedQuote = {
 };
 
 export function ManagedServicesWizard() {
+  const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(1);
   const [quote, dispatch] = useReducer(quoteReducer, initialQuoteState);
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null);
+  const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
   const [customItem, setCustomItem] = useState({
     service: '',
     description: '',
@@ -573,9 +652,45 @@ export function ManagedServicesWizard() {
     { id: 2, title: 'Contract Terms', icon: FileText },
     { id: 3, title: 'Infrastructure', icon: Server },
     { id: 4, title: 'Users & Apps', icon: Settings },
-    { id: 5, title: 'Review & Customize', icon: FileText },
-    { id: 6, title: 'Generate Quote', icon: CheckCircle }
+    { id: 5, title: 'NOAH Add-ons', icon: Zap },
+    { id: 6, title: 'Review & Customize', icon: FileText },
+    { id: 7, title: 'Generate Quote', icon: CheckCircle }
   ];
+
+  const addSelectedAddOns = () => {
+    const addonItems: ManagedServiceItem[] = selectedAddOns.map(addonId => {
+      const addon = NOAH_ADDONS.find(a => a.id === addonId)!;
+      const quantity = quote.inputs.users || 1; // Most add-ons are per-user
+      const unitPrice = addon.price;
+      const unitCost = addon.cost;
+      const total = quantity * unitPrice;
+      const totalCost = quantity * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+
+      return {
+        id: addon.id,
+        category: 'NOAH Add-ons',
+        service: addon.name,
+        description: addon.description,
+        quantity,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      };
+    });
+
+    dispatch({ type: 'ADD_ADDON_ITEMS', payload: addonItems });
+    setSelectedAddOns([]);
+    
+    toast({
+      title: "Add-ons Added",
+      description: `${addonItems.length} NOAH add-on services have been added to your quote.`
+    });
+  };
 
   const handleInputChange = (field: keyof ManagedServiceInputs, value: any) => {
     let sanitizedValue = value;
@@ -1032,8 +1147,115 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 5: Review & Customize */}
+          {/* Step 5: NOAH Add-ons */}
           {currentStep === 5 && (
+            <div className="space-y-6">
+              <div className="text-center">
+                <h3 className="text-xl font-semibold mb-2">NOAH Complete Care is Required</h3>
+                <p className="text-muted-foreground mb-4">
+                  All managed services quotes include our Complete Care foundation. Select additional NOAH products below:
+                </p>
+              </div>
+
+              {/* Complete Care Summary */}
+              <Card className="border-primary/20 bg-primary/5">
+                <CardHeader>
+                  <CardTitle className="text-lg text-primary">✓ NOAH Complete Care (Included)</CardTitle>
+                  <CardDescription>
+                    Your foundation managed services are already included in this quote
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-sm space-y-1">
+                    {quote.items.filter(item => item.category !== 'NOAH Add-ons').map(item => (
+                      <div key={item.id} className="flex justify-between">
+                        <span>• {item.service} (Qty: {item.quantity})</span>
+                        <span className="font-medium">{formatCurrency(item.total)}/month</span>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* NOAH Add-ons Selection */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Additional NOAH Products</CardTitle>
+                  <CardDescription>
+                    Enhance your Complete Care with these optional NOAH products
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {NOAH_ADDONS.map((addon) => (
+                      <Card 
+                        key={addon.id}
+                        className={`cursor-pointer transition-all border-2 ${
+                          selectedAddOns.includes(addon.id)
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-border hover:border-primary/50'
+                        }`}
+                        onClick={() => {
+                          setSelectedAddOns(prev => 
+                            prev.includes(addon.id)
+                              ? prev.filter(id => id !== addon.id)
+                              : [...prev, addon.id]
+                          );
+                        }}
+                      >
+                        <CardContent className="p-4">
+                          <div className="space-y-2">
+                            <div className="flex justify-between items-start">
+                              <div className="font-semibold text-sm leading-tight flex-1">
+                                {addon.name}
+                              </div>
+                              <div className="text-right ml-2">
+                                <div className="font-bold text-primary">
+                                  {formatCurrency(addon.price)}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  per user/month
+                                </div>
+                              </div>
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {addon.description}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                  
+                  {selectedAddOns.length > 0 && (
+                    <div className="mt-6 p-4 bg-muted/20 rounded-lg">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <div className="font-medium">
+                            {selectedAddOns.length} add-on{selectedAddOns.length > 1 ? 's' : ''} selected
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            Monthly cost: {formatCurrency(
+                              selectedAddOns.reduce((total, addonId) => {
+                                const addon = NOAH_ADDONS.find(a => a.id === addonId)!;
+                                return total + (addon.price * (quote.inputs.users || 1));
+                              }, 0)
+                            )}
+                          </div>
+                        </div>
+                        <Button onClick={addSelectedAddOns}>
+                          Add Selected Add-ons
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Step 6: Review & Customize */}
+          {currentStep === 6 && (
             <div className="space-y-6">
               {/* Current Quote Summary */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1164,8 +1386,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 6: Generate Quote */}
-          {currentStep === 6 && (
+          {/* Step 7: Generate Quote */}
+          {currentStep === 7 && (
             <div className="space-y-6">
               <div className="flex justify-between items-center">
                 <div>
@@ -1410,10 +1632,22 @@ export function ManagedServicesWizard() {
                       variant="outline" 
                       className="border-blue-300 text-blue-700 hover:bg-blue-100"
                       onClick={() => {
-                        // Use Link component instead of window.location.href to avoid page reload
-                        const link = document.createElement('a');
-                        link.href = '/admin/pricing?tab=scenarios';
-                        link.click();
+                        // Store quote data for What-If Scenarios and navigate properly
+                        const quoteForScenarios = {
+                          id: savedQuoteId || 'temp-id',
+                          quote_number: `MS-${Date.now()}`,
+                          company_name: quote.inputs.customerName,
+                          total_amount: quote.total,
+                          quote_data: {
+                            type: 'managed_services',
+                            inputs: quote.inputs,
+                            items: quote.items,
+                            total: quote.total,
+                            pricePerUser: quote.pricePerUser
+                          }
+                        };
+                        sessionStorage.setItem('whatIfQuoteData', JSON.stringify(quoteForScenarios));
+                        navigate('/admin/pricing?tab=scenarios');
                       }}
                     >
                       <Calculator className="w-4 h-4 mr-2" />
@@ -1487,7 +1721,7 @@ export function ManagedServicesWizard() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              onClick={() => window.location.href = "/"}
+              onClick={() => navigate('/')}
             >
               Main Menu
             </Button>
