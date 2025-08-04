@@ -7,7 +7,9 @@ import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatCurrency, formatPercentage } from '@/lib/formatters';
-import { Calculator, TrendingUp, TrendingDown, Target, Zap, AlertTriangle } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { Calculator, TrendingUp, TrendingDown, Target, Zap, AlertTriangle, Download, Save, Upload } from 'lucide-react';
 
 interface ScenarioConfig {
   baseUsers: number;
@@ -29,7 +31,17 @@ interface ScenarioResult {
   competitivePosition: string;
 }
 
+interface QuoteData {
+  inputs?: any;
+  items?: any[];
+  total?: number;
+  subtotal?: number;
+  pricePerUser?: number;
+}
+
 const WhatIfScenarioBuilder = () => {
+  const { toast } = useToast();
+  const [loadedQuote, setLoadedQuote] = useState<any>(null);
   const [config, setConfig] = useState<ScenarioConfig>({
     baseUsers: 25,
     baseCostPerUser: 75,
@@ -40,6 +52,35 @@ const WhatIfScenarioBuilder = () => {
   });
 
   const [scenarios, setScenarios] = useState<ScenarioResult[]>([]);
+
+  // Load quote data from sessionStorage if available
+  useEffect(() => {
+    const storedQuoteData = sessionStorage.getItem('whatIfQuoteData');
+    if (storedQuoteData) {
+      try {
+        const quoteData = JSON.parse(storedQuoteData);
+        setLoadedQuote(quoteData);
+        
+        // Extract data from managed services quote
+        if (quoteData.quote_data?.type === 'managed_services') {
+          const { inputs, total, pricePerUser } = quoteData.quote_data;
+          if (inputs && total && inputs.users > 0) {
+            setConfig(prev => ({
+              ...prev,
+              baseUsers: inputs.users,
+              basePricePerUser: pricePerUser || (total / inputs.users),
+              baseCostPerUser: Math.round((pricePerUser || (total / inputs.users)) * 0.6) // Assume 40% margin baseline
+            }));
+          }
+        }
+        
+        // Clear the sessionStorage after loading
+        sessionStorage.removeItem('whatIfQuoteData');
+      } catch (error) {
+        console.error('Error loading quote data:', error);
+      }
+    }
+  }, []);
 
   // OML Level definitions
   const omlLevels = [
@@ -99,6 +140,57 @@ const WhatIfScenarioBuilder = () => {
     setScenarios(newScenarios);
   };
 
+  const saveScenarioAsQuote = async (scenario: ScenarioResult) => {
+    try {
+      if (!loadedQuote) {
+        toast({
+          title: "Error",
+          description: "No base quote loaded to modify",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Create modified quote data
+      const modifiedQuoteData = {
+        ...loadedQuote,
+        quote_number: `${loadedQuote.quote_number}-SCENARIO-${Date.now()}`,
+        total_amount: scenario.totalPrice,
+        status: 'draft',
+        quote_data: {
+          ...loadedQuote.quote_data,
+          total: scenario.totalPrice,
+          pricePerUser: scenario.effectivePricePerUser,
+          scenarioConfig: config,
+          originalQuoteId: loadedQuote.id
+        },
+        id: undefined,
+        created_at: undefined
+      };
+
+      const { data, error } = await supabase
+        .from('quotes')
+        .insert(modifiedQuoteData)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      toast({
+        title: "Success",
+        description: `Scenario saved as new quote: ${data.quote_number}`
+      });
+
+    } catch (error) {
+      console.error('Error saving scenario:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save scenario as quote",
+        variant: "destructive"
+      });
+    }
+  };
+
   useEffect(() => {
     generateScenarios();
   }, [config]);
@@ -125,6 +217,22 @@ const WhatIfScenarioBuilder = () => {
 
   return (
     <div className="space-y-6">
+      {/* Quote Context Card */}
+      {loadedQuote && (
+        <Card className="border-blue-200 bg-blue-50">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-blue-900">
+              <Upload className="h-5 w-5" />
+              Loaded Quote: {loadedQuote.quote_number}
+            </CardTitle>
+            <CardDescription className="text-blue-700">
+              Base quote for {loadedQuote.company_name} - {formatCurrency(loadedQuote.total_amount)} 
+              {loadedQuote.quote_data?.inputs?.users && ` (${loadedQuote.quote_data.inputs.users} users)`}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -133,6 +241,7 @@ const WhatIfScenarioBuilder = () => {
           </CardTitle>
           <CardDescription>
             Test different pricing scenarios with OML adjustments and scaling factors
+            {loadedQuote ? ' - Based on loaded quote data' : ''}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -267,7 +376,7 @@ const WhatIfScenarioBuilder = () => {
                   <TableHead>Margin $</TableHead>
                   <TableHead>Margin %</TableHead>
                   <TableHead>Price/User</TableHead>
-                  <TableHead>Position</TableHead>
+                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -284,9 +393,17 @@ const WhatIfScenarioBuilder = () => {
                     </TableCell>
                     <TableCell>{formatCurrency(scenario.effectivePricePerUser)}</TableCell>
                     <TableCell>
-                      <Badge className={getCompetitiveColor(scenario.competitivePosition)}>
-                        {scenario.competitivePosition}
-                      </Badge>
+                      {loadedQuote && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => saveScenarioAsQuote(scenario)}
+                          className="text-xs"
+                        >
+                          <Save className="w-3 h-3 mr-1" />
+                          Save as Quote
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

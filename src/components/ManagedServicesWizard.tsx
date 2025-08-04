@@ -1,4 +1,4 @@
-import React, { useState, useReducer } from 'react';
+import React, { useState, useReducer, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -536,6 +536,37 @@ export function ManagedServicesWizard() {
     category: 'Custom Services'
   });
   const { toast } = useToast();
+
+  // Load quote data from sessionStorage if editing
+  useEffect(() => {
+    const storedQuoteData = sessionStorage.getItem('editQuoteData');
+    if (storedQuoteData) {
+      try {
+        const quoteData = JSON.parse(storedQuoteData);
+        if (quoteData.quote_data?.type === 'managed_services') {
+          setSavedQuoteId(quoteData.id);
+          setIsEditMode(true);
+          
+          // Restore quote state
+          const { inputs, items, notes, trialMonthlyAmount, bottomLineDiscount } = quoteData.quote_data;
+          dispatch({ type: 'UPDATE_INPUTS', payload: inputs });
+          if (notes) dispatch({ type: 'SET_NOTES', payload: notes });
+          if (trialMonthlyAmount) dispatch({ type: 'SET_TRIAL_AMOUNT', payload: trialMonthlyAmount });
+          if (bottomLineDiscount) dispatch({ type: 'SET_BOTTOM_DISCOUNT', payload: bottomLineDiscount });
+          
+          toast({
+            title: "Quote Loaded",
+            description: `Editing quote: ${quoteData.quote_number}`
+          });
+        }
+        
+        // Clear the sessionStorage after loading
+        sessionStorage.removeItem('editQuoteData');
+      } catch (error) {
+        console.error('Error loading quote data:', error);
+      }
+    }
+  }, []);
 
   const steps = [
     { id: 1, title: 'Customer Info', icon: Users },
@@ -1378,7 +1409,12 @@ export function ManagedServicesWizard() {
                     <Button 
                       variant="outline" 
                       className="border-blue-300 text-blue-700 hover:bg-blue-100"
-                      onClick={() => window.location.href = '/admin-pricing?tab=scenarios'}
+                      onClick={() => {
+                        // Use Link component instead of window.location.href to avoid page reload
+                        const link = document.createElement('a');
+                        link.href = '/admin/pricing?tab=scenarios';
+                        link.click();
+                      }}
                     >
                       <Calculator className="w-4 h-4 mr-2" />
                       What-If Scenarios

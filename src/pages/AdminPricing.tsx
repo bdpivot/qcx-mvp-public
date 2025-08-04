@@ -1,11 +1,23 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ProductPricingManager } from '@/components/ProductPricingManager';
 import { PricingCalculator } from '@/components/PricingCalculator';
 import WhatIfScenarioBuilder from '@/components/WhatIfScenarioBuilder';
+import { QuoteManager } from '@/components/QuoteManager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
+import { useSearchParams } from 'react-router-dom';
 
 export default function AdminPricing() {
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState('calculator');
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['calculator', 'pricing', 'templates', 'scenarios', 'quotes'].includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
+
   return (
     <div className="p-6 space-y-6">
       <div>
@@ -13,12 +25,13 @@ export default function AdminPricing() {
         <p className="text-muted-foreground">Manage product pricing, calculate based on discovery counts, and run what-if scenarios</p>
       </div>
 
-      <Tabs defaultValue="calculator" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList>
           <TabsTrigger value="calculator">Discovery Calculator</TabsTrigger>
           <TabsTrigger value="pricing">Product Pricing</TabsTrigger>
           <TabsTrigger value="templates">Quote Templates</TabsTrigger>
           <TabsTrigger value="scenarios">What-If Scenarios</TabsTrigger>
+          <TabsTrigger value="quotes">Quote Management</TabsTrigger>
         </TabsList>
         
         <TabsContent value="calculator">
@@ -35,6 +48,10 @@ export default function AdminPricing() {
         
         <TabsContent value="scenarios">
           <WhatIfScenarioBuilder />
+        </TabsContent>
+
+        <TabsContent value="quotes">
+          <QuoteManager />
         </TabsContent>
       </Tabs>
     </div>
