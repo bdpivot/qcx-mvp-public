@@ -9,6 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
+import { supabase } from '@/integrations/supabase/client';
 import { 
   ChevronRight, 
   ChevronLeft, 
@@ -23,7 +24,8 @@ import {
   Edit,
   Trash2,
   FileText,
-  Download
+  Download,
+  Save
 } from 'lucide-react';
 
 // Types for Managed Services
@@ -430,6 +432,8 @@ export function ManagedServicesWizard() {
   const [currentStep, setCurrentStep] = useState(1);
   const [quote, dispatch] = useReducer(quoteReducer, initialQuoteState);
   const [editingItem, setEditingItem] = useState<string | null>(null);
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null);
   const [customItem, setCustomItem] = useState({
     service: '',
     description: '',
@@ -509,6 +513,76 @@ export function ManagedServicesWizard() {
       title: "Item Added",
       description: "Custom service item has been added to the quote."
     });
+  };
+
+  const saveQuote = async () => {
+    try {
+      if (!quote.inputs.customerName || !quote.inputs.customerEmail) {
+        toast({
+          title: "Error",
+          description: "Customer name and email are required to save the quote",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const quoteData = {
+        quote_number: `MS-${Date.now()}`,
+        company_name: quote.inputs.customerName,
+        contact_name: quote.inputs.customerName,
+        contact_email: quote.inputs.customerEmail,
+        total_amount: quote.total,
+        status: 'draft',
+        quote_data: JSON.parse(JSON.stringify({
+          type: 'managed_services',
+          inputs: quote.inputs,
+          items: quote.items,
+          subtotal: quote.subtotal,
+          total: quote.total,
+          pricePerUser: quote.pricePerUser,
+          notes: quote.notes,
+          trialMonthlyAmount: quote.trialMonthlyAmount,
+          bottomLineDiscount: quote.bottomLineDiscount
+        }))
+      };
+
+      let result;
+      if (savedQuoteId) {
+        // Update existing quote
+        result = await supabase
+          .from('quotes')
+          .update(quoteData)
+          .eq('id', savedQuoteId)
+          .select()
+          .single();
+      } else {
+        // Create new quote
+        result = await supabase
+          .from('quotes')
+          .insert(quoteData)
+          .select()
+          .single();
+      }
+
+      if (result.error) {
+        throw result.error;
+      }
+
+      setSavedQuoteId(result.data.id);
+      setIsEditMode(true);
+      
+      toast({
+        title: "Success",
+        description: savedQuoteId ? "Quote updated successfully" : "Quote saved successfully"
+      });
+    } catch (error) {
+      console.error('Error saving quote:', error);
+      toast({
+        title: "Error",
+        description: "Failed to save quote",
+        variant: "destructive"
+      });
+    }
   };
 
   const generateManagedQuote = () => {
@@ -967,60 +1041,221 @@ export function ManagedServicesWizard() {
 
           {/* Step 6: Generate Quote */}
           {currentStep === 6 && (
-            <div className="space-y-6 text-center">
-              <div className="space-y-2">
-                <h3 className="text-2xl font-bold">Quote Ready for Generation</h3>
-                <p className="text-muted-foreground">
-                  Generate your managed services quote and Microsoft licensing addendum
-                </p>
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-2xl font-bold">Quote Summary & Configuration</h3>
+                  <p className="text-muted-foreground">
+                    Review and adjust your managed services quote
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={saveQuote} variant="outline">
+                    <Save className="w-4 h-4 mr-2" />
+                    {savedQuoteId ? 'Update Quote' : 'Save Quote'}
+                  </Button>
+                  {savedQuoteId && (
+                    <Badge variant="secondary">Quote ID: {savedQuoteId.slice(0, 8)}</Badge>
+                  )}
+                </div>
               </div>
+              
+              <div className="space-y-4">
+                {/* Customer Information */}
+                <Card className="p-4">
+                  <h4 className="font-medium mb-2">Customer Information</h4>
+                  <div className="text-sm space-y-1">
+                    <div><strong>Name:</strong> {quote.inputs.customerName}</div>
+                    <div><strong>Email:</strong> {quote.inputs.customerEmail}</div>
+                    <div><strong>Contract Term:</strong> {quote.inputs.contractTerm} months</div>
+                    <div><strong>Co-Managed:</strong> {quote.inputs.isCoManaged ? 'Yes' : 'No'}</div>
+                  </div>
+                </Card>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
-                <Card className="p-6">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg">Managed Services Quote</CardTitle>
-                    <CardDescription>
-                      Complete managed services proposal
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="text-2xl font-bold text-primary">
-                      ${quote.total.toFixed(2)}/month
+                {/* Editable Quote Items */}
+                <Card className="p-4">
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 className="font-medium">Services & Pricing</h4>
+                    <Badge variant="outline" className="text-xs">
+                      Click Edit to adjust quantities and prices
+                    </Badge>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b">
+                          <th className="text-left py-2">Service</th>
+                          <th className="text-center py-2">Qty</th>
+                          <th className="text-right py-2">Unit Price</th>
+                          <th className="text-right py-2">Total</th>
+                          <th className="text-center py-2">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {quote.items.map((item) => (
+                          <tr key={item.id} className="border-b">
+                            <td className="py-2">
+                              <div>
+                                <div className="font-medium">{item.service}</div>
+                                <div className="text-xs text-muted-foreground">{item.description}</div>
+                                <Badge variant="outline" className="text-xs mt-1">{item.category}</Badge>
+                              </div>
+                            </td>
+                            <td className="text-center py-2">
+                              {editingItem === item.id ? (
+                                <Input
+                                  type="number"
+                                  value={item.quantity}
+                                  onChange={(e) => {
+                                    const quantity = parseInt(e.target.value) || 0;
+                                    dispatch({ 
+                                      type: 'UPDATE_ITEM', 
+                                      payload: { id: item.id, updates: { quantity } }
+                                    });
+                                  }}
+                                  className="w-16 text-center"
+                                  min="0"
+                                />
+                              ) : (
+                                item.quantity
+                              )}
+                            </td>
+                            <td className="text-right py-2">
+                              {editingItem === item.id ? (
+                                <Input
+                                  type="number"
+                                  value={item.unitPrice}
+                                  onChange={(e) => {
+                                    const unitPrice = parseFloat(e.target.value) || 0;
+                                    dispatch({ 
+                                      type: 'UPDATE_ITEM', 
+                                      payload: { id: item.id, updates: { unitPrice } }
+                                    });
+                                  }}
+                                  className="w-24 text-right"
+                                  min="0"
+                                  step="0.01"
+                                />
+                              ) : (
+                                `$${item.unitPrice.toFixed(2)}`
+                              )}
+                            </td>
+                            <td className="text-right py-2 font-medium">
+                              ${item.total.toFixed(2)}
+                            </td>
+                            <td className="text-center py-2">
+                              <div className="flex justify-center gap-1">
+                                {editingItem === item.id ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setEditingItem(null);
+                                      if (savedQuoteId) {
+                                        saveQuote(); // Auto-save when editing is complete
+                                      }
+                                    }}
+                                  >
+                                    <CheckCircle className="w-3 h-3" />
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setEditingItem(item.id)}
+                                  >
+                                    <Edit className="w-3 h-3" />
+                                  </Button>
+                                )}
+                                {item.isCustom && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      dispatch({ type: 'REMOVE_ITEM', payload: item.id });
+                                      if (savedQuoteId) {
+                                        setTimeout(() => saveQuote(), 100); // Auto-save after removal
+                                      }
+                                    }}
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  
+                  {/* Summary totals */}
+                  <div className="mt-4 pt-4 border-t">
+                    <div className="flex justify-between items-center">
+                      <span className="text-lg font-semibold">Monthly Total:</span>
+                      <span className="text-xl font-bold">${quote.total.toFixed(2)}</span>
                     </div>
                     {quote.inputs.users > 0 && (
-                      <div className="text-sm text-muted-foreground">
-                        ${quote.pricePerUser.toFixed(2)} per user/month
+                      <div className="flex justify-between items-center text-sm text-muted-foreground">
+                        <span>Per User/Month:</span>
+                        <span>${quote.pricePerUser.toFixed(2)}</span>
                       </div>
                     )}
-                    <Button onClick={generateManagedQuote} className="w-full">
-                      <Download className="w-4 h-4 mr-2" />
-                      Generate Managed Services Quote
-                    </Button>
-                  </CardContent>
+                  </div>
                 </Card>
 
-                <Card className="p-6">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-lg">Microsoft Product Addendum</CardTitle>
-                    <CardDescription>
-                      Office 365 and licensing recommendations
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="text-sm space-y-1">
-                      {quote.inputs.users > 0 && (
-                        <div>Office 365: {LICENSE_RULES.office365BusinessPremium.recommendation(quote.inputs.users)} licenses</div>
-                      )}
-                      {(quote.inputs.devices + quote.inputs.workstations) > 0 && (
-                        <div>Defender: {LICENSE_RULES.defenderBusiness.recommendation(quote.inputs.devices + quote.inputs.workstations)} licenses</div>
-                      )}
-                    </div>
-                    <Button onClick={generateMicrosoftAddendum} variant="outline" className="w-full">
-                      <Download className="w-4 h-4 mr-2" />
-                      Generate Microsoft Addendum
-                    </Button>
-                  </CardContent>
+                {/* Notes */}
+                <Card className="p-4">
+                  <h4 className="font-medium mb-2">Notes</h4>
+                  <textarea
+                    value={quote.notes}
+                    onChange={(e) => dispatch({ type: 'SET_NOTES', payload: e.target.value })}
+                    placeholder="Add any additional notes or terms..."
+                    className="w-full p-3 border rounded-md resize-none"
+                    rows={3}
+                  />
                 </Card>
+
+                {/* Action buttons */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Card className="p-6">
+                    <CardHeader className="pb-4">
+                      <CardTitle className="text-lg">Managed Services Quote</CardTitle>
+                      <CardDescription>
+                        Download complete managed services proposal
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <Button onClick={generateManagedQuote} className="w-full">
+                        <Download className="w-4 h-4 mr-2" />
+                        Generate Quote PDF
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="p-6">
+                    <CardHeader className="pb-4">
+                      <CardTitle className="text-lg">Microsoft Product Addendum</CardTitle>
+                      <CardDescription>
+                        Office 365 and licensing recommendations
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div className="text-sm space-y-1">
+                        {quote.inputs.users > 0 && (
+                          <div>Office 365: {LICENSE_RULES.office365BusinessPremium.recommendation(quote.inputs.users)} licenses</div>
+                        )}
+                        {(quote.inputs.devices + quote.inputs.workstations) > 0 && (
+                          <div>Defender: {LICENSE_RULES.defenderBusiness.recommendation(quote.inputs.devices + quote.inputs.workstations)} licenses</div>
+                        )}
+                      </div>
+                      <Button onClick={generateMicrosoftAddendum} variant="outline" className="w-full">
+                        <Download className="w-4 h-4 mr-2" />
+                        Generate Microsoft Addendum
+                      </Button>
+                    </CardContent>
+                  </Card>
+                </div>
               </div>
             </div>
           )}
