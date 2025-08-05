@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, separateMicrosoftProducts } from '@/lib/formatters';
-import { Calculator, Download, Upload } from 'lucide-react';
+import { Calculator, Download, Upload, Copy } from 'lucide-react';
 
 interface PricingProduct {
   id: string;
@@ -79,6 +79,7 @@ export function PricingCalculator() {
   const [products, setProducts] = useState<PricingProduct[]>(defaultProducts);
   const [calculations, setCalculations] = useState<CalculationItem[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [copyQuantities, setCopyQuantities] = useState<Record<string, number>>({});
   const { toast } = useToast();
 
   // Load saved data on mount
@@ -189,6 +190,26 @@ export function PricingCalculator() {
     });
   };
 
+  const copyQuantityToPricingModel = (category: string, pricingModel: string, quantity: number) => {
+    // Only allow for Complete Care and Core Protection Suite
+    if (category !== 'NOAH Complete Care' && category !== 'NOAH Core Protection Suite') {
+      return;
+    }
+
+    const productsToUpdate = products.filter(p => 
+      p.category === category && p.pricingModel === pricingModel && p.isActive
+    );
+
+    productsToUpdate.forEach(product => {
+      handleQuantityChange(product.id, quantity);
+    });
+
+    toast({
+      title: "Quantities Copied",
+      description: `Applied ${quantity} to all ${pricingModel} products in ${category}`,
+    });
+  };
+
   const groupedProducts = getGroupedProducts();
   const totals = getTotals();
   const { mspItems, microsoftItems } = separateMicrosoftProducts(calculations);
@@ -214,49 +235,91 @@ export function PricingCalculator() {
         </TabsList>
         
         <TabsContent value="calculator" className="space-y-6">
-          {Object.entries(groupedProducts).map(([category, categoryProducts]) => (
-            <Card key={category}>
-              <CardHeader>
-                <CardTitle className="text-lg">{category}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Product Name</TableHead>
-                      <TableHead>Pricing Model</TableHead>
-                      <TableHead>Unit Price</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Total</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {categoryProducts.map((product) => (
-                      <TableRow key={product.id}>
-                        <TableCell className="font-medium">{product.productName}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{product.pricingModel}</Badge>
-                        </TableCell>
-                        <TableCell>{formatCurrency(product.customerPrice)}</TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            min="0"
-                            value={quantities[product.id] || 0}
-                            onChange={(e) => handleQuantityChange(product.id, parseInt(e.target.value) || 0)}
-                            className="w-20"
-                          />
-                        </TableCell>
-                        <TableCell>
-                          {formatCurrency((quantities[product.id] || 0) * product.customerPrice)}
-                        </TableCell>
+          {Object.entries(groupedProducts).map(([category, categoryProducts]) => {
+            // Show copy functionality only for Complete Care and Core Protection Suite
+            const showCopyFeature = category === 'NOAH Complete Care' || category === 'NOAH Core Protection Suite';
+            const pricingModels = showCopyFeature ? [...new Set(categoryProducts.map(p => p.pricingModel))] : [];
+            
+            return (
+              <Card key={category}>
+                <CardHeader>
+                  <CardTitle className="text-lg">{category}</CardTitle>
+                  {showCopyFeature && pricingModels.length > 0 && (
+                    <div className="text-sm text-muted-foreground">
+                      <p>Quick Copy: Enter a quantity and click copy to apply to all products with the same pricing model</p>
+                       <div className="flex flex-wrap gap-2 mt-2">
+                        {pricingModels.map(model => {
+                          const copyKey = `${category}-${model}`;
+                          const copyQuantity = copyQuantities[copyKey] || 0;
+                          return (
+                            <div key={model} className="flex items-center gap-1 border rounded-md p-1">
+                              <Badge variant="outline" className="text-xs">{model}</Badge>
+                              <Input
+                                type="number"
+                                min="0"
+                                placeholder="qty"
+                                value={copyQuantity || ''}
+                                onChange={(e) => setCopyQuantities(prev => ({
+                                  ...prev,
+                                  [copyKey]: parseInt(e.target.value) || 0
+                                }))}
+                                className="w-16 h-6 text-xs"
+                              />
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => copyQuantity > 0 && copyQuantityToPricingModel(category, model, copyQuantity)}
+                                className="h-6 w-6 p-0"
+                                disabled={copyQuantity <= 0}
+                              >
+                                <Copy className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Product Name</TableHead>
+                        <TableHead>Pricing Model</TableHead>
+                        <TableHead>Unit Price</TableHead>
+                        <TableHead>Quantity</TableHead>
+                        <TableHead>Total</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          ))}
+                    </TableHeader>
+                    <TableBody>
+                      {categoryProducts.map((product) => (
+                        <TableRow key={product.id}>
+                          <TableCell className="font-medium">{product.productName}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{product.pricingModel}</Badge>
+                          </TableCell>
+                          <TableCell>{formatCurrency(product.customerPrice)}</TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              min="0"
+                              value={quantities[product.id] || 0}
+                              onChange={(e) => handleQuantityChange(product.id, parseInt(e.target.value) || 0)}
+                              className="w-20"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            {formatCurrency((quantities[product.id] || 0) * product.customerPrice)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            );
+          })}
         </TabsContent>
 
         <TabsContent value="summary" className="space-y-6">
