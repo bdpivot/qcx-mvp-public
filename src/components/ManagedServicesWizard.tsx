@@ -142,7 +142,7 @@ const LICENSE_RULES = {
 // Legacy NOAH_ADDONS array removed - using database products instead
 
 type WizardAction = 
-  | { type: 'UPDATE_INPUTS'; payload: Partial<ManagedServiceInputs> }
+  | { type: 'UPDATE_INPUTS'; payload: Partial<ManagedServiceInputs> & { products?: DatabaseProduct[] } }
   | { type: 'ADD_CUSTOM_ITEM'; payload: ManagedServiceItem }
   | { type: 'UPDATE_ITEM'; payload: { id: string; updates: Partial<ManagedServiceItem> } }
   | { type: 'REMOVE_ITEM'; payload: string }
@@ -150,7 +150,7 @@ type WizardAction =
   | { type: 'SET_TRIAL_AMOUNT'; payload: number }
   | { type: 'SET_BOTTOM_DISCOUNT'; payload: number }
   | { type: 'ADD_ADDON_ITEMS'; payload: ManagedServiceItem[] }
-  | { type: 'RECALCULATE' };
+  | { type: 'RECALCULATE'; payload?: { products?: DatabaseProduct[] } };
 
 const initialInputs: ManagedServiceInputs = {
   servers: 0,
@@ -159,7 +159,7 @@ const initialInputs: ManagedServiceInputs = {
   users: 0,
   applications: 0,
   mailboxes: 0,
-  sites: 1,
+  sites: 0,
   isCoManaged: false,
   customerName: '',
   customerEmail: '',
@@ -180,8 +180,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   };
 
   if (inputs.servers > 0) {
-    const unitPrice = PRICING_RULES.serverManagement * discount;
-    const unitCost = COST_RULES.serverManagement * discount;
+    const serverProduct = findProduct('server management') || findProduct('server');
+    const unitPrice = serverProduct ? serverProduct.unit_price * discount : PRICING_RULES.serverManagement * discount;
+    const unitCost = serverProduct ? serverProduct.unit_cost * discount : COST_RULES.serverManagement * discount;
     const total = inputs.servers * unitPrice;
     const totalCost = inputs.servers * unitCost;
     const margin = total - totalCost;
@@ -189,8 +190,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'server-management',
-      category: 'Infrastructure',
-      service: 'Server Management',
+      category: 'NOAH Complete Care',
+      service: serverProduct?.name || 'Server Management',
       description: '24/7 monitoring, patching, maintenance, and support',
       quantity: inputs.servers,
       unitPrice,
@@ -203,8 +204,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   if (inputs.workstations > 0) {
-    const unitPrice = PRICING_RULES.workstationManagement * discount;
-    const unitCost = COST_RULES.workstationManagement * discount;
+    const workstationProduct = findProduct('workstation management') || findProduct('workstation') || findProduct('endpoint');
+    const unitPrice = workstationProduct ? workstationProduct.unit_price * discount : PRICING_RULES.workstationManagement * discount;
+    const unitCost = workstationProduct ? workstationProduct.unit_cost * discount : COST_RULES.workstationManagement * discount;
     const total = inputs.workstations * unitPrice;
     const totalCost = inputs.workstations * unitCost;
     const margin = total - totalCost;
@@ -212,8 +214,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'workstation-management',
-      category: 'Endpoint Management',
-      service: 'Workstation Management',
+      category: 'NOAH Complete Care',
+      service: workstationProduct?.name || 'Workstation Management',
       description: 'Endpoint monitoring, patching, and remote support',
       quantity: inputs.workstations,
       unitPrice,
@@ -226,8 +228,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   if (inputs.devices > 0) {
-    const unitPrice = PRICING_RULES.deviceManagement * discount;
-    const unitCost = COST_RULES.deviceManagement * discount;
+    const deviceProduct = findProduct('mobile device') || findProduct('device management') || findProduct('mdm');
+    const unitPrice = deviceProduct ? deviceProduct.unit_price * discount : PRICING_RULES.deviceManagement * discount;
+    const unitCost = deviceProduct ? deviceProduct.unit_cost * discount : COST_RULES.deviceManagement * discount;
     const total = inputs.devices * unitPrice;
     const totalCost = inputs.devices * unitCost;
     const margin = total - totalCost;
@@ -235,8 +238,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'device-management',
-      category: 'Endpoint Management',
-      service: 'Mobile Device Management',
+      category: 'NOAH Complete Care',
+      service: deviceProduct?.name || 'Mobile Device Management',
       description: 'Mobile device security, configuration, and support',
       quantity: inputs.devices,
       unitPrice,
@@ -249,8 +252,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   if (inputs.users > 0) {
-    const unitPrice = PRICING_RULES.userSupport * discount;
-    const unitCost = COST_RULES.userSupport * discount;
+    const userProduct = findProduct('user support') || findProduct('help desk') || findProduct('end user');
+    const unitPrice = userProduct ? userProduct.unit_price * discount : PRICING_RULES.userSupport * discount;
+    const unitCost = userProduct ? userProduct.unit_cost * discount : COST_RULES.userSupport * discount;
     const total = inputs.users * unitPrice;
     const totalCost = inputs.users * unitCost;
     const margin = total - totalCost;
@@ -258,8 +262,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'user-support',
-      category: 'User Support',
-      service: 'End User Support',
+      category: 'NOAH Complete Care',
+      service: userProduct?.name || 'End User Support',
       description: 'Help desk support, user training, and account management',
       quantity: inputs.users,
       unitPrice,
@@ -272,8 +276,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   if (inputs.applications > 0) {
-    const unitPrice = PRICING_RULES.applicationManagement * discount;
-    const unitCost = COST_RULES.applicationManagement * discount;
+    const appProduct = findProduct('application management') || findProduct('application') || findProduct('app management');
+    const unitPrice = appProduct ? appProduct.unit_price * discount : PRICING_RULES.applicationManagement * discount;
+    const unitCost = appProduct ? appProduct.unit_cost * discount : COST_RULES.applicationManagement * discount;
     const total = inputs.applications * unitPrice;
     const totalCost = inputs.applications * unitCost;
     const margin = total - totalCost;
@@ -281,8 +286,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'application-management',
-      category: 'Application Services',
-      service: 'Application Management',
+      category: 'NOAH Complete Care',
+      service: appProduct?.name || 'Application Management',
       description: 'Application deployment, updates, and configuration management',
       quantity: inputs.applications,
       unitPrice,
@@ -295,8 +300,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   if (inputs.mailboxes > 0) {
-    const unitPrice = PRICING_RULES.emailSecurity * discount;
-    const unitCost = COST_RULES.emailSecurity * discount;
+    const emailProduct = findProduct('email security') || findProduct('email') || findProduct('mail security');
+    const unitPrice = emailProduct ? emailProduct.unit_price * discount : PRICING_RULES.emailSecurity * discount;
+    const unitCost = emailProduct ? emailProduct.unit_cost * discount : COST_RULES.emailSecurity * discount;
     const total = inputs.mailboxes * unitPrice;
     const totalCost = inputs.mailboxes * unitCost;
     const margin = total - totalCost;
@@ -304,8 +310,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'email-security',
-      category: 'Security Services',
-      service: 'Email Security & Management',
+      category: 'NOAH Core Protection Suite',
+      service: emailProduct?.name || 'Email Security & Management',
       description: 'Email filtering, backup, compliance, and security monitoring',
       quantity: inputs.mailboxes,
       unitPrice,
@@ -318,8 +324,9 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   if (inputs.sites > 0) {
-    const unitPrice = PRICING_RULES.siteManagement * discount;
-    const unitCost = COST_RULES.siteManagement * discount;
+    const siteProduct = findProduct('site management') || findProduct('network management') || findProduct('firewall');
+    const unitPrice = siteProduct ? siteProduct.unit_price * discount : PRICING_RULES.siteManagement * discount;
+    const unitCost = siteProduct ? siteProduct.unit_cost * discount : COST_RULES.siteManagement * discount;
     const total = inputs.sites * unitPrice;
     const totalCost = inputs.sites * unitCost;
     const margin = total - totalCost;
@@ -327,8 +334,8 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
     baseItems.push({
       id: 'site-management',
-      category: 'Site Services',
-      service: 'Site Management',
+      category: 'NOAH Complete Care',
+      service: siteProduct?.name || 'Site Management',
       description: 'Network monitoring, firewall management, and on-site support coordination',
       quantity: inputs.sites,
       unitPrice,
@@ -692,6 +699,60 @@ export function ManagedServicesWizard() {
   });
   const { toast } = useToast();
 
+  // Load products from database
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        setLoadingProducts(true);
+        const { data: products, error } = await supabase
+          .from('products')
+          .select(`
+            id,
+            name,
+            unit_price,
+            unit_cost,
+            category_id,
+            product_categories (
+              name
+            )
+          `)
+          .eq('is_active', true)
+          .order('name');
+
+        if (error) throw error;
+
+        const transformedProducts = products.map(product => ({
+          id: product.id,
+          name: product.name,
+          unit_price: product.unit_price || 0,
+          unit_cost: product.unit_cost || 0,
+          category_id: product.category_id,
+          category_name: product.product_categories?.name || 'Other'
+        }));
+
+        setDatabaseProducts(transformedProducts);
+      } catch (error) {
+        console.error('Error loading products:', error);
+        toast({
+          title: "Error Loading Products",
+          description: "Failed to load product data. Using default pricing.",
+          variant: "destructive"
+        });
+      } finally {
+        setLoadingProducts(false);
+      }
+    };
+
+    loadProducts();
+  }, [toast]);
+
+  // Recalculate quote when database products are loaded
+  useEffect(() => {
+    if (!loadingProducts && databaseProducts.length > 0) {
+      dispatch({ type: 'RECALCULATE', payload: { products: databaseProducts } });
+    }
+  }, [loadingProducts, databaseProducts]);
+
   // Load quote data from sessionStorage if editing
   useEffect(() => {
     const storedQuoteData = sessionStorage.getItem('editQuoteData');
@@ -787,7 +848,10 @@ export function ManagedServicesWizard() {
       sanitizedValue = validateNumericInput(value, 0, 10000);
     }
     
-    dispatch({ type: 'UPDATE_INPUTS', payload: { [field]: sanitizedValue } });
+    dispatch({ 
+      type: 'UPDATE_INPUTS', 
+      payload: { [field]: sanitizedValue, products: databaseProducts } 
+    });
   };
 
   const addCustomItem = () => {
@@ -1502,6 +1566,18 @@ export function ManagedServicesWizard() {
                   Select additional products to complement your managed services foundation:
                 </p>
               </div>
+
+              {loadingProducts && (
+                <div className="text-center py-8">
+                  <div className="text-muted-foreground">Loading available services...</div>
+                </div>
+              )}
+
+              {!loadingProducts && databaseProducts.length === 0 && (
+                <div className="text-center py-8">
+                  <div className="text-muted-foreground">No additional products available.</div>
+                </div>
+              )}
 
               {/* Complete Care Foundation Summary */}
               <Card className="border-primary/20 bg-primary/5">
