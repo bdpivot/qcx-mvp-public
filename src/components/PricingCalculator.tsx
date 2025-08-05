@@ -80,6 +80,13 @@ export function PricingCalculator() {
   const [calculations, setCalculations] = useState<CalculationItem[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [copyQuantities, setCopyQuantities] = useState<Record<string, number>>({});
+  const [globalInputs, setGlobalInputs] = useState({
+    users: 0,
+    mailboxes: 0,
+    sites: 0,
+    servers: 0,
+    devices: 0
+  });
   const { toast } = useToast();
 
   // Load saved data on mount
@@ -191,8 +198,8 @@ export function PricingCalculator() {
   };
 
   const copyQuantityToPricingModel = (category: string, pricingModel: string, quantity: number) => {
-    // Only allow for Complete Care and Core Protection Suite
-    if (category !== 'NOAH Complete Care' && category !== 'NOAH Core Protection Suite') {
+    // Allow for Complete Care, Core Protection Suite, and Microsoft Additions
+    if (category !== 'NOAH Complete Care' && category !== 'NOAH Core Protection Suite' && category !== 'Microsoft Additions') {
       return;
     }
 
@@ -208,6 +215,52 @@ export function PricingCalculator() {
       title: "Quantities Copied",
       description: `Applied ${quantity} to all ${pricingModel} products in ${category}`,
     });
+  };
+
+  const populateFromGlobalInputs = () => {
+    // Reset quantities first
+    const newQuantities: Record<string, number> = {};
+    
+    products.forEach(product => {
+      let quantity = 0;
+      
+      // Skip NOAH Add-ons - leave at 0 for manual input
+      if (product.category === 'NOAH Add-ons') {
+        quantity = 0;
+      }
+      // Map pricing models to global inputs
+      else if (product.pricingModel.includes('per user')) {
+        quantity = globalInputs.users;
+      } else if (product.pricingModel.includes('per mailbox')) {
+        quantity = globalInputs.mailboxes;
+      } else if (product.pricingModel.includes('per site')) {
+        quantity = globalInputs.sites;
+      } else if (product.pricingModel.includes('per server')) {
+        quantity = globalInputs.servers;
+      } else if (product.pricingModel.includes('per device')) {
+        quantity = globalInputs.devices;
+      }
+      
+      newQuantities[product.id] = quantity;
+      
+      if (quantity > 0) {
+        handleQuantityChange(product.id, quantity);
+      }
+    });
+    
+    setQuantities(newQuantities);
+    
+    toast({
+      title: "Quantities Populated",
+      description: "All relevant quantities have been populated from global inputs",
+    });
+  };
+
+  const handleGlobalInputChange = (field: keyof typeof globalInputs, value: number) => {
+    setGlobalInputs(prev => ({
+      ...prev,
+      [field]: value
+    }));
   };
 
   const groupedProducts = getGroupedProducts();
@@ -228,6 +281,78 @@ export function PricingCalculator() {
         </CardHeader>
       </Card>
 
+      {/* Global Inputs Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Quick Discovery Input</CardTitle>
+          <CardDescription>
+            Enter your discovery quantities here to automatically populate all relevant products. NOAH Add-ons will remain at zero for manual input.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-5 gap-4 mb-4">
+            <div className="space-y-2">
+              <Label htmlFor="users">Users</Label>
+              <Input
+                id="users"
+                type="number"
+                min="0"
+                value={globalInputs.users || ''}
+                onChange={(e) => handleGlobalInputChange('users', parseInt(e.target.value) || 0)}
+                className="text-center font-semibold"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="mailboxes">Mailboxes</Label>
+              <Input
+                id="mailboxes"
+                type="number"
+                min="0"
+                value={globalInputs.mailboxes || ''}
+                onChange={(e) => handleGlobalInputChange('mailboxes', parseInt(e.target.value) || 0)}
+                className="text-center font-semibold"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sites">Sites</Label>
+              <Input
+                id="sites"
+                type="number"
+                min="0"
+                value={globalInputs.sites || ''}
+                onChange={(e) => handleGlobalInputChange('sites', parseInt(e.target.value) || 0)}
+                className="text-center font-semibold"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="servers">Servers</Label>
+              <Input
+                id="servers"
+                type="number"
+                min="0"
+                value={globalInputs.servers || ''}
+                onChange={(e) => handleGlobalInputChange('servers', parseInt(e.target.value) || 0)}
+                className="text-center font-semibold"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="devices">Devices</Label>
+              <Input
+                id="devices"
+                type="number"
+                min="0"
+                value={globalInputs.devices || ''}
+                onChange={(e) => handleGlobalInputChange('devices', parseInt(e.target.value) || 0)}
+                className="text-center font-semibold"
+              />
+            </div>
+          </div>
+          <Button onClick={populateFromGlobalInputs} className="w-full">
+            Populate All Quantities
+          </Button>
+        </CardContent>
+      </Card>
+
       <Tabs defaultValue="calculator" className="w-full">
         <TabsList>
           <TabsTrigger value="calculator">Calculator</TabsTrigger>
@@ -236,8 +361,8 @@ export function PricingCalculator() {
         
         <TabsContent value="calculator" className="space-y-6">
           {Object.entries(groupedProducts).map(([category, categoryProducts]) => {
-            // Show copy functionality only for Complete Care and Core Protection Suite
-            const showCopyFeature = category === 'NOAH Complete Care' || category === 'NOAH Core Protection Suite';
+            // Show copy functionality for Complete Care, Core Protection Suite, and Microsoft Additions
+            const showCopyFeature = category === 'NOAH Complete Care' || category === 'NOAH Core Protection Suite' || category === 'Microsoft Additions';
             const pricingModels = showCopyFeature ? [...new Set(categoryProducts.map(p => p.pricingModel))] : [];
             
             return (
