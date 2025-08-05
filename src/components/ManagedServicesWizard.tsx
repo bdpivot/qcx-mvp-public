@@ -47,6 +47,19 @@ interface ManagedServiceInputs {
   customerName: string;
   customerEmail: string;
   contractTerm: 12 | 24 | 36 | 39;
+  // Assessment fields
+  operationalMaturity: 'basic' | 'intermediate' | 'advanced';
+  securityRiskTolerance: 'low' | 'medium' | 'high';
+  budgetRange: 'low' | 'medium' | 'high' | 'enterprise';
+  businessPriorities: string[];
+}
+
+interface AssessmentRecommendations {
+  recommendedServices: string[];
+  securityLevel: 'essential' | 'standard' | 'advanced';
+  managementLevel: 'basic' | 'full' | 'premium';
+  budgetFit: boolean;
+  notes: string[];
 }
 
 interface DatabaseProduct {
@@ -150,7 +163,11 @@ const initialInputs: ManagedServiceInputs = {
   isCoManaged: false,
   customerName: '',
   customerEmail: '',
-  contractTerm: 36
+  contractTerm: 36,
+  operationalMaturity: 'intermediate',
+  securityRiskTolerance: 'medium',
+  budgetRange: 'medium',
+  businessPriorities: []
 };
 
 function calculateManagedServices(inputs: ManagedServiceInputs, products: DatabaseProduct[] = []): ManagedServiceItem[] {
@@ -324,6 +341,92 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
   }
 
   return baseItems;
+}
+
+function generateAssessmentRecommendations(inputs: ManagedServiceInputs): AssessmentRecommendations {
+  const recommendations: AssessmentRecommendations = {
+    recommendedServices: [],
+    securityLevel: 'standard',
+    managementLevel: 'full',
+    budgetFit: true,
+    notes: []
+  };
+
+  // Determine security level based on risk tolerance
+  switch (inputs.securityRiskTolerance) {
+    case 'low':
+      recommendations.securityLevel = 'advanced';
+      recommendations.recommendedServices.push('Advanced Threat Protection', 'Security Monitoring', 'Compliance Management');
+      recommendations.notes.push('High security requirements suggest advanced protection suite');
+      break;
+    case 'medium':
+      recommendations.securityLevel = 'standard';
+      recommendations.recommendedServices.push('Email Security', 'Endpoint Protection');
+      break;
+    case 'high':
+      recommendations.securityLevel = 'essential';
+      recommendations.recommendedServices.push('Basic Antivirus');
+      break;
+  }
+
+  // Determine management level based on operational maturity
+  switch (inputs.operationalMaturity) {
+    case 'basic':
+      recommendations.managementLevel = 'premium';
+      recommendations.recommendedServices.push('24/7 Monitoring', 'Proactive Management', 'User Training');
+      recommendations.notes.push('Lower operational maturity benefits from comprehensive managed services');
+      break;
+    case 'intermediate':
+      recommendations.managementLevel = 'full';
+      recommendations.recommendedServices.push('Monitoring & Maintenance', 'Help Desk Support');
+      break;
+    case 'advanced':
+      recommendations.managementLevel = 'basic';
+      recommendations.recommendedServices.push('Co-managed Services');
+      recommendations.notes.push('High operational maturity allows for co-managed approach');
+      break;
+  }
+
+  // Budget considerations
+  switch (inputs.budgetRange) {
+    case 'low':
+      recommendations.budgetFit = false;
+      recommendations.notes.push('Consider phased implementation or co-managed services to fit budget');
+      break;
+    case 'medium':
+      recommendations.budgetFit = true;
+      recommendations.notes.push('Budget allows for standard service package');
+      break;
+    case 'high':
+    case 'enterprise':
+      recommendations.budgetFit = true;
+      recommendations.recommendedServices.push('Premium Support', 'Advanced Analytics');
+      recommendations.notes.push('Budget allows for premium services and advanced features');
+      break;
+  }
+
+  // Business priority adjustments
+  inputs.businessPriorities.forEach(priority => {
+    switch (priority) {
+      case 'security':
+        recommendations.recommendedServices.push('Security Assessment', 'Vulnerability Management');
+        break;
+      case 'compliance':
+        recommendations.recommendedServices.push('Compliance Monitoring', 'Audit Support');
+        break;
+      case 'productivity':
+        recommendations.recommendedServices.push('Office 365 Optimization', 'User Training');
+        break;
+      case 'cost-reduction':
+        recommendations.notes.push('Focus on automation and efficiency to reduce operational costs');
+        break;
+      case 'scalability':
+        recommendations.recommendedServices.push('Cloud Migration', 'Infrastructure Planning');
+        break;
+    }
+  });
+
+  return recommendations;
 }
 
 function generateOffice365Items(inputs: ManagedServiceInputs): ManagedServiceItem[] {
@@ -579,6 +682,7 @@ export function ManagedServicesWizard() {
   const [showQuoteManager, setShowQuoteManager] = useState(false);
   const [databaseProducts, setDatabaseProducts] = useState<DatabaseProduct[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [assessmentRecommendations, setAssessmentRecommendations] = useState<AssessmentRecommendations | null>(null);
   const [customItem, setCustomItem] = useState({
     service: '',
     description: '',
@@ -621,10 +725,11 @@ export function ManagedServicesWizard() {
 
   const steps = [
     { id: 1, title: 'Business Information', icon: Users },
-    { id: 2, title: 'Infrastructure & Users', icon: Server },
-    { id: 3, title: 'NOAH Add-ons', icon: Zap },
-    { id: 4, title: 'Review & Customize', icon: FileText },
-    { id: 5, title: 'Generate Quote', icon: CheckCircle }
+    { id: 2, title: 'Business Assessment', icon: Settings },
+    { id: 3, title: 'Infrastructure & Users', icon: Server },
+    { id: 4, title: 'NOAH Add-ons', icon: Zap },
+    { id: 5, title: 'Review & Customize', icon: FileText },
+    { id: 6, title: 'Generate Quote', icon: CheckCircle }
   ];
 
   const addSelectedAddOns = () => {
@@ -815,6 +920,21 @@ export function ManagedServicesWizard() {
   const nextStep = () => {
     if (currentStep < steps.length) {
       setCurrentStep(currentStep + 1);
+      
+      // Generate assessment recommendations when moving from step 2 to step 3
+      if (currentStep === 2) {
+        const recommendations = generateAssessmentRecommendations(quote.inputs);
+        setAssessmentRecommendations(recommendations);
+        
+        // Apply co-managed discount recommendation if suggested
+        if (recommendations.managementLevel === 'basic' && !quote.inputs.isCoManaged) {
+          dispatch({ type: 'UPDATE_INPUTS', payload: { isCoManaged: true } });
+          toast({
+            title: "Recommendation Applied",
+            description: "Co-managed services enabled based on your operational maturity level."
+          });
+        }
+      }
     }
   };
 
@@ -1020,8 +1140,244 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 2: Infrastructure & Users (consolidated) */}
+          {/* Step 2: Business Assessment */}
           {currentStep === 2 && (
+            <div className="space-y-8">
+              <div className="text-center mb-6">
+                <h3 className="text-xl font-semibold mb-2">Business Assessment</h3>
+                <p className="text-muted-foreground">
+                  Help us understand your organization to provide tailored recommendations
+                </p>
+              </div>
+
+              {/* Operational Maturity */}
+              <div>
+                <h4 className="text-lg font-semibold mb-4">Operational Maturity Level</h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  How would you describe your organization's current IT operational capabilities?
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[
+                    { 
+                      value: 'basic', 
+                      label: 'Basic', 
+                      description: 'Limited internal IT resources, reactive approach' 
+                    },
+                    { 
+                      value: 'intermediate', 
+                      label: 'Intermediate', 
+                      description: 'Some IT staff, mix of proactive and reactive' 
+                    },
+                    { 
+                      value: 'advanced', 
+                      label: 'Advanced', 
+                      description: 'Strong IT team, proactive management and processes' 
+                    }
+                  ].map((level) => (
+                    <Card 
+                      key={level.value}
+                      className={`cursor-pointer transition-all border-2 ${
+                        quote.inputs.operationalMaturity === level.value 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border hover:border-primary/50'
+                      }`}
+                      onClick={() => handleInputChange('operationalMaturity', level.value)}
+                    >
+                      <CardContent className="p-4 text-center space-y-2">
+                        <div className="font-semibold">{level.label}</div>
+                        <div className="text-sm text-muted-foreground">{level.description}</div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Security Risk Tolerance */}
+              <div>
+                <h4 className="text-lg font-semibold mb-4">Security & Risk Tolerance</h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  What is your organization's tolerance for security risks?
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[
+                    { 
+                      value: 'low', 
+                      label: 'Low Risk Tolerance', 
+                      description: 'Highly regulated, maximum security required' 
+                    },
+                    { 
+                      value: 'medium', 
+                      label: 'Medium Risk Tolerance', 
+                      description: 'Standard business, balanced security approach' 
+                    },
+                    { 
+                      value: 'high', 
+                      label: 'High Risk Tolerance', 
+                      description: 'Agile environment, minimal security constraints' 
+                    }
+                  ].map((tolerance) => (
+                    <Card 
+                      key={tolerance.value}
+                      className={`cursor-pointer transition-all border-2 ${
+                        quote.inputs.securityRiskTolerance === tolerance.value 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border hover:border-primary/50'
+                      }`}
+                      onClick={() => handleInputChange('securityRiskTolerance', tolerance.value)}
+                    >
+                      <CardContent className="p-4 text-center space-y-2">
+                        <div className="font-semibold">{tolerance.label}</div>
+                        <div className="text-sm text-muted-foreground">{tolerance.description}</div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Budget Range */}
+              <div>
+                <h4 className="text-lg font-semibold mb-4">Budget Range</h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  What is your approximate monthly IT services budget range?
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  {[
+                    { 
+                      value: 'low', 
+                      label: 'Under $10K/month', 
+                      description: 'Small business budget' 
+                    },
+                    { 
+                      value: 'medium', 
+                      label: '$10K - $50K/month', 
+                      description: 'Mid-market budget' 
+                    },
+                    { 
+                      value: 'high', 
+                      label: '$50K - $200K/month', 
+                      description: 'Large business budget' 
+                    },
+                    { 
+                      value: 'enterprise', 
+                      label: '$200K+/month', 
+                      description: 'Enterprise budget' 
+                    }
+                  ].map((budget) => (
+                    <Card 
+                      key={budget.value}
+                      className={`cursor-pointer transition-all border-2 ${
+                        quote.inputs.budgetRange === budget.value 
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border hover:border-primary/50'
+                      }`}
+                      onClick={() => handleInputChange('budgetRange', budget.value)}
+                    >
+                      <CardContent className="p-4 text-center space-y-2">
+                        <div className="font-semibold text-sm">{budget.label}</div>
+                        <div className="text-xs text-muted-foreground">{budget.description}</div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Business Priorities */}
+              <div>
+                <h4 className="text-lg font-semibold mb-4">Top Business Priorities</h4>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Select your organization's key technology priorities (choose multiple)
+                </p>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {[
+                    { value: 'security', label: 'Enhanced Security' },
+                    { value: 'compliance', label: 'Regulatory Compliance' },
+                    { value: 'productivity', label: 'User Productivity' },
+                    { value: 'cost-reduction', label: 'Cost Reduction' },
+                    { value: 'scalability', label: 'Scalability' },
+                    { value: 'innovation', label: 'Innovation & Growth' }
+                  ].map((priority) => (
+                    <Card 
+                      key={priority.value}
+                      className={`cursor-pointer transition-all border-2 ${
+                        quote.inputs.businessPriorities.includes(priority.value)
+                          ? 'border-primary bg-primary/5' 
+                          : 'border-border hover:border-primary/50'
+                      }`}
+                      onClick={() => {
+                        const currentPriorities = [...quote.inputs.businessPriorities];
+                        if (currentPriorities.includes(priority.value)) {
+                          handleInputChange('businessPriorities', currentPriorities.filter(p => p !== priority.value));
+                        } else {
+                          handleInputChange('businessPriorities', [...currentPriorities, priority.value]);
+                        }
+                      }}
+                    >
+                      <CardContent className="p-3 text-center">
+                        <div className="text-sm font-medium">{priority.label}</div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Assessment Results */}
+              {assessmentRecommendations && (
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardHeader>
+                    <CardTitle className="text-primary">Assessment Recommendations</CardTitle>
+                    <CardDescription>Based on your business profile</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="text-center">
+                        <div className="font-semibold">Security Level</div>
+                        <Badge variant="outline" className="mt-1">
+                          {assessmentRecommendations.securityLevel}
+                        </Badge>
+                      </div>
+                      <div className="text-center">
+                        <div className="font-semibold">Management Level</div>
+                        <Badge variant="outline" className="mt-1">
+                          {assessmentRecommendations.managementLevel}
+                        </Badge>
+                      </div>
+                      <div className="text-center">
+                        <div className="font-semibold">Budget Fit</div>
+                        <Badge variant={assessmentRecommendations.budgetFit ? "default" : "destructive"} className="mt-1">
+                          {assessmentRecommendations.budgetFit ? 'Good Fit' : 'Needs Adjustment'}
+                        </Badge>
+                      </div>
+                    </div>
+                    
+                    {assessmentRecommendations.recommendedServices.length > 0 && (
+                      <div>
+                        <div className="font-semibold mb-2">Recommended Services:</div>
+                        <div className="flex flex-wrap gap-2">
+                          {assessmentRecommendations.recommendedServices.map((service, index) => (
+                            <Badge key={index} variant="secondary">{service}</Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {assessmentRecommendations.notes.length > 0 && (
+                      <div>
+                        <div className="font-semibold mb-2">Notes:</div>
+                        <ul className="text-sm text-muted-foreground space-y-1">
+                          {assessmentRecommendations.notes.map((note, index) => (
+                            <li key={index}>• {note}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {/* Step 3: Infrastructure & Users (consolidated) */}
+          {currentStep === 3 && (
             <div className="space-y-8">
               {/* Infrastructure */}
               <div>
@@ -1137,8 +1493,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 3: Additional NOAH Products */}
-          {currentStep === 3 && (
+          {/* Step 4: Additional NOAH Products */}
+          {currentStep === 4 && (
             <div className="space-y-6">
               <div className="text-center">
                 <h3 className="text-xl font-semibold mb-2">Additional NOAH Products</h3>
@@ -1341,8 +1697,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 4: Review & Customize */}
-          {currentStep === 4 && (
+          {/* Step 5: Review & Customize */}
+          {currentStep === 5 && (
             <div className="space-y-6">
               {/* Pricing Detail Toggle */}
               <Card className="p-4">
@@ -1653,8 +2009,8 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 5: Generate Quote */}
-          {currentStep === 5 && (
+          {/* Step 6: Generate Quote */}
+          {currentStep === 6 && (
             <div className="space-y-6">
               <div className="flex justify-between items-center">
                 <div>
