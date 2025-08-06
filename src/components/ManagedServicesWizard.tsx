@@ -97,46 +97,8 @@ interface ManagedQuote {
   bottomLineDiscount?: number;
 }
 
-// Pricing rules and calculations
-const PRICING_RULES = {
-  serverManagement: 150, // per server per month
-  workstationManagement: 45, // per workstation per month
-  deviceManagement: 25, // per device per month
-  userSupport: 12, // per user per month
-  applicationManagement: 35, // per application per month
-  emailSecurity: 8, // per mailbox per month
-  siteManagement: 200, // per site per month
-  coManagedDiscount: 0.7, // 30% discount for co-managed
-};
-
-// Cost rules for margin calculations (estimated costs)
-const COST_RULES = {
-  serverManagement: 90, // cost per server per month
-  workstationManagement: 25, // cost per workstation per month
-  deviceManagement: 15, // cost per device per month
-  userSupport: 7, // cost per user per month
-  applicationManagement: 20, // cost per application per month
-  emailSecurity: 4, // cost per mailbox per month
-  siteManagement: 120, // cost per site per month
-};
-
-const LICENSE_RULES = {
-  // Office 365 Business Premium recommendations
-  office365BusinessPremium: {
-    price: 22,
-    recommendation: (users: number) => Math.ceil(users * 0.9), // 90% of users typically need full licenses
-  },
-  // Microsoft Defender recommendations
-  defenderBusiness: {
-    price: 3,
-    recommendation: (devices: number) => devices, // All devices need protection
-  },
-  // Windows licenses for workstations
-  windowsPro: {
-    price: 7,
-    recommendation: (workstations: number) => workstations,
-  }
-};
+// Co-managed discount (only hardcoded rule remaining)
+const CO_MANAGED_DISCOUNT = 0.7; // 30% discount for co-managed services
 
 // All NOAH products are now pulled from the database
 // Legacy NOAH_ADDONS array removed - using database products instead
@@ -172,7 +134,7 @@ const initialInputs: ManagedServiceInputs = {
 
 function calculateManagedServices(inputs: ManagedServiceInputs, products: DatabaseProduct[] = []): ManagedServiceItem[] {
   const baseItems: ManagedServiceItem[] = [];
-  const discount = inputs.isCoManaged ? PRICING_RULES.coManagedDiscount : 1;
+  const discount = inputs.isCoManaged ? CO_MANAGED_DISCOUNT : 1;
   
   // Helper function to find product pricing from database
   const findProduct = (namePattern: string) => {
@@ -181,170 +143,184 @@ function calculateManagedServices(inputs: ManagedServiceInputs, products: Databa
 
   if (inputs.servers > 0) {
     const serverProduct = findProduct('server management') || findProduct('server');
-    const unitPrice = serverProduct ? serverProduct.unit_price * discount : PRICING_RULES.serverManagement * discount;
-    const unitCost = serverProduct ? serverProduct.unit_cost * discount : COST_RULES.serverManagement * discount;
-    const total = inputs.servers * unitPrice;
-    const totalCost = inputs.servers * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (serverProduct) {
+      const unitPrice = serverProduct.unit_price * discount;
+      const unitCost = (serverProduct.unit_cost || 0) * discount;
+      const total = inputs.servers * unitPrice;
+      const totalCost = inputs.servers * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'server-management',
-      category: 'NOAH Complete Care',
-      service: serverProduct?.name || 'Server Management',
-      description: '24/7 monitoring, patching, maintenance, and support',
-      quantity: inputs.servers,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: serverProduct.id,
+        category: serverProduct.category_name || 'NOAH Complete Care',
+        service: serverProduct.name,
+        description: '24/7 monitoring, patching, maintenance, and support',
+        quantity: inputs.servers,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   if (inputs.workstations > 0) {
     const workstationProduct = findProduct('workstation management') || findProduct('workstation') || findProduct('endpoint');
-    const unitPrice = workstationProduct ? workstationProduct.unit_price * discount : PRICING_RULES.workstationManagement * discount;
-    const unitCost = workstationProduct ? workstationProduct.unit_cost * discount : COST_RULES.workstationManagement * discount;
-    const total = inputs.workstations * unitPrice;
-    const totalCost = inputs.workstations * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (workstationProduct) {
+      const unitPrice = workstationProduct.unit_price * discount;
+      const unitCost = (workstationProduct.unit_cost || 0) * discount;
+      const total = inputs.workstations * unitPrice;
+      const totalCost = inputs.workstations * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'workstation-management',
-      category: 'NOAH Complete Care',
-      service: workstationProduct?.name || 'Workstation Management',
-      description: 'Endpoint monitoring, patching, and remote support',
-      quantity: inputs.workstations,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: workstationProduct.id,
+        category: workstationProduct.category_name || 'NOAH Complete Care',
+        service: workstationProduct.name,
+        description: 'Endpoint monitoring, patching, and remote support',
+        quantity: inputs.workstations,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   if (inputs.devices > 0) {
     const deviceProduct = findProduct('mobile device') || findProduct('device management') || findProduct('mdm');
-    const unitPrice = deviceProduct ? deviceProduct.unit_price * discount : PRICING_RULES.deviceManagement * discount;
-    const unitCost = deviceProduct ? deviceProduct.unit_cost * discount : COST_RULES.deviceManagement * discount;
-    const total = inputs.devices * unitPrice;
-    const totalCost = inputs.devices * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (deviceProduct) {
+      const unitPrice = deviceProduct.unit_price * discount;
+      const unitCost = (deviceProduct.unit_cost || 0) * discount;
+      const total = inputs.devices * unitPrice;
+      const totalCost = inputs.devices * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'device-management',
-      category: 'NOAH Complete Care',
-      service: deviceProduct?.name || 'Mobile Device Management',
-      description: 'Mobile device security, configuration, and support',
-      quantity: inputs.devices,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: deviceProduct.id,
+        category: deviceProduct.category_name || 'NOAH Complete Care',
+        service: deviceProduct.name,
+        description: 'Mobile device security, configuration, and support',
+        quantity: inputs.devices,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   if (inputs.users > 0) {
     const userProduct = findProduct('user support') || findProduct('help desk') || findProduct('end user');
-    const unitPrice = userProduct ? userProduct.unit_price * discount : PRICING_RULES.userSupport * discount;
-    const unitCost = userProduct ? userProduct.unit_cost * discount : COST_RULES.userSupport * discount;
-    const total = inputs.users * unitPrice;
-    const totalCost = inputs.users * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (userProduct) {
+      const unitPrice = userProduct.unit_price * discount;
+      const unitCost = (userProduct.unit_cost || 0) * discount;
+      const total = inputs.users * unitPrice;
+      const totalCost = inputs.users * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'user-support',
-      category: 'NOAH Complete Care',
-      service: userProduct?.name || 'End User Support',
-      description: 'Help desk support, user training, and account management',
-      quantity: inputs.users,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: userProduct.id,
+        category: userProduct.category_name || 'NOAH Complete Care',
+        service: userProduct.name,
+        description: 'Help desk support, user training, and account management',
+        quantity: inputs.users,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   if (inputs.applications > 0) {
     const appProduct = findProduct('application management') || findProduct('application') || findProduct('app management');
-    const unitPrice = appProduct ? appProduct.unit_price * discount : PRICING_RULES.applicationManagement * discount;
-    const unitCost = appProduct ? appProduct.unit_cost * discount : COST_RULES.applicationManagement * discount;
-    const total = inputs.applications * unitPrice;
-    const totalCost = inputs.applications * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (appProduct) {
+      const unitPrice = appProduct.unit_price * discount;
+      const unitCost = (appProduct.unit_cost || 0) * discount;
+      const total = inputs.applications * unitPrice;
+      const totalCost = inputs.applications * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'application-management',
-      category: 'NOAH Complete Care',
-      service: appProduct?.name || 'Application Management',
-      description: 'Application deployment, updates, and configuration management',
-      quantity: inputs.applications,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: appProduct.id,
+        category: appProduct.category_name || 'NOAH Complete Care',
+        service: appProduct.name,
+        description: 'Application deployment, updates, and configuration management',
+        quantity: inputs.applications,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   if (inputs.mailboxes > 0) {
     const emailProduct = findProduct('email security') || findProduct('email') || findProduct('mail security');
-    const unitPrice = emailProduct ? emailProduct.unit_price * discount : PRICING_RULES.emailSecurity * discount;
-    const unitCost = emailProduct ? emailProduct.unit_cost * discount : COST_RULES.emailSecurity * discount;
-    const total = inputs.mailboxes * unitPrice;
-    const totalCost = inputs.mailboxes * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (emailProduct) {
+      const unitPrice = emailProduct.unit_price * discount;
+      const unitCost = (emailProduct.unit_cost || 0) * discount;
+      const total = inputs.mailboxes * unitPrice;
+      const totalCost = inputs.mailboxes * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'email-security',
-      category: 'NOAH Core Protection Suite',
-      service: emailProduct?.name || 'Email Security & Management',
-      description: 'Email filtering, backup, compliance, and security monitoring',
-      quantity: inputs.mailboxes,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: emailProduct.id,
+        category: emailProduct.category_name || 'NOAH Core Protection Suite',
+        service: emailProduct.name,
+        description: 'Email filtering, backup, compliance, and security monitoring',
+        quantity: inputs.mailboxes,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   if (inputs.sites > 0) {
     const siteProduct = findProduct('site management') || findProduct('network management') || findProduct('firewall');
-    const unitPrice = siteProduct ? siteProduct.unit_price * discount : PRICING_RULES.siteManagement * discount;
-    const unitCost = siteProduct ? siteProduct.unit_cost * discount : COST_RULES.siteManagement * discount;
-    const total = inputs.sites * unitPrice;
-    const totalCost = inputs.sites * unitCost;
-    const margin = total - totalCost;
-    const marginPercent = total > 0 ? (margin / total) * 100 : 0;
+    if (siteProduct) {
+      const unitPrice = siteProduct.unit_price * discount;
+      const unitCost = (siteProduct.unit_cost || 0) * discount;
+      const total = inputs.sites * unitPrice;
+      const totalCost = inputs.sites * unitCost;
+      const margin = total - totalCost;
+      const marginPercent = total > 0 ? (margin / total) * 100 : 0;
 
-    baseItems.push({
-      id: 'site-management',
-      category: 'NOAH Complete Care',
-      service: siteProduct?.name || 'Site Management',
-      description: 'Network monitoring, firewall management, and on-site support coordination',
-      quantity: inputs.sites,
-      unitPrice,
-      total,
-      unitCost,
-      totalCost,
-      margin,
-      marginPercent
-    });
+      baseItems.push({
+        id: siteProduct.id,
+        category: siteProduct.category_name || 'NOAH Complete Care',
+        service: siteProduct.name,
+        description: 'Network monitoring, firewall management, and on-site support coordination',
+        quantity: inputs.sites,
+        unitPrice,
+        total,
+        unitCost,
+        totalCost,
+        margin,
+        marginPercent
+      });
+    }
   }
 
   return baseItems;
@@ -436,51 +412,8 @@ function generateAssessmentRecommendations(inputs: ManagedServiceInputs): Assess
   return recommendations;
 }
 
-function generateOffice365Items(inputs: ManagedServiceInputs): ManagedServiceItem[] {
-  const items: ManagedServiceItem[] = [];
-
-  if (inputs.users > 0) {
-    const recommendedLicenses = LICENSE_RULES.office365BusinessPremium.recommendation(inputs.users);
-    items.push({
-      id: 'office365-business-premium',
-      category: 'Microsoft Licensing',
-      service: 'Office 365 Business Premium',
-      description: 'Full Office suite, Teams, Exchange, SharePoint, OneDrive',
-      quantity: recommendedLicenses,
-      unitPrice: LICENSE_RULES.office365BusinessPremium.price,
-      total: recommendedLicenses * LICENSE_RULES.office365BusinessPremium.price
-    });
-  }
-
-  if (inputs.devices > 0 || inputs.workstations > 0) {
-    const totalDevices = inputs.devices + inputs.workstations;
-    const recommendedDefender = LICENSE_RULES.defenderBusiness.recommendation(totalDevices);
-    items.push({
-      id: 'defender-business',
-      category: 'Microsoft Licensing',
-      service: 'Microsoft Defender for Business',
-      description: 'Advanced threat protection for endpoints',
-      quantity: recommendedDefender,
-      unitPrice: LICENSE_RULES.defenderBusiness.price,
-      total: recommendedDefender * LICENSE_RULES.defenderBusiness.price
-    });
-  }
-
-  if (inputs.workstations > 0) {
-    const recommendedWindows = LICENSE_RULES.windowsPro.recommendation(inputs.workstations);
-    items.push({
-      id: 'windows-pro',
-      category: 'Microsoft Licensing',
-      service: 'Windows 11 Pro (VDA)',
-      description: 'Windows Pro virtual desktop access rights',
-      quantity: recommendedWindows,
-      unitPrice: LICENSE_RULES.windowsPro.price,
-      total: recommendedWindows * LICENSE_RULES.windowsPro.price
-    });
-  }
-
-  return items;
-}
+// Microsoft licensing is now handled through database products
+// Legacy function removed - use database products instead
 
 function getContractTermsLanguage(contractTerm: 12 | 24 | 36 | 39): string {
   switch (contractTerm) {
@@ -973,11 +906,10 @@ export function ManagedServicesWizard() {
   };
 
   const generateMicrosoftAddendum = () => {
-    const office365Items = generateOffice365Items(quote.inputs);
-    // Implementation for Microsoft addendum generation
+    // Microsoft products are now handled through database
     toast({
-      title: "Microsoft Addendum Generated",
-      description: "Office 365 licensing addendum has been generated."
+      title: "Microsoft Products Available",
+      description: "Microsoft products can be added through the Additional Products step."
     });
   };
 
@@ -2380,23 +2312,19 @@ export function ManagedServicesWizard() {
 
                   <Card className="p-6">
                     <CardHeader className="pb-4">
-                      <CardTitle className="text-lg">Microsoft Product Addendum</CardTitle>
+                      <CardTitle className="text-lg">Microsoft Products</CardTitle>
                       <CardDescription>
-                        Office 365 and licensing recommendations
+                        Microsoft products available in Additional Products step
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      <div className="text-sm space-y-1">
-                        {quote.inputs.users > 0 && (
-                          <div>Office 365: {LICENSE_RULES.office365BusinessPremium.recommendation(quote.inputs.users)} licenses</div>
-                        )}
-                        {(quote.inputs.devices + quote.inputs.workstations) > 0 && (
-                          <div>Defender: {LICENSE_RULES.defenderBusiness.recommendation(quote.inputs.devices + quote.inputs.workstations)} licenses</div>
-                        )}
+                      <div className="text-sm text-muted-foreground">
+                        Microsoft Office 365, Defender, and other licensing products are available 
+                        in Step 4: Additional Products. All pricing is pulled from your database configuration.
                       </div>
                       <Button onClick={generateMicrosoftAddendum} variant="outline" className="w-full">
                         <Download className="w-4 h-4 mr-2" />
-                        Generate Microsoft Addendum
+                        View Available Microsoft Products
                       </Button>
                     </CardContent>
                   </Card>
