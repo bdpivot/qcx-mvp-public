@@ -6,30 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 
-interface ManagedServiceItem {
-  id: string;
-  name: string;
-  category: string;
-  quantity: number;
-  unitPrice: number;
-  cost: number;
-  total: number;
-  setupFee?: number;
-}
-
-interface ManagedQuote {
-  items: ManagedServiceItem[];
-  total: number;
-  margin: number;
-}
-
-interface DatabaseProduct {
-  id: string;
-  name: string;
-  category_name: string;
-  unit_price: number;
-  unit_cost: number;
-}
+import type { ManagedServiceItem, ManagedQuote, DatabaseProduct } from '@/types/managedServices';
 
 interface QuantityReviewStepProps {
   quote: ManagedQuote;
