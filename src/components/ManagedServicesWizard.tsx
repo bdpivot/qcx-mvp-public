@@ -686,6 +686,62 @@ export function ManagedServicesWizard() {
     }
   }, [loadingProducts, databaseProducts]);
 
+  // Auto-include NOAH Complete Care and Core Protection Suite products with correct quantities
+  useEffect(() => {
+    if (currentStep === 4 && databaseProducts.length > 0) {
+      const autoIncludeProducts = databaseProducts.filter(p => {
+        const categoryName = p.category_name || '';
+        return categoryName === 'NOAH Complete Care' || categoryName === 'NOAH Core Protection Suite';
+      });
+
+      console.log('Auto-including products:', autoIncludeProducts.map(p => ({ name: p.name, category: p.category_name })));
+      console.log('Current inputs:', quote.inputs);
+
+      autoIncludeProducts.forEach(product => {
+        const isAlreadySelected = quote.items.some(item => item.id === product.id);
+        if (!isAlreadySelected && product.unit_price && product.unit_price > 0) {
+          
+          // Determine quantity based on product name and pricing model
+          let quantity = 1;
+          const productName = product.name.toLowerCase();
+          
+          if (productName.includes('per user') || productName.includes('- user')) {
+            quantity = quote.inputs.users || 0;
+          } else if (productName.includes('server')) {
+            quantity = quote.inputs.servers || 0;
+          } else if (productName.includes('site')) {
+            quantity = quote.inputs.sites || 0;
+          } else if (product.category_name === 'NOAH Core Protection Suite') {
+            // Core Protection Suite is typically per-user
+            quantity = quote.inputs.users || 0;
+          }
+
+          // Only add if quantity > 0
+          if (quantity > 0) {
+            const total = quantity * product.unit_price;
+            const totalCost = quantity * (product.unit_cost || 0);
+            
+            const newItem: ManagedServiceItem = {
+              id: product.id,
+              category: product.category_name || 'NOAH Services',
+              service: product.name,
+              description: `${product.name} - Monthly service`,
+              quantity,
+              unitPrice: product.unit_price,
+              total,
+              unitCost: product.unit_cost,
+              totalCost,
+              margin: total - totalCost,
+              marginPercent: total > 0 ? ((total - totalCost) / total) * 100 : 0
+            };
+            console.log('Adding auto-include item:', newItem);
+            dispatch({ type: 'ADD_CUSTOM_ITEM', payload: newItem });
+          }
+        }
+      });
+    }
+  }, [currentStep, databaseProducts, quote.inputs.users, quote.inputs.servers, quote.inputs.sites])
+
   // Load quote data from sessionStorage if editing
   useEffect(() => {
     const storedQuoteData = sessionStorage.getItem('editQuoteData');
