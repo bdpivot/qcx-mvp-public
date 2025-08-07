@@ -1,3 +1,4 @@
+
 import React, { useState, useReducer, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, ArrowRight, Building, Clipboard, Package, Plus, FileCheck, Send } from "lucide-react";
 import { QuantityReviewStep } from './QuantityReviewStep';
@@ -16,7 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
 
-// Core interfaces
+// Simplified interfaces
 interface CompanyInfo {
   name: string;
   contact: string;
@@ -63,60 +63,79 @@ interface DatabaseProduct {
   unit_cost: number;
 }
 
-// State management
-type WizardAction = 
-  | { type: 'UPDATE_ITEM_QUANTITY'; payload: { itemId: string; quantity: number } }
-  | { type: 'ADD_ITEM'; payload: ManagedServiceItem }
-  | { type: 'REMOVE_ITEM'; payload: string }
-  | { type: 'SET_QUOTE'; payload: ManagedQuote };
-
-const initialQuoteState: ManagedQuote = {
-  items: [],
-  total: 0,
-  margin: 0.3
+// Simplified action types
+type UpdateQuantityAction = {
+  type: 'UPDATE_ITEM_QUANTITY';
+  itemId: string;
+  quantity: number;
 };
 
-function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
+type AddItemAction = {
+  type: 'ADD_ITEM';
+  item: ManagedServiceItem;
+};
+
+type RemoveItemAction = {
+  type: 'REMOVE_ITEM';
+  itemId: string;
+};
+
+type SetQuoteAction = {
+  type: 'SET_QUOTE';
+  quote: ManagedQuote;
+};
+
+type QuoteAction = UpdateQuantityAction | AddItemAction | RemoveItemAction | SetQuoteAction;
+
+// Simplified reducer
+function quoteReducer(state: ManagedQuote, action: QuoteAction): ManagedQuote {
   switch (action.type) {
-    case 'UPDATE_ITEM_QUANTITY':
+    case 'UPDATE_ITEM_QUANTITY': {
       const updatedItems = state.items.map(item => {
-        if (item.id === action.payload.itemId) {
-          const newQuantity = action.payload.quantity;
-          const newTotal = (item.unitPrice * newQuantity) + (item.setupFee || 0);
-          return { ...item, quantity: newQuantity, total: newTotal };
+        if (item.id === action.itemId) {
+          const newTotal = (item.unitPrice * action.quantity) + (item.setupFee || 0);
+          return { ...item, quantity: action.quantity, total: newTotal };
         }
         return item;
       });
       const newTotal = updatedItems.reduce((sum, item) => sum + item.total, 0);
       return { ...state, items: updatedItems, total: newTotal };
+    }
     
     case 'ADD_ITEM':
       return {
         ...state,
-        items: [...state.items, action.payload],
-        total: state.total + action.payload.total
+        items: [...state.items, action.item],
+        total: state.total + action.item.total
       };
     
-    case 'REMOVE_ITEM':
-      const filteredItems = state.items.filter(item => item.id !== action.payload);
+    case 'REMOVE_ITEM': {
+      const filteredItems = state.items.filter(item => item.id !== action.itemId);
       return {
         ...state,
         items: filteredItems,
         total: filteredItems.reduce((sum, item) => sum + item.total, 0)
       };
+    }
     
     case 'SET_QUOTE':
-      return action.payload;
+      return action.quote;
     
     default:
       return state;
   }
 }
 
+const initialQuote: ManagedQuote = {
+  items: [],
+  total: 0,
+  margin: 0.3
+};
+
 export const ManagedServicesWizard: React.FC = () => {
   const { user } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
-  const [quote, dispatch] = useReducer(quoteReducer, initialQuoteState);
+  const [quote, dispatch] = useReducer(quoteReducer, initialQuote);
   const [databaseProducts, setDatabaseProducts] = useState<DatabaseProduct[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -186,7 +205,7 @@ export const ManagedServicesWizard: React.FC = () => {
     if (currentStep >= 4 && requirements.users > 0) {
       generateQuote();
     }
-  }, [currentStep]);
+  }, [currentStep, requirements, bundleSelection, additionalProducts]);
 
   const generateQuote = () => {
     const newItems: ManagedServiceItem[] = [];
@@ -260,7 +279,7 @@ export const ManagedServicesWizard: React.FC = () => {
     
     dispatch({
       type: 'SET_QUOTE',
-      payload: {
+      quote: {
         items: newItems,
         total,
         margin: 0.3
@@ -271,7 +290,8 @@ export const ManagedServicesWizard: React.FC = () => {
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
     dispatch({
       type: 'UPDATE_ITEM_QUANTITY',
-      payload: { itemId, quantity: newQuantity }
+      itemId,
+      quantity: newQuantity
     });
   };
 
@@ -715,7 +735,6 @@ export const ManagedServicesWizard: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
-      {/* Header */}
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold">Managed Services Quote Wizard</h1>
         <p className="text-muted-foreground">
@@ -723,7 +742,6 @@ export const ManagedServicesWizard: React.FC = () => {
         </p>
       </div>
 
-      {/* Progress */}
       <div className="space-y-4">
         <Progress value={(currentStep / 6) * 100} className="w-full" />
         
@@ -740,7 +758,6 @@ export const ManagedServicesWizard: React.FC = () => {
         </div>
       </div>
 
-      {/* Content */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -753,7 +770,6 @@ export const ManagedServicesWizard: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Navigation */}
       <div className="flex justify-between">
         <Button
           variant="outline"
