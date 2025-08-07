@@ -2641,13 +2641,13 @@ export function ManagedServicesWizard() {
                       </div>
                       <Button onClick={generateMicrosoftAddendum} variant="outline" className="w-full">
                         <Download className="w-4 h-4 mr-2" />
-                        View Available Microsoft Products
-                      </Button>
-                    </CardContent>
-                  </Card>
-                </div>
-              </div>
-            </div>
+                         View Available Microsoft Products
+                       </Button>
+                     </CardContent>
+                   </Card>
+                 </div>
+               </div>
+             </div>
           )}
         </CardContent>
       </Card>
@@ -2718,5 +2718,4 @@ export function ManagedServicesWizard() {
       </div>
     </div>
   );
-}
 }
