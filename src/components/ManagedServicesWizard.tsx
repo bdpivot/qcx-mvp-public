@@ -1558,9 +1558,10 @@ export function ManagedServicesWizard() {
                 </CardContent>
               </Card>
 
+
               {/* Additional Products by Category from Database */}
               {(() => {
-                // Filter and group database products, excluding foundation services
+                // Filter and group database products
                 const productsByCategory = databaseProducts
                   .filter(p => {
                     // Exclude foundation services that are part of Complete Care
@@ -1568,7 +1569,18 @@ export function ManagedServicesWizard() {
                       'server management', 'workstation management', 'device management',
                       'user support', 'email security', 'site management', 'application management'
                     ].some(service => p.name.toLowerCase().includes(service.toLowerCase()));
-                    return !isFoundationService;
+                    
+                    // Also exclude auto-included NOAH Complete Care and Core Protection Suite
+                    const isAutoIncluded = (p.category_name || '').includes('NOAH Complete Care') || 
+                                          (p.category_name || '').includes('Core Protection Suite');
+                    
+                    return !isFoundationService && !isAutoIncluded;
+                  })
+                  .filter(p => {
+                    // Exclude "Other" category items except Exclaimer
+                    const isOtherCategory = (p.category_name || '').toLowerCase() === 'other';
+                    const isExclaimer = p.name.toLowerCase().includes('exclaimer');
+                    return !isOtherCategory || isExclaimer;
                   })
                   .reduce((acc, product) => {
                     const category = product.category_name || 'Additional Products';
@@ -1579,7 +1591,21 @@ export function ManagedServicesWizard() {
                     return acc;
                   }, {} as Record<string, DatabaseProduct[]>);
 
-                return Object.entries(productsByCategory).map(([categoryName, products]) => {
+                // Sort categories: NOAH addons first, then Microsoft, then Other
+                const sortedCategories = Object.entries(productsByCategory).sort(([a], [b]) => {
+                  const aIsNOAH = a.toLowerCase().includes('noah') && a.toLowerCase().includes('add');
+                  const bIsNOAH = b.toLowerCase().includes('noah') && b.toLowerCase().includes('add');
+                  const aIsMicrosoft = a.toLowerCase().includes('microsoft');
+                  const bIsMicrosoft = b.toLowerCase().includes('microsoft');
+                  
+                  if (aIsNOAH && !bIsNOAH) return -1;
+                  if (!aIsNOAH && bIsNOAH) return 1;
+                  if (aIsMicrosoft && !bIsMicrosoft && !bIsNOAH) return -1;
+                  if (!aIsMicrosoft && bIsMicrosoft && !aIsNOAH) return 1;
+                  return a.localeCompare(b);
+                });
+
+                return sortedCategories.map(([categoryName, products]) => {
                   // Calculate category totals
                   const categoryItems = quote.items.filter(item => 
                     products.some(p => p.id === item.id)
@@ -1705,7 +1731,7 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 5: Review & Customize */}
+          {/* Step 5: Review & Draft Quote */}
           {currentStep === 5 && (
             <div className="space-y-6">
               {/* Pricing Detail Toggle */}
@@ -1730,7 +1756,7 @@ export function ManagedServicesWizard() {
                 </div>
               </Card>
 
-              {/* Current Quote Summary */}
+              {/* Draft Quote Summary */}
               <div className="space-y-6">
                 {/* Foundation Services (not add-ons) */}
                 {quote.items.filter(item => 
@@ -1745,23 +1771,24 @@ export function ManagedServicesWizard() {
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-4">
-                        {/* CATEGORY, BREAKDOWN (with detail toggle), and TOTAL structure */}
+                        {/* Group items by category from the database */}
                         {(() => {
-                          // Group items by category from the database
-                          const itemsByCategory = quote.items.reduce((acc, item) => {
-                            // Find the actual category name from database products
-                            const dbProduct = databaseProducts.find(p => p.id === item.id);
-                            const categoryName = dbProduct?.category_name || item.category;
-                            
-                            if (!acc[categoryName]) {
-                              acc[categoryName] = [];
-                            }
-                            acc[categoryName].push({
-                              ...item,
-                              actualName: dbProduct?.name || item.service
-                            });
-                            return acc;
-                          }, {} as Record<string, (ManagedServiceItem & { actualName: string })[]>);
+                          const itemsByCategory = quote.items
+                            .filter(item => !item.category.includes('Add-on') && !item.category.includes('Microsoft'))
+                            .reduce((acc, item) => {
+                              // Find the actual category name from database products
+                              const dbProduct = databaseProducts.find(p => p.id === item.id);
+                              const categoryName = dbProduct?.category_name || item.category;
+                              
+                              if (!acc[categoryName]) {
+                                acc[categoryName] = [];
+                              }
+                              acc[categoryName].push({
+                                ...item,
+                                actualName: dbProduct?.name || item.service
+                              });
+                              return acc;
+                            }, {} as Record<string, (ManagedServiceItem & { actualName: string })[]>);
 
                           return Object.entries(itemsByCategory).map(([categoryName, items]) => {
                             const categoryTotal = items.reduce((sum, item) => sum + item.total, 0);
@@ -1791,16 +1818,53 @@ export function ManagedServicesWizard() {
                                   </div>
                                 </div>
                                 
+                                <div className="space-y-3">
+                                  {items.map(item => {
+                                    const dbProduct = databaseProducts.find(p => p.id === item.id);
+                                    return (
+                                      <div key={item.id} className="flex items-center justify-between border rounded p-3">
+                                        <div className="flex-1">
+                                          <div className="font-medium">{dbProduct?.name || item.service}</div>
+                                          <div className="text-sm text-muted-foreground">
+                                            {formatCurrency(item.unitPrice)}/month
+                                            {showDetailedPricing && item.unitCost && (
+                                              <span className="ml-2 text-green-600">
+                                                (Cost: {formatCurrency(item.unitCost || 0)}, 
+                                                Margin: {item.marginPercent?.toFixed(1) || 0}%)
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          <Label className="text-sm">Qty:</Label>
+                                          <Input
+                                            type="number"
+                                            min="1"
+                                            value={item.quantity}
+                                            onChange={(e) => {
+                                              const quantity = parseInt(e.target.value) || 1;
+                                              dispatch({ 
+                                                type: 'UPDATE_ITEM', 
+                                                payload: { id: item.id, updates: { quantity } }
+                                              });
+                                            }}
+                                            className="w-16"
+                                          />
+                                          <div className="text-right min-w-[80px]">
+                                            <div className="font-bold text-primary">
+                                              {formatCurrency(item.total)}/mo
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                                
                                 {showDetailedPricing && (
                                   <div className="mt-3 pt-3 border-t">
-                                    <h5 className="text-sm font-medium mb-2">Breakdown:</h5>
-                                    <div className="grid grid-cols-1 gap-1">
-                                      {items.map(item => (
-                                        <div key={item.id} className="flex justify-between text-sm">
-                                          <span>• {item.actualName} (Qty: {item.quantity})</span>
-                                          <span>{formatCurrency(item.total)}</span>
-                                        </div>
-                                      ))}
+                                    <div className="text-sm text-muted-foreground">
+                                      Category Total: <span className="font-semibold text-primary">{formatCurrency(categoryTotal)}/month</span>
                                     </div>
                                   </div>
                                 )}
@@ -1808,6 +1872,70 @@ export function ManagedServicesWizard() {
                             );
                           });
                         })()}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Add-on Services */}
+                {quote.items.filter(item => 
+                  item.category.includes('Add-on') || item.category.includes('Microsoft') || 
+                  (databaseProducts.find(p => p.id === item.id)?.category_name || '').toLowerCase().includes('add')
+                ).length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">Additional Services</CardTitle>
+                      <CardDescription>
+                        Optional add-on services selected for your quote
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {quote.items
+                          .filter(item => 
+                            item.category.includes('Add-on') || item.category.includes('Microsoft') || 
+                            (databaseProducts.find(p => p.id === item.id)?.category_name || '').toLowerCase().includes('add')
+                          )
+                          .map(item => {
+                            const dbProduct = databaseProducts.find(p => p.id === item.id);
+                            return (
+                              <div key={item.id} className="flex items-center justify-between border rounded p-3">
+                                <div className="flex-1">
+                                  <div className="font-medium">{dbProduct?.name || item.service}</div>
+                                  <div className="text-sm text-muted-foreground">
+                                    {formatCurrency(item.unitPrice)}/month
+                                    {showDetailedPricing && item.unitCost && (
+                                      <span className="ml-2 text-green-600">
+                                        (Cost: {formatCurrency(item.unitCost || 0)}, 
+                                        Margin: {item.marginPercent?.toFixed(1) || 0}%)
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Label className="text-sm">Qty:</Label>
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    value={item.quantity}
+                                    onChange={(e) => {
+                                      const quantity = parseInt(e.target.value) || 1;
+                                      dispatch({ 
+                                        type: 'UPDATE_ITEM', 
+                                        payload: { id: item.id, updates: { quantity } }
+                                      });
+                                    }}
+                                    className="w-16"
+                                  />
+                                  <div className="text-right min-w-[80px]">
+                                    <div className="font-bold text-primary">
+                                      {formatCurrency(item.total)}/mo
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                       </div>
                     </CardContent>
                   </Card>
@@ -1959,61 +2087,6 @@ export function ManagedServicesWizard() {
                 </Card>
               </div>
 
-              {/* Add Custom Item */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Add Custom Service</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="customService">Service Name</Label>
-                      <Input
-                        id="customService"
-                        value={customItem.service}
-                        onChange={(e) => setCustomItem(prev => ({ ...prev, service: e.target.value }))}
-                        placeholder="Service name"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="customQuantity">Quantity</Label>
-                      <Input
-                        id="customQuantity"
-                        type="number"
-                        min="1"
-                        value={customItem.quantity}
-                        onChange={(e) => setCustomItem(prev => ({ ...prev, quantity: parseInt(e.target.value) || 1 }))}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="customPrice">Unit Price</Label>
-                      <Input
-                        id="customPrice"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={customItem.unitPrice}
-                        onChange={(e) => setCustomItem(prev => ({ ...prev, unitPrice: parseFloat(e.target.value) || 0 }))}
-                        placeholder="0.00"
-                      />
-                    </div>
-                    <div className="flex items-end">
-                      <Button onClick={addCustomItem} className="w-full">
-                        Add Item
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="mt-4 space-y-2">
-                    <Label htmlFor="customDescription">Description</Label>
-                    <Input
-                      id="customDescription"
-                      value={customItem.description}
-                      onChange={(e) => setCustomItem(prev => ({ ...prev, description: e.target.value }))}
-                      placeholder="Service description"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
             </div>
           )}
 
