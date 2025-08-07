@@ -28,8 +28,7 @@ interface DatabaseProduct {
   name: string;
   category_name: string;
   unit_price: number;
-  cost: number;
-  setup_fee?: number;
+  unit_cost: number;
 }
 
 interface QuantityReviewStepProps {
