@@ -31,8 +31,11 @@ import {
   Save,
   Calculator,
   Zap,
-  Eye
+  Eye,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 
 // Types for Managed Services
 interface ManagedServiceInputs {
@@ -556,6 +559,34 @@ function quoteReducer(state: ManagedQuote, action: WizardAction): ManagedQuote {
         pricePerUser: discountedPricePerUser
       };
     
+    case 'UPDATE_ITEM_QUANTITY':
+      const quantityUpdatedItems = state.items.map(item => {
+        if (item.id === action.payload.id) {
+          const newTotal = action.payload.quantity * item.unitPrice;
+          const newTotalCost = action.payload.quantity * (item.unitCost || 0);
+          return {
+            ...item,
+            quantity: action.payload.quantity,
+            total: newTotal,
+            totalCost: newTotalCost,
+            margin: newTotal - newTotalCost,
+            marginPercent: newTotal > 0 ? ((newTotal - newTotalCost) / newTotal) * 100 : 0
+          };
+        }
+        return item;
+      });
+      
+      const quantityUpdatedSubtotal = quantityUpdatedItems.reduce((sum, item) => sum + item.total, 0);
+      const quantityUpdatedPricePerUser = state.inputs.users > 0 ? quantityUpdatedSubtotal / state.inputs.users : 0;
+      
+      return {
+        ...state,
+        items: quantityUpdatedItems,
+        subtotal: quantityUpdatedSubtotal,
+        total: quantityUpdatedSubtotal,
+        pricePerUser: quantityUpdatedPricePerUser
+      };
+
     case 'ADD_ADDON_ITEMS':
       const itemsWithAddons = [...state.items, ...action.payload];
       const addonSubtotal = itemsWithAddons.reduce((sum, item) => sum + item.total, 0);
@@ -778,8 +809,8 @@ export function ManagedServicesWizard() {
     { id: 2, title: 'Business Assessment', icon: Settings },
     { id: 3, title: 'Infrastructure & Users', icon: Server },
     { id: 4, title: 'NOAH Add-ons', icon: Zap },
-    { id: 5, title: 'Review & Customize', icon: FileText },
-    { id: 6, title: 'Generate Quote', icon: CheckCircle }
+    { id: 5, title: 'Quantity Review', icon: Calculator },
+    { id: 6, title: 'Final Quote', icon: CheckCircle }
   ];
 
   const addSelectedAddOns = () => {
@@ -901,6 +932,7 @@ export function ManagedServicesWizard() {
         contact_email: quote.inputs.customerEmail,
         total_amount: quote.total,
         status: 'draft',
+        esign_status: 'pending',
         quote_data: JSON.parse(JSON.stringify({
           type: 'managed_services',
           inputs: quote.inputs,
@@ -1818,8 +1850,134 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 5: Review & Draft Quote */}
+          {/* Step 5: Quantity Review */}
           {currentStep === 5 && (
+            <div className="space-y-6">
+              <div className="text-center">
+                <h3 className="text-2xl font-bold">Review Line Item Quantities</h3>
+                <p className="text-muted-foreground">
+                  Adjust quantities for each service before finalizing your quote
+                </p>
+              </div>
+
+              {/* Collapsible Categories */}
+              <div className="space-y-4">
+                {(() => {
+                  const [expandedCategories, setExpandedCategories] = React.useState<Record<string, boolean>>({});
+                  
+                  const itemsByCategory = quote.items.reduce((acc, item) => {
+                    const dbProduct = databaseProducts.find(p => p.id === item.id);
+                    const categoryName = dbProduct?.category_name || item.category;
+                    
+                    if (!acc[categoryName]) {
+                      acc[categoryName] = [];
+                    }
+                    acc[categoryName].push({
+                      ...item,
+                      actualName: dbProduct?.name || item.service
+                    });
+                    return acc;
+                  }, {} as Record<string, (ManagedServiceItem & { actualName: string })[]>);
+
+                  const toggleCategory = (category: string) => {
+                    setExpandedCategories(prev => ({
+                      ...prev,
+                      [category]: !prev[category]
+                    }));
+                  };
+
+                  return Object.entries(itemsByCategory).map(([categoryName, items]) => {
+                    const categoryTotal = items.reduce((sum, item) => sum + item.total, 0);
+                    const categoryQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
+                    const isExpanded = expandedCategories[categoryName];
+
+                    return (
+                      <Card key={categoryName}>
+                        <Collapsible open={isExpanded} onOpenChange={() => toggleCategory(categoryName)}>
+                          <CollapsibleTrigger asChild>
+                            <CardHeader className="hover:bg-muted/50 cursor-pointer">
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                                  <div>
+                                    <CardTitle className="text-lg">{categoryName}</CardTitle>
+                                    <CardDescription>
+                                      {items.length} item{items.length !== 1 ? 's' : ''} • Total: {formatCurrency(categoryTotal)}
+                                    </CardDescription>
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  <p className="font-semibold text-lg">{formatCurrency(categoryTotal)}</p>
+                                  <p className="text-sm text-muted-foreground">
+                                    Qty: {categoryQuantity}
+                                  </p>
+                                </div>
+                              </div>
+                            </CardHeader>
+                          </CollapsibleTrigger>
+                          
+                          <CollapsibleContent>
+                            <CardContent className="pt-0">
+                              <div className="space-y-3">
+                                {items.map(item => (
+                                  <div key={item.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-md">
+                                    <div className="flex-1">
+                                      <h4 className="font-medium">{item.actualName}</h4>
+                                      <p className="text-sm text-muted-foreground">
+                                        {formatCurrency(item.unitPrice)} each
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-3">
+                                      <div className="flex items-center gap-2">
+                                        <Label htmlFor={`qty-${item.id}`} className="text-sm">Qty:</Label>
+                                        <Input
+                                          id={`qty-${item.id}`}
+                                          type="number"
+                                          min="0"
+                                          value={item.quantity}
+                                          onChange={(e) => {
+                                            const newQuantity = parseInt(e.target.value) || 0;
+                                            dispatch({
+                                              type: 'UPDATE_ITEM_QUANTITY',
+                                              payload: { id: item.id, quantity: newQuantity }
+                                            });
+                                          }}
+                                          className="w-20"
+                                        />
+                                      </div>
+                                      <div className="text-right min-w-[100px]">
+                                        <p className="font-semibold">{formatCurrency(item.total)}</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </CardContent>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </Card>
+                    );
+                  });
+                })()}
+              </div>
+
+              {/* Quote Total */}
+              <Card className="bg-primary/5 border-primary/20">
+                <CardContent className="pt-6">
+                  <div className="text-center">
+                    <h3 className="text-2xl font-bold">Updated Quote Total</h3>
+                    <p className="text-3xl font-bold text-primary mt-2">{formatCurrency(quote.total)}</p>
+                    <p className="text-muted-foreground mt-1">
+                      Monthly recurring • {quote.items.length} total items
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Step 6: Final Quote */}
+          {currentStep === 6 && (
             <div className="space-y-6">
               {/* Pricing Detail Toggle */}
               <Card className="p-4">
@@ -2177,8 +2335,7 @@ export function ManagedServicesWizard() {
             </div>
           )}
 
-          {/* Step 6: Generate Quote */}
-          {currentStep === 6 && (
+          {/* Step 6 content continues here */}
             <div className="space-y-6">
               <div className="flex justify-between items-center">
                 <div>
@@ -2496,7 +2653,7 @@ export function ManagedServicesWizard() {
       </Card>
 
       {/* Navigation */}
-      <div className="flex justify-between">
+      <div className="flex justify-between items-center pt-8 border-t">
         <Button
           variant="outline"
           onClick={prevStep}
@@ -2510,7 +2667,7 @@ export function ManagedServicesWizard() {
           Step {currentStep} of {steps.length}
         </div>
         
-        {currentStep === steps.length ? (
+        {currentStep === 6 ? (
           <div className="flex gap-2">
             <Button
               variant="outline"
@@ -2519,9 +2676,31 @@ export function ManagedServicesWizard() {
               Main Menu
             </Button>
             <Button
-              onClick={() => {
-                // TODO: Implement e-signature flow with Signwell
-                alert("E-signature functionality coming soon!");
+              onClick={async () => {
+                if (!savedQuoteId) {
+                  await saveQuote();
+                }
+                if (savedQuoteId) {
+                  try {
+                    const { data, error } = await supabase.functions.invoke('send-quote-for-signature', {
+                      body: { quoteId: savedQuoteId }
+                    });
+                    
+                    if (error) throw error;
+                    
+                    toast({
+                      title: "Quote Sent for E-Signature",
+                      description: "The quote has been sent to the customer for digital signature."
+                    });
+                  } catch (error) {
+                    console.error('Error sending for signature:', error);
+                    toast({
+                      title: "Error",
+                      description: "Failed to send quote for e-signature",
+                      variant: "destructive"
+                    });
+                  }
+                }
               }}
             >
               Send for E-Signature
@@ -2539,4 +2718,5 @@ export function ManagedServicesWizard() {
       </div>
     </div>
   );
+}
 }

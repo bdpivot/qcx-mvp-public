@@ -47,31 +47,31 @@ const navigationItems: NavigationItem[] = [
     description: 'Overview and quick actions',
   },
   {
-    title: 'Quote Calculator',
+    title: 'Quotes & Proposals',
     href: '/quotes',
     icon: Calculator,
     description: 'Create and manage quotes',
     roles: ['admin', 'rep'],
   },
   {
-    title: 'Legal Documents',
+    title: 'Legal Agreements',
     href: '/nda/list',
     icon: FileText,
     description: 'Manage NDAs and contracts',
     roles: ['admin', 'rep'],
   },
   {
-    title: 'Managed Services',
+    title: 'Service Builder',
     href: '/managed-services',
     icon: Settings,
-    description: 'Service configuration wizard',
+    description: 'Managed services quote wizard',
     roles: ['admin', 'rep'],
   },
   {
-    title: 'Bug Reports',
+    title: 'Support Center',
     href: '/bug-reports',
     icon: Bug,
-    description: 'Submit and track bug reports',
+    description: 'Submit and track issues',
   },
 ];
 
