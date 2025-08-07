@@ -1511,6 +1511,25 @@ export function ManagedServicesWizard() {
                 </div>
               )}
 
+              {/* Debug: Show current quote items */}
+              {showDetailedPricing && (
+                <Card className="border-yellow-200 bg-yellow-50">
+                  <CardHeader>
+                    <CardTitle className="text-sm text-yellow-800">Debug: Current Quote Items</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-xs space-y-1">
+                      <div>Total items: {quote.items.length}</div>
+                      {quote.items.map(item => (
+                        <div key={item.id} className="text-yellow-700">
+                          • {item.service} - Category: "{item.category}" - ${item.total}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               {/* Complete Care Foundation Summary */}
               <Card className="border-primary/20 bg-primary/5">
                 <CardHeader>
@@ -1523,38 +1542,50 @@ export function ManagedServicesWizard() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex justify-between items-center text-lg font-semibold">
-                    <span>Foundation Services Total</span>
-                    <span className="text-primary">{formatCurrency(
-                      quote.items
-                        .filter(item => !item.category.includes('Add-on') && !item.category.includes('Microsoft'))
-                        .reduce((sum, item) => sum + item.total, 0)
-                    )}/month</span>
-                  </div>
-                  
-                  {/* Toggle to show breakdown */}
-                  <div className="mt-3 flex items-center gap-2">
-                    <Switch
-                      id="showFoundationBreakdown"
-                      checked={showDetailedPricing}
-                      onCheckedChange={setShowDetailedPricing}
-                    />
-                    <Label htmlFor="showFoundationBreakdown">Show breakdown</Label>
-                  </div>
-                  
-                  {showDetailedPricing && (
-                    <div className="mt-3 pt-3 border-t text-sm space-y-1">
-                      {quote.items
-                        .filter(item => !item.category.includes('Add-on') && !item.category.includes('Microsoft'))
-                        .map(item => (
-                          <div key={item.id} className="flex justify-between">
-                            <span>• {item.service} (Qty: {item.quantity})</span>
-                            <span className="font-medium">{formatCurrency(item.total)}/month</span>
+                  {(() => {
+                    const foundationItems = quote.items.filter(item => 
+                      item.category === 'NOAH Complete Care' || item.category === 'NOAH Core Protection Suite'
+                    );
+                    const foundationTotal = foundationItems.reduce((sum, item) => sum + item.total, 0);
+                    
+                    return (
+                      <>
+                        <div className="flex justify-between items-center text-lg font-semibold">
+                          <span>Foundation Services Total</span>
+                          <span className="text-primary">{formatCurrency(foundationTotal)}/month</span>
+                        </div>
+                        
+                        {foundationItems.length === 0 && (
+                          <div className="mt-3 p-3 bg-orange-50 border border-orange-200 rounded">
+                            <div className="text-orange-800 text-sm">
+                              No foundation services found. Products should auto-load when you reach step 4.
+                            </div>
                           </div>
-                        ))
-                      }
-                    </div>
-                  )}
+                        )}
+                        
+                        {/* Toggle to show breakdown */}
+                        <div className="mt-3 flex items-center gap-2">
+                          <Switch
+                            id="showFoundationBreakdown"
+                            checked={showDetailedPricing}
+                            onCheckedChange={setShowDetailedPricing}
+                          />
+                          <Label htmlFor="showFoundationBreakdown">Show breakdown</Label>
+                        </div>
+                        
+                        {showDetailedPricing && foundationItems.length > 0 && (
+                          <div className="mt-3 pt-3 border-t text-sm space-y-1">
+                            {foundationItems.map(item => (
+                              <div key={item.id} className="flex justify-between">
+                                <span>• {item.service} (Qty: {item.quantity})</span>
+                                <span className="font-medium">{formatCurrency(item.total)}/month</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </CardContent>
               </Card>
 
@@ -1571,8 +1602,8 @@ export function ManagedServicesWizard() {
                     ].some(service => p.name.toLowerCase().includes(service.toLowerCase()));
                     
                     // Also exclude auto-included NOAH Complete Care and Core Protection Suite
-                    const isAutoIncluded = (p.category_name || '').includes('NOAH Complete Care') || 
-                                          (p.category_name || '').includes('Core Protection Suite');
+                    const isAutoIncluded = (p.category_name || '') === 'NOAH Complete Care' || 
+                                          (p.category_name || '') === 'NOAH Core Protection Suite';
                     
                     return !isFoundationService && !isAutoIncluded;
                   })
