@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,23 @@ export const PackageDesigner: React.FC = () => {
   const [packageItems, setPackageItems] = useState<PackageItemRow[]>([]);
   const [newItem, setNewItem] = useState<Omit<PackageItemRow, 'id'>>({ product_id: '', is_required: true, quantity_multiplier: 1, fixed_quantity: null, setup_fee: null, quantity_source: 'users' });
 
+  // Helper to narrow/normalize quantity_source coming from DB (string) to our union type
+  const toQuantitySource = (q: string | null | undefined): PackageItemRow['quantity_source'] => {
+    if (q === 'servers' || q === 'sites') return q;
+    return 'users';
+  };
+
+  // Map raw DB row to our local type with proper narrowing
+  const mapDbItemToLocal = (it: any): PackageItemRow => ({
+    id: it.id,
+    product_id: it.product_id,
+    is_required: Boolean(it.is_required),
+    quantity_multiplier: Number(it.quantity_multiplier ?? 1),
+    fixed_quantity: it.fixed_quantity === null || it.fixed_quantity === undefined ? null : Number(it.fixed_quantity),
+    setup_fee: it.setup_fee === null || it.setup_fee === undefined ? null : Number(it.setup_fee),
+    quantity_source: toQuantitySource(it.quantity_source),
+  });
+
   useEffect(() => {
     const load = async () => {
       const [ct, prods, pkgs] = await Promise.all([
@@ -55,7 +73,8 @@ export const PackageDesigner: React.FC = () => {
         .select('id, product_id, is_required, quantity_multiplier, fixed_quantity, setup_fee, quantity_source')
         .eq('package_id', selectedPackageId);
       if (error) toast({ title: 'Error', description: 'Failed to load package items', variant: 'destructive' });
-      setPackageItems(data || []);
+      const typed = (data || []).map(mapDbItemToLocal);
+      setPackageItems(typed);
     };
     loadItems();
   }, [selectedPackageId]);
@@ -97,7 +116,8 @@ export const PackageDesigner: React.FC = () => {
       .select('id, product_id, is_required, quantity_multiplier, fixed_quantity, setup_fee, quantity_source')
       .single();
     if (error) { toast({ title: 'Error', description: 'Failed to add item', variant: 'destructive' }); return; }
-    setPackageItems(prev => [data!, ...prev]);
+    const typed = data ? mapDbItemToLocal(data) : null;
+    if (typed) setPackageItems(prev => [typed, ...prev]);
     setNewItem({ product_id: '', is_required: true, quantity_multiplier: 1, fixed_quantity: null, setup_fee: null, quantity_source: 'users' });
     toast({ title: 'Added', description: 'Item added to package' });
   };
@@ -187,7 +207,7 @@ export const PackageDesigner: React.FC = () => {
                 </div>
                 <div>
                   <Label>Quantity Source</Label>
-                  <Select value={newItem.quantity_source} onValueChange={(v) => setNewItem(i => ({ ...i, quantity_source: v as any }))}>
+                  <Select value={newItem.quantity_source} onValueChange={(v) => setNewItem(i => ({ ...i, quantity_source: (v as PackageItemRow['quantity_source']) }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="users">Users</SelectItem>
