@@ -6,6 +6,7 @@ import { QuoteManager } from '@/components/QuoteManager';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
 import { useSearchParams } from 'react-router-dom';
+import { PackageDesigner } from '@/components/PackageDesigner';
 
 export default function AdminPricing() {
   const [searchParams] = useSearchParams();
@@ -26,13 +27,14 @@ export default function AdminPricing() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList>
-          <TabsTrigger value="calculator">Discovery Calculator</TabsTrigger>
-          <TabsTrigger value="pricing">Product Pricing</TabsTrigger>
-          <TabsTrigger value="templates">Quote Templates</TabsTrigger>
-          <TabsTrigger value="scenarios">What-If Scenarios</TabsTrigger>
-          <TabsTrigger value="quotes">Quote Management</TabsTrigger>
-        </TabsList>
+<TabsList>
+  <TabsTrigger value="calculator">Discovery Calculator</TabsTrigger>
+  <TabsTrigger value="pricing">Product Pricing</TabsTrigger>
+  <TabsTrigger value="packages">Package Designer</TabsTrigger>
+  <TabsTrigger value="templates">Quote Templates</TabsTrigger>
+  <TabsTrigger value="scenarios">What-If Scenarios</TabsTrigger>
+  <TabsTrigger value="quotes">Quote Management</TabsTrigger>
+</TabsList>
         
         <TabsContent value="calculator">
           <PricingCalculator />
@@ -50,9 +52,13 @@ export default function AdminPricing() {
           <WhatIfScenarioBuilder />
         </TabsContent>
 
-        <TabsContent value="quotes">
-          <QuoteManager />
-        </TabsContent>
+<TabsContent value="quotes">
+  <QuoteManager />
+</TabsContent>
+
+<TabsContent value="packages">
+  <PackageDesigner />
+</TabsContent>
       </Tabs>
     </div>
   );

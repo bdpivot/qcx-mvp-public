@@ -68,7 +68,12 @@ export const ManagedServicesWizard: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [quote, dispatch] = useReducer(quoteReducer, initialQuote);
   const [databaseProducts, setDatabaseProducts] = useState<DatabaseProduct[]>([]);
-  const { user } = useAuth();
+  const [clientTypes, setClientTypes] = useState<Array<{ id: string; name: string }>>([]);
+  const [packages, setPackages] = useState<Array<{ id: string; name: string; description: string | null; client_type_id: string | null }>>([]);
+  const [selectedClientTypeId, setSelectedClientTypeId] = useState<string>('');
+  const [packageItems, setPackageItems] = useState<Array<any>>([]);
+  const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null);
+  const { user, profile } = useAuth();
 
   // Company Info Step
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo>({
@@ -97,111 +102,143 @@ export const ManagedServicesWizard: React.FC = () => {
   // Additional products state
   const [selectedProducts, setSelectedProducts] = useState<string[]>([]);
 
-  // Fetch database products on mount
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const { data, error } = await supabase
+// Fetch reference data on mount
+useEffect(() => {
+  const fetchAll = async () => {
+    try {
+      const [productsRes, clientTypesRes, packagesRes] = await Promise.all([
+        supabase
           .from('products')
           .select(`
-            id, 
-            name, 
-            unit_price, 
+            id,
+            name,
+            unit_price,
             unit_cost,
             product_categories(name)
           `)
-          .eq('is_active', true);
-        
-        if (error) throw error;
-        
-        const formattedData = data?.map(product => ({
-          id: product.id,
-          name: product.name,
-          category_name: product.product_categories?.name || 'Uncategorized',
-          unit_price: product.unit_price,
-          unit_cost: product.unit_cost
-        })) || [];
-        
-        setDatabaseProducts(formattedData);
-      } catch (error) {
-        console.error('Error fetching products:', error);
-        toast({
-          title: "Error",
-          description: "Failed to load products",
-          variant: "destructive"
-        });
-      }
-    };
+          .eq('is_active', true),
+        supabase
+          .from('client_types')
+          .select('id, name')
+          .eq('is_active', true),
+        supabase
+          .from('packages')
+          .select('id, name, description, client_type_id, is_active')
+          .eq('is_active', true),
+      ]);
 
-    fetchProducts();
-  }, []);
+      if (productsRes.error) throw productsRes.error;
+      if (clientTypesRes.error) throw clientTypesRes.error;
+      if (packagesRes.error) throw packagesRes.error;
 
-  // Generate quote based on selections
-  useEffect(() => {
-    if (currentStep >= 5) {
-      generateQuote();
-    }
-  }, [requirements, bundleSelection, selectedProducts, currentStep]);
+      const formattedProducts = productsRes.data?.map((product) => ({
+        id: product.id,
+        name: product.name,
+        category_name: product.product_categories?.name || 'Uncategorized',
+        unit_price: Number(product.unit_price ?? 0),
+        unit_cost: Number(product.unit_cost ?? 0),
+      })) || [];
 
-  const generateQuote = () => {
-    const items: ManagedServiceItem[] = [];
-
-    // Base bundle items based on selection
-    if (bundleSelection.selectedBundle === 'Essential') {
-      items.push({
-        id: 'essentials-monitoring',
-        name: 'Essential Monitoring',
-        category: 'Monitoring',
-        quantity: requirements.servers,
-        unitPrice: 25,
-        cost: 15,
-        total: 25 * requirements.servers
-      });
-    } else if (bundleSelection.selectedBundle === 'Professional') {
-      items.push({
-        id: 'pro-monitoring',
-        name: 'Professional Monitoring',
-        category: 'Monitoring',
-        quantity: requirements.servers,
-        unitPrice: 45,
-        cost: 27,
-        total: 45 * requirements.servers
-      });
-    } else if (bundleSelection.selectedBundle === 'Enterprise') {
-      items.push({
-        id: 'enterprise-monitoring',
-        name: 'Enterprise Monitoring',
-        category: 'Monitoring',
-        quantity: requirements.servers,
-        unitPrice: 75,
-        cost: 45,
-        total: 75 * requirements.servers
+      setDatabaseProducts(formattedProducts);
+      setClientTypes((clientTypesRes.data || []).map((ct) => ({ id: ct.id, name: ct.name })));
+      setPackages((packagesRes.data || []).map((p) => ({ id: p.id, name: p.name, description: p.description, client_type_id: p.client_type_id })));
+    } catch (error) {
+      console.error('Error loading data:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to load reference data',
+        variant: 'destructive',
       });
     }
-
-    // Add selected additional products
-    selectedProducts.forEach(productId => {
-      const product = databaseProducts.find(p => p.id === productId);
-      if (product) {
-        items.push({
-          id: product.id,
-          name: product.name,
-          category: product.category_name,
-          quantity: 1,
-          unitPrice: product.unit_price,
-          cost: product.unit_cost,
-          total: product.unit_price
-        });
-      }
-    });
-
-    const total = items.reduce((sum, item) => sum + item.total, 0);
-    
-    dispatch({
-      type: 'SET_QUOTE',
-      quote: { items, total, margin: 0.3 }
-    });
   };
+
+  fetchAll();
+}, []);
+
+// Auto-generate quote when reaching review steps
+useEffect(() => {
+  if (currentStep >= 5) {
+    generateQuote();
+  }
+}, [requirements, bundleSelection, selectedProducts, currentStep, packageItems]);
+
+// Load package items when a package is selected
+useEffect(() => {
+  const loadPackageItems = async () => {
+    if (!bundleSelection.selectedBundle) {
+      setPackageItems([]);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('package_items')
+        .select('id, product_id, is_required, quantity_multiplier, fixed_quantity, setup_fee, quantity_source')
+        .eq('package_id', bundleSelection.selectedBundle);
+      if (error) throw error;
+      setPackageItems(data || []);
+    } catch (e) {
+      console.error('Failed to load package items', e);
+      toast({ title: 'Error', description: 'Failed to load package items', variant: 'destructive' });
+    }
+  };
+  loadPackageItems();
+}, [bundleSelection.selectedBundle]);
+
+const generateQuote = () => {
+  const items: ManagedServiceItem[] = [];
+
+  // 1) Include required package items
+  packageItems.filter((pi) => pi.is_required).forEach((pi) => {
+    const product = databaseProducts.find((p) => p.id === pi.product_id);
+    if (!product) return;
+
+    const multiplier = Number(pi.quantity_multiplier ?? 1) || 1;
+    let quantity = 0;
+    if (pi.fixed_quantity !== null && pi.fixed_quantity !== undefined) {
+      quantity = Number(pi.fixed_quantity);
+    } else {
+      const source = String(pi.quantity_source || 'users');
+      const base = source === 'servers' ? requirements.servers : source === 'sites' ? requirements.sites : requirements.users;
+      quantity = Math.max(0, Math.round(base * multiplier));
+    }
+
+    const unitPrice = Number(product.unit_price ?? 0);
+    const setupFee = pi.setup_fee ? Number(pi.setup_fee) : 0;
+    const total = unitPrice * quantity + setupFee;
+
+    items.push({
+      id: product.id,
+      name: product.name,
+      category: product.category_name,
+      quantity,
+      unitPrice,
+      cost: Number(product.unit_cost ?? 0),
+      total,
+      setupFee,
+    });
+  });
+
+  // 2) Additional selected products
+  selectedProducts.forEach((productId) => {
+    // Avoid duplicates if already included from package
+    if (items.some((i) => i.id === productId)) return;
+    const product = databaseProducts.find((p) => p.id === productId);
+    if (product) {
+      items.push({
+        id: product.id,
+        name: product.name,
+        category: product.category_name,
+        quantity: 1,
+        unitPrice: Number(product.unit_price ?? 0),
+        cost: Number(product.unit_cost ?? 0),
+        total: Number(product.unit_price ?? 0),
+      });
+    }
+  });
+
+  const total = items.reduce((sum, item) => sum + item.total, 0);
+  dispatch({ type: 'SET_QUOTE', quote: { items, total, margin: 0.3 } });
+};
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
     dispatch({
@@ -211,69 +248,101 @@ export const ManagedServicesWizard: React.FC = () => {
     });
   };
 
-  const handleSaveQuote = async () => {
-    try {
-      const quoteNumber = `MS-${Date.now()}`;
-      
-      const { error } = await supabase
-        .from('quotes')
-        .insert({
-          quote_number: quoteNumber,
-          company_name: companyInfo.name,
-          contact_name: companyInfo.contact,
-          contact_email: companyInfo.email,
-          quote_data: JSON.parse(JSON.stringify({
-            companyInfo,
-            requirements,
-            bundleSelection,
-            items: quote.items
-          })),
-          total_amount: quote.total,
-          status: 'draft',
-          rep_id: user?.id
-        });
+const handleSaveQuote = async () => {
+  try {
+    const quoteNumber = `MS-${Date.now()}`;
 
-      if (error) throw error;
+    // Map items to e-sign friendly structure and ensure plain JSON
+    const esignItems = quote.items.map((item) => ({
+      service: item.name,
+      description: item.category,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      total: item.total,
+    }));
 
-      toast({
-        title: "Success",
-        description: "Quote saved successfully"
-      });
-    } catch (error) {
-      console.error('Error saving quote:', error);
-      toast({
-        title: "Error",
-        description: "Failed to save quote",
-        variant: "destructive"
-      });
+    const quoteData = JSON.parse(JSON.stringify({
+      companyInfo,
+      requirements,
+      bundleSelection,
+      items: esignItems,
+    }));
+
+    const { data, error } = await supabase
+      .from('quotes')
+      .insert({
+        quote_number: quoteNumber,
+        company_name: companyInfo.name,
+        contact_name: companyInfo.contact,
+        contact_email: companyInfo.email,
+        quote_data: quoteData as any,
+        total_amount: quote.total,
+        status: 'draft',
+        rep_id: profile?.id || null,
+      })
+      .select('id')
+      .single();
+
+    if (error) throw error;
+
+    setSavedQuoteId(data?.id || null);
+
+    toast({
+      title: 'Success',
+      description: 'Quote saved successfully',
+    });
+  } catch (error) {
+    console.error('Error saving quote:', error);
+    toast({
+      title: 'Error',
+      description: 'Failed to save quote',
+      variant: 'destructive',
+    });
+  }
+};
+
+const handleSendForSignature = async () => {
+  try {
+    let quoteId = savedQuoteId;
+
+    if (!quoteId) {
+      await handleSaveQuote();
+      quoteId = savedQuoteId; // state may not update immediately
+      // Fetch the most recent draft quote for this company as a fallback
+      if (!quoteId) {
+        const { data: latest, error: latestErr } = await supabase
+          .from('quotes')
+          .select('id')
+          .eq('company_name', companyInfo.name)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (latestErr) throw latestErr;
+        quoteId = latest?.id || null;
+      }
     }
-  };
 
-  const handleSendForSignature = async () => {
-    try {
-      const { error } = await supabase.functions.invoke('send-quote-for-signature', {
-        body: {
-          quote,
-          companyInfo,
-          userEmail: user?.email
-        }
-      });
+    if (!quoteId) throw new Error('Unable to determine quote ID');
 
-      if (error) throw error;
+    const { data, error } = await supabase.functions.invoke('send-quote-for-signature', {
+      body: { quoteId },
+    });
 
-      toast({
-        title: "Success",
-        description: "Quote sent for signature"
-      });
-    } catch (error) {
-      console.error('Error sending quote:', error);
-      toast({
-        title: "Error",
-        description: "Failed to send quote for signature",
-        variant: "destructive"
-      });
-    }
-  };
+    if (error) throw error;
+
+    toast({
+      title: 'Sent',
+      description: 'Quote sent for signature' + (data?.signing_url ? `: ${data.signing_url}` : ''),
+    });
+  } catch (error) {
+    console.error('Error sending quote:', error);
+    toast({
+      title: 'Error',
+      description: 'Failed to send quote for signature',
+      variant: 'destructive',
+    });
+  }
+};
 
   const nextStep = () => {
     if (isStepValid()) {
@@ -417,61 +486,74 @@ export const ManagedServicesWizard: React.FC = () => {
           </div>
         );
 
-      case 3:
-        return (
-          <div className="space-y-4">
-            <div>
-              <Label>Select Bundle</Label>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
-                {['Essential', 'Professional', 'Enterprise'].map((bundle) => (
-                  <Card
-                    key={bundle}
-                    className={`cursor-pointer transition-colors ${
-                      bundleSelection.selectedBundle === bundle 
-                        ? 'border-primary bg-primary/10' 
-                        : 'hover:border-primary/50'
-                    }`}
-                    onClick={() => setBundleSelection(prev => ({ ...prev, selectedBundle: bundle }))}
-                  >
-                    <CardHeader>
-                      <CardTitle className="text-lg">{bundle}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-muted-foreground">
-                        {bundle === 'Essential' && 'Basic monitoring and support'}
-                        {bundle === 'Professional' && 'Enhanced monitoring with proactive support'}
-                        {bundle === 'Enterprise' && 'Complete managed services solution'}
-                      </p>
-                      <div className="mt-2">
-                        <Badge variant="secondary">
-                          {bundle === 'Essential' && '$25/server/month'}
-                          {bundle === 'Professional' && '$45/server/month'}
-                          {bundle === 'Enterprise' && '$75/server/month'}
-                        </Badge>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="contract-term">Contract Term (months)</Label>
-              <Select
-                value={bundleSelection.contractTerm.toString()}
-                onValueChange={(value) => setBundleSelection(prev => ({ ...prev, contractTerm: parseInt(value) }))}
+case 3:
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label htmlFor="client-type">Select Client Type</Label>
+        <Select
+          value={selectedClientTypeId}
+          onValueChange={(value) => {
+            setSelectedClientTypeId(value);
+            // Clear selected package when client type changes
+            setBundleSelection((prev) => ({ ...prev, selectedBundle: '' }));
+          }}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Choose client type" />
+          </SelectTrigger>
+          <SelectContent>
+            {clientTypes.map((ct) => (
+              <SelectItem key={ct.id} value={ct.id}>{ct.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div>
+        <Label>Select Package</Label>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
+          {packages
+            .filter((p) => !selectedClientTypeId || p.client_type_id === selectedClientTypeId)
+            .map((p) => (
+              <Card
+                key={p.id}
+                className={`cursor-pointer transition-colors ${
+                  bundleSelection.selectedBundle === p.id
+                    ? 'border-primary bg-primary/10'
+                    : 'hover:border-primary/50'
+                }`}
+                onClick={() => setBundleSelection((prev) => ({ ...prev, selectedBundle: p.id }))}
               >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="12">12 months</SelectItem>
-                  <SelectItem value="24">24 months</SelectItem>
-                  <SelectItem value="36">36 months</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        );
+                <CardHeader>
+                  <CardTitle className="text-lg">{p.name}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">{p.description || 'Package'}</p>
+                </CardContent>
+              </Card>
+            ))}
+        </div>
+      </div>
+
+      <div>
+        <Label htmlFor="contract-term">Contract Term (months)</Label>
+        <Select
+          value={bundleSelection.contractTerm.toString()}
+          onValueChange={(value) => setBundleSelection((prev) => ({ ...prev, contractTerm: parseInt(value) }))}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="12">12 months</SelectItem>
+            <SelectItem value="24">24 months</SelectItem>
+            <SelectItem value="36">36 months</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
 
       case 4:
         return (
