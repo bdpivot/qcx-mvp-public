@@ -14,6 +14,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
+import type { AdminConfig } from './AdminSettings';
 import type { 
   CompanyInfo, 
   Requirements, 
@@ -74,6 +75,34 @@ export const ManagedServicesWizard: React.FC = () => {
   const [packageItems, setPackageItems] = useState<Array<any>>([]);
   const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null);
   const { user, profile } = useAuth();
+
+  // Get admin config to check if discovery fields should be shown
+  const [adminConfig, setAdminConfig] = useState<AdminConfig>({
+    taxRate: 8.0,
+    nonTaxableCategories: ['Support', 'Training'],
+    contractTerm: '36',
+    legalLanguage: {
+      terms: '',
+      warranty: '',
+      liability: ''
+    },
+    signwellConfig: {
+      apiKey: '',
+      webhookUrl: '',
+      enabled: false
+    },
+    wizardSettings: {
+      showDiscoveryFields: false
+    }
+  });
+
+  // Load admin config on mount
+  useEffect(() => {
+    const config = localStorage.getItem('adminConfig');
+    if (config) {
+      setAdminConfig(JSON.parse(config));
+    }
+  }, []);
 
   // Company Info Step
   const [companyInfo, setCompanyInfo] = useState<CompanyInfo>({
@@ -465,24 +494,28 @@ const handleSendForSignature = async () => {
                 placeholder="Enter number of sites"
               />
             </div>
-            <div>
-              <Label htmlFor="current-setup">Current IT Setup</Label>
-              <Textarea
-                id="current-setup"
-                value={requirements.currentSetup}
-                onChange={(e) => setRequirements(prev => ({ ...prev, currentSetup: e.target.value }))}
-                placeholder="Describe your current IT setup"
-              />
-            </div>
-            <div>
-              <Label htmlFor="pain-points">Pain Points</Label>
-              <Textarea
-                id="pain-points"
-                value={requirements.painPoints}
-                onChange={(e) => setRequirements(prev => ({ ...prev, painPoints: e.target.value }))}
-                placeholder="What challenges are you facing?"
-              />
-            </div>
+            {adminConfig.wizardSettings.showDiscoveryFields && (
+              <>
+                <div>
+                  <Label htmlFor="current-setup">Current IT Setup</Label>
+                  <Textarea
+                    id="current-setup"
+                    value={requirements.currentSetup}
+                    onChange={(e) => setRequirements(prev => ({ ...prev, currentSetup: e.target.value }))}
+                    placeholder="Describe your current IT setup"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="pain-points">Pain Points</Label>
+                  <Textarea
+                    id="pain-points"
+                    value={requirements.painPoints}
+                    onChange={(e) => setRequirements(prev => ({ ...prev, painPoints: e.target.value }))}
+                    placeholder="What challenges are you facing?"
+                  />
+                </div>
+              </>
+            )}
           </div>
         );
 

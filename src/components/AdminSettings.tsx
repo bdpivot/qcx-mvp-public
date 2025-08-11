@@ -24,6 +24,9 @@ export interface AdminConfig {
     webhookUrl: string;
     enabled: boolean;
   };
+  wizardSettings: {
+    showDiscoveryFields: boolean;
+  };
 }
 
 const defaultConfig: AdminConfig = {
@@ -39,6 +42,9 @@ const defaultConfig: AdminConfig = {
     apiKey: '',
     webhookUrl: '',
     enabled: false
+  },
+  wizardSettings: {
+    showDiscoveryFields: false
   }
 };
 
@@ -81,11 +87,12 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="tax" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="tax">Tax & Billing</TabsTrigger>
             <TabsTrigger value="contract">Contract Terms</TabsTrigger>
             <TabsTrigger value="legal">Legal Language</TabsTrigger>
             <TabsTrigger value="signature">E-Signature</TabsTrigger>
+            <TabsTrigger value="wizard">Wizard</TabsTrigger>
           </TabsList>
           
           <TabsContent value="tax" className="space-y-4">
@@ -263,6 +270,28 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
                 </div>
               </>
             )}
+          </TabsContent>
+          
+          <TabsContent value="wizard" className="space-y-4">
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="discovery-fields"
+                checked={localConfig.wizardSettings.showDiscoveryFields}
+                onCheckedChange={(checked) => setLocalConfig({
+                  ...localConfig,
+                  wizardSettings: {
+                    ...localConfig.wizardSettings,
+                    showDiscoveryFields: checked
+                  }
+                })}
+              />
+              <Label htmlFor="discovery-fields">
+                Show Discovery Fields in Wizard
+              </Label>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              When enabled, the wizard will show "Current IT Setup" and "Pain Points" fields for gathering additional discovery information.
+            </p>
           </TabsContent>
         </Tabs>
         
