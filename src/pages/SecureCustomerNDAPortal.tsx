@@ -58,65 +58,21 @@ export default function SecureCustomerNDAPortal() {
       setLoading(true);
       setError(null);
 
-      // First, validate the token and get NDA ID
-      const { data: tokenInfo, error: tokenError } = await supabase
-        .from('nda_access_tokens')
-        .select('*')
-        .eq('token', token)
-        .gt('expires_at', new Date().toISOString())
-        .maybeSingle();
+      // Fetch NDA and validate token via Edge Function
+      const { data, error } = await supabase.functions.invoke('nda-portal-data', {
+        body: { token }
+      });
 
-      if (tokenError) throw tokenError;
-      
-      if (!tokenInfo) {
+      if (error) throw error;
+
+      if (!data || !(data as any).nda || !(data as any).token) {
         setError("Invalid or expired access token");
         return;
       }
 
-      setTokenData(tokenInfo);
-
-      // Update access tracking
-      await supabase
-        .from('nda_access_tokens')
-        .update({ 
-          accessed_at: new Date().toISOString(),
-          access_count: tokenInfo.access_count + 1
-        })
-        .eq('id', tokenInfo.id);
-
-      // Fetch NDA details
-      const { data: ndaData, error: ndaError } = await supabase
-        .from('ndas')
-        .select(`
-          *,
-          legal_templates!template_id(name),
-          profiles!rep_id(full_name, company_name)
-        `)
-        .eq('id', tokenInfo.nda_id)
-        .maybeSingle();
-
-      if (ndaError) throw ndaError;
-      
-      if (!ndaData) {
-        setError("NDA not found");
-        return;
-      }
-
-      setNda(ndaData);
-
-      // Log access in security audit
-      await supabase
-        .from('security_audit_log')
-        .insert({
-          event_type: 'nda_access',
-          resource_type: 'nda',
-          resource_id: ndaData.id,
-          details: {
-            token_id: tokenInfo.id,
-            access_count: tokenInfo.access_count + 1,
-            client_email: ndaData.client_email
-          }
-        });
+      const payload = data as any;
+      setTokenData(payload.token);
+      setNda(payload.nda);
 
     } catch (error: any) {
       console.error('Error fetching NDA:', error);

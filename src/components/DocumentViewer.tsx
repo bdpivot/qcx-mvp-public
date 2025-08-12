@@ -32,24 +32,13 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
       setError(null);
 
       if (ndaId && token) {
-        // Token-based access for secure portal
-        const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/rest/v1/nda_access_tokens?select=*,ndas(*)&token=eq.${token}&nda_id=eq.${ndaId}`, {
-          headers: {
-            'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhja2Jwemdra2Jqb3V0Z3Z0cGpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI2OTMwNzEsImV4cCI6MjA2ODI2OTA3MX0.SwcbshHgrFYulWOWA923DC1fyYX_gUiPrMintYW15Ac',
-            'Accept': 'application/json'
-          }
+        // Token-based access via Edge Function
+        const { data, error } = await supabase.functions.invoke('nda-portal-data', {
+          body: { token, nda_id: ndaId }
         });
-        
-        if (response.ok) {
-          const data = await response.json();
-          if (data.length > 0 && data[0].ndas) {
-            setNdaData(data[0].ndas);
-          } else {
-            throw new Error('NDA not found');
-          }
-        } else {
-          throw new Error('Failed to fetch NDA');
-        }
+        if (error) throw error;
+        if (!data || !(data as any).nda) throw new Error('NDA not found');
+        setNdaData((data as any).nda);
       } else if (ndaId) {
         // Authenticated access for internal app
         const session = await supabase.auth.getSession();

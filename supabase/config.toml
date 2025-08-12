@@ -49,3 +49,6 @@ verify_jwt = false
 
 [functions.secure-customer-nda-portal]
 verify_jwt = false
+
+[functions.nda-portal-data]
+verify_jwt = false
