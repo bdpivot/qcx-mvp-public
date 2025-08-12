@@ -73,7 +73,7 @@ serve(async (req) => {
     const { data: nda, error: ndaErr } = await supabase
       .from("ndas")
       .select(`
-        id, client_name, client_company, content, status,
+        id, client_company, content, status,
         esign_status, esign_url, signed_at, created_at, expires_at,
         legal_templates:legal_templates!template_id(name),
         profiles:profiles!rep_id(full_name, company_name)
@@ -99,8 +99,24 @@ serve(async (req) => {
       ip_address: (req.headers.get("x-forwarded-for") || "") as unknown as any,
     });
 
+    // Redact potential emails in content for public portal
+    const sanitizedContent = (nda.content || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
+    const safeNda = {
+      id: nda.id,
+      client_company: nda.client_company,
+      content: sanitizedContent,
+      status: nda.status,
+      esign_status: nda.esign_status,
+      esign_url: nda.esign_url,
+      signed_at: nda.signed_at,
+      created_at: nda.created_at,
+      expires_at: nda.expires_at,
+      legal_templates: nda.legal_templates,
+      profiles: nda.profiles,
+    };
+
     const responseBody = {
-      nda,
+      nda: safeNda,
       token: {
         id: tokenRow.id,
         nda_id: tokenRow.nda_id,

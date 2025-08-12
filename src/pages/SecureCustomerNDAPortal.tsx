@@ -11,8 +11,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface NDAData {
   id: string;
-  client_name: string;
-  
   client_company: string;
   content: string;
   status: string;
@@ -268,10 +266,10 @@ export default function SecureCustomerNDAPortal() {
                     Client Information
                   </label>
                   <div className="mt-2 space-y-1">
-                    <p className="text-sm font-medium">{nda.client_name}</p>
-                    
-                    {nda.client_company && (
+                    {nda.client_company ? (
                       <p className="text-sm text-muted-foreground">{nda.client_company}</p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Authorized recipient</p>
                     )}
                   </div>
                 </div>

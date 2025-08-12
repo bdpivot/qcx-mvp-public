@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 
 interface NDAData {
   id: string;
-  client_name: string;
+  
   client_company: string;
   content: string;
   status: string;
@@ -66,7 +66,7 @@ export default function SecurePortal() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `NDA_${tokenData.ndas.client_name}_${new Date().toISOString().split('T')[0]}.pdf`;
+      link.download = `NDA_${tokenData.ndas.client_company || 'Document'}_${new Date().toISOString().split('T')[0]}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -194,7 +194,7 @@ export default function SecurePortal() {
                     <User className="w-4 h-4" />
                     Client
                   </label>
-                  <p className="mt-1 font-medium">{nda.client_name}</p>
+                  <p className="mt-1 font-medium">{nda.client_company || 'Authorized recipient'}</p>
                 </div>
 
                 {nda.client_company && (
@@ -272,7 +272,7 @@ export default function SecurePortal() {
             isOpen={showDocumentViewer}
             onClose={() => setShowDocumentViewer(false)}
             pdfUrl={nda.esign_url}
-            title={`NDA - ${nda.client_name}`}
+            title={`NDA Document`}
             ndaId={nda.id}
             token={token || undefined}
           />

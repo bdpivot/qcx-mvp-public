@@ -173,7 +173,6 @@ serve(async (req) => {
         resource_type: 'nda',
         resource_id: ndaId,
         details: {
-          client_email: nda.client_email,
           download_url: downloadUrl,
           access_token_generated: !!tokenData,
           email_sent: true

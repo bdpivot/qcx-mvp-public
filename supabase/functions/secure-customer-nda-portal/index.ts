@@ -43,7 +43,6 @@ serve(async (req) => {
         *,
         ndas(
           id,
-          client_name,
           client_company,
           content,
           status,
@@ -80,7 +79,7 @@ serve(async (req) => {
       });
     }
     
-    console.log('Found NDA for client:', nda.client_name);
+    console.log('NDA located for portal delivery');
     const downloadUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/download-nda?nda_id=${nda.id}&token=${token}`;
     console.log('Generated download URL:', downloadUrl);
 
@@ -190,13 +189,13 @@ serve(async (req) => {
           </div>
           
           <div class="content">
-            <h2>Welcome, ${nda.client_name}</h2>
+            <h2>Welcome</h2>
             <p>Your Non-Disclosure Agreement is ready for review and download.</p>
             
             <div class="info-grid">
               <div class="info-item">
                 <div class="info-label">Client</div>
-                <div class="info-value">${nda.client_company || nda.client_name}</div>
+                <div class="info-value">${nda.client_company || 'Authorized recipient'}</div>
               </div>
               <div class="info-item">
                 <div class="info-label">Prepared By</div>

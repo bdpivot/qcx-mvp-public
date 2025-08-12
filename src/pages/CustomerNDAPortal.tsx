@@ -191,15 +191,7 @@ export default function CustomerNDAPortal() {
                   </div>
                 </div>
                 
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Your Name</label>
-                  <p className="mt-1">{nda.client_name}</p>
-                </div>
                 
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Your Email</label>
-                  <p className="mt-1">{nda.client_email}</p>
-                </div>
                 
                 {nda.client_company && (
                   <div>
