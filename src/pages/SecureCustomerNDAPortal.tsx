@@ -12,7 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 interface NDAData {
   id: string;
   client_name: string;
-  client_email: string;
+  
   client_company: string;
   content: string;
   status: string;
@@ -113,8 +113,7 @@ export default function SecureCustomerNDAPortal() {
           resource_type: 'nda',
           resource_id: nda.id,
           details: {
-            token_id: tokenData?.id,
-            client_email: nda.client_email
+            token_id: tokenData?.id
           }
         });
 
@@ -270,7 +269,7 @@ export default function SecureCustomerNDAPortal() {
                   </label>
                   <div className="mt-2 space-y-1">
                     <p className="text-sm font-medium">{nda.client_name}</p>
-                    <p className="text-sm text-muted-foreground">{nda.client_email}</p>
+                    
                     {nda.client_company && (
                       <p className="text-sm text-muted-foreground">{nda.client_company}</p>
                     )}

@@ -73,7 +73,7 @@ serve(async (req) => {
     const { data: nda, error: ndaErr } = await supabase
       .from("ndas")
       .select(`
-        id, client_name, client_email, client_company, content, status,
+        id, client_name, client_company, content, status,
         esign_status, esign_url, signed_at, created_at, expires_at,
         legal_templates:legal_templates!template_id(name),
         profiles:profiles!rep_id(full_name, company_name)
