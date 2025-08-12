@@ -19,6 +19,7 @@ import {
   Users
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 
 interface Quote {
   id: string;
@@ -39,6 +40,7 @@ export function QuoteManager() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const { profile } = useAuth();
 
   useEffect(() => {
     fetchQuotes();
@@ -94,8 +96,9 @@ export function QuoteManager() {
         quote_number: `${quote.quote_number}-COPY-${Date.now()}`,
         status: 'draft',
         id: undefined,
-        created_at: undefined
-      };
+        created_at: undefined,
+        rep_id: profile?.id || null,
+      } as any;
 
       const { data, error } = await supabase
         .from('quotes')

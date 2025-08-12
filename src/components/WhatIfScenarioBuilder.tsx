@@ -10,6 +10,7 @@ import { formatCurrency, formatPercentage } from '@/lib/formatters';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Calculator, TrendingUp, TrendingDown, Target, Zap, AlertTriangle, Download, Save, Upload } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 
 interface ScenarioConfig {
   baseUsers: number;
@@ -41,6 +42,7 @@ interface QuoteData {
 
 const WhatIfScenarioBuilder = () => {
   const { toast } = useToast();
+  const { profile } = useAuth();
   const [loadedQuote, setLoadedQuote] = useState<any>(null);
   const [config, setConfig] = useState<ScenarioConfig>({
     baseUsers: 25,
@@ -165,8 +167,9 @@ const WhatIfScenarioBuilder = () => {
           originalQuoteId: loadedQuote.id
         },
         id: undefined,
-        created_at: undefined
-      };
+        created_at: undefined,
+        rep_id: profile?.id || null,
+      } as any;
 
       const { data, error } = await supabase
         .from('quotes')
