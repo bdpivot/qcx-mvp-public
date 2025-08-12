@@ -41,68 +41,15 @@ export default function SecurePortal() {
 
   useEffect(() => {
     if (token) {
-      fetchNDAByToken();
+      const url = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/secure-customer-nda-portal?token=${encodeURIComponent(token)}`;
+      // Redirect to secure Edge Function portal (no direct DB access from frontend)
+      window.location.replace(url);
     } else {
       setError('No access token provided');
       setLoading(false);
     }
   }, [token]);
 
-  const fetchNDAByToken = async () => {
-    try {
-      console.log('Fetching NDA data for token:', token);
-      
-      const { data, error } = await supabase
-        .from('nda_access_tokens')
-        .select(`
-          *,
-          ndas(
-            id,
-            client_name,
-            client_company,
-            content,
-            status,
-            created_at,
-            esign_url,
-            profiles!rep_id(full_name, company_name)
-          )
-        `)
-        .eq('token', token)
-        .gt('expires_at', new Date().toISOString())
-        .maybeSingle();
-
-      console.log('Database query result:', { data, error });
-
-      if (error) {
-        console.error('Token validation error:', error);
-        setError('Database error occurred');
-        return;
-      }
-
-      if (!data) {
-        console.log('No data found for token');
-        setError('Invalid or expired access token');
-        return;
-      }
-
-      setTokenData(data);
-      
-      // Update access count
-      await supabase
-        .from('nda_access_tokens')
-        .update({ 
-          access_count: (data.access_count || 0) + 1,
-          accessed_at: new Date().toISOString()
-        })
-        .eq('id', data.id);
-
-    } catch (err) {
-      console.error('Error fetching NDA:', err);
-      setError('Failed to load NDA data');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleDownloadPDF = async () => {
     if (!tokenData?.ndas) return;
