@@ -402,7 +402,7 @@ For the avoidance of doubt, the defined Term in this Order Form shall supersede 
 
   private openPrintWindow(content: string, filename: string): void {
     try {
-      const printWindow = window.open('', '_blank');
+      const printWindow = window.open('', '_blank', 'noopener,noreferrer');
       if (!printWindow) {
         throw new Error('Popup blocked');
       }
@@ -848,7 +848,7 @@ const QuoteCalculator: React.FC = () => {
 
         // Optionally open the signing URL
         if (response.signing_url) {
-          window.open(response.signing_url, '_blank');
+          window.open(response.signing_url, '_blank', 'noopener,noreferrer');
         }
       };
       

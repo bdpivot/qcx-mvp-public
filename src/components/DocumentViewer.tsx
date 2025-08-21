@@ -107,7 +107,7 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
 
   const handlePrint = () => {
     if (ndaData) {
-      const printWindow = window.open('', '_blank');
+      const printWindow = window.open('', '_blank', 'noopener,noreferrer');
       if (printWindow) {
         printWindow.document.write(`
           <!DOCTYPE html>

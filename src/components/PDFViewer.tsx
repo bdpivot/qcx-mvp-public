@@ -130,14 +130,14 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }: PDFV
 
   const openInNewTab = () => {
     if (pdfBlobUrl) {
-      window.open(pdfBlobUrl, '_blank');
+      window.open(pdfBlobUrl, '_blank', 'noopener,noreferrer');
     } else if (ndaId && token) {
-      window.open(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${ndaId}&token=${token}&inline=true`, '_blank');
+      window.open(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${ndaId}&token=${token}&inline=true`, '_blank', 'noopener,noreferrer');
     } else if (ndaId) {
       // For authenticated access, we can't directly open in new tab without auth headers
       handleDownload();
     } else {
-      window.open(pdfUrl, '_blank');
+      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
     }
   };
 

@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DocumentViewer } from '@/components/DocumentViewer';
 import { Loader2, Download, FileText, Calendar, User, Building, Eye } from 'lucide-react';
 import { toast } from 'sonner';
+import DOMPurify from 'dompurify';
 
 interface NDAData {
   id: string;
@@ -81,7 +82,7 @@ export default function SecurePortal() {
 
   const handleSignDocument = () => {
     if (tokenData?.ndas?.esign_url) {
-      window.open(tokenData.ndas.esign_url, '_blank');
+      window.open(tokenData.ndas.esign_url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -253,7 +254,7 @@ export default function SecurePortal() {
                 <div className="prose prose-sm max-w-none">
                   <div 
                     className="whitespace-pre-wrap text-sm leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: nda.content }}
+                    dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(nda.content) }}
                   />
                 </div>
               </CardContent>

@@ -140,7 +140,7 @@ export default function CustomerDashboard() {
 
   const handleSignDocument = (document: Document) => {
     if (document.signwell_url) {
-      window.open(document.signwell_url, '_blank');
+      window.open(document.signwell_url, '_blank', 'noopener,noreferrer');
     } else {
       toast({
         title: "Document Not Available",

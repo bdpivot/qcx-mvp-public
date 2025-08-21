@@ -157,7 +157,7 @@ export default function NDAList() {
                       </Button>
                       {nda.status === 'signed' && (
                         <Button variant="outline" size="sm" asChild>
-                          <a href={`/customer/nda/${nda.id}`} target="_blank">
+                          <a href={`/customer/nda/${nda.id}`} target="_blank" rel="noopener noreferrer">
                             <ExternalLink className="h-4 w-4 mr-2" />
                             Customer View
                           </a>

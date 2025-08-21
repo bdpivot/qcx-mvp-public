@@ -128,7 +128,7 @@ export function QuoteManager() {
     // Store quote data in sessionStorage for What-If Scenarios
     sessionStorage.setItem('whatIfQuoteData', JSON.stringify(quote));
     // Use window.open to navigate to avoid the spinner issue
-    window.open('/admin/pricing?tab=scenarios', '_blank');
+    window.open('/admin/pricing?tab=scenarios', '_blank', 'noopener,noreferrer');
   };
 
   const getStatusColor = (status: string) => {
