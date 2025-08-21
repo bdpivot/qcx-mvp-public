@@ -133,23 +133,32 @@ export function Navigation() {
 
   const getRoleColor = () => {
     switch (profile?.role) {
-      case 'admin': return 'bg-red-500';
-      case 'rep': return 'bg-blue-500';
-      case 'customer': return 'bg-green-500';
+      case 'admin': return 'bg-destructive';
+      case 'rep': return 'bg-info';
+      case 'customer': return 'bg-success';
       default: return 'bg-muted';
     }
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-14 items-center">
+    <header className="sticky top-0 z-50 w-full border-b bg-card/80 backdrop-blur-md supports-[backdrop-filter]:bg-card/60 shadow-sm">
+      <div className="container flex h-16 items-center">
         {/* Logo/Brand */}
-        <div className="mr-4 flex">
-          <Link to="/" className="mr-6 flex items-center space-x-2">
-            <div className="h-6 w-6 bg-primary rounded"></div>
-            <span className="hidden font-bold sm:inline-block">
-              QuoteFlow
-            </span>
+        <div className="mr-6 flex">
+          <Link to="/" className="flex items-center space-x-3 group">
+            <div className="relative">
+              <div className="h-8 w-8 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center shadow-sm group-hover:shadow-md transition-all">
+                <span className="text-sm font-bold text-primary-foreground">Q</span>
+              </div>
+            </div>
+            <div className="hidden sm:block">
+              <span className="font-bold text-lg bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
+                QCX
+              </span>
+              <div className="text-xs text-muted-foreground -mt-1">
+                Business Portal
+              </div>
+            </div>
           </Link>
         </div>
 
@@ -160,11 +169,11 @@ export function Navigation() {
             {filteredNavItems.map((item) => (
               <NavigationMenuItem key={item.href}>
                 <NavigationMenuLink asChild>
-                  <Link
+                   <Link
                     to={item.href}
                     className={cn(
-                      "group inline-flex h-10 w-max items-center justify-center rounded-md bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50",
-                      isActive(item.href) && "bg-accent text-accent-foreground"
+                      "group inline-flex h-11 w-max items-center justify-center rounded-lg bg-transparent px-4 py-2 text-sm font-medium transition-all hover:bg-accent/50 hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none disabled:pointer-events-none disabled:opacity-50 hover:shadow-sm",
+                      isActive(item.href) && "bg-accent text-accent-foreground shadow-sm border border-accent-foreground/10"
                     )}
                   >
                     <item.icon className="mr-2 h-4 w-4" />

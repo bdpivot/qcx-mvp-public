@@ -71,27 +71,27 @@ export function Breadcrumbs() {
   }
 
   return (
-    <div className="border-b bg-muted/40">
-      <div className="container py-3">
+    <div className="border-b bg-gradient-to-r from-muted/30 to-muted/50 backdrop-blur-sm">
+      <div className="container py-4">
         <Breadcrumb>
           <BreadcrumbList>
             {breadcrumbs.map((breadcrumb, index) => (
               <div key={index} className="flex items-center">
-                {index > 0 && <BreadcrumbSeparator />}
+                {index > 0 && <BreadcrumbSeparator className="text-muted-foreground/60" />}
                 <BreadcrumbItem>
                   {breadcrumb.href ? (
                     <BreadcrumbLink asChild>
                       <Link 
                         to={breadcrumb.href}
-                        className="flex items-center gap-1"
+                        className="flex items-center gap-1.5 hover:text-primary transition-colors text-sm font-medium"
                       >
-                        {index === 0 && <Home className="h-4 w-4" />}
+                        {index === 0 && <Home className="h-3.5 w-3.5" />}
                         {breadcrumb.title}
                       </Link>
                     </BreadcrumbLink>
                   ) : (
-                    <BreadcrumbPage className="flex items-center gap-1">
-                      {index === 0 && <Home className="h-4 w-4" />}
+                    <BreadcrumbPage className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                      {index === 0 && <Home className="h-3.5 w-3.5" />}
                       {breadcrumb.title}
                     </BreadcrumbPage>
                   )}

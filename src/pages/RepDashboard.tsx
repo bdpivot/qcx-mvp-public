@@ -8,14 +8,19 @@ export default function RepDashboard() {
   const { profile } = useAuth();
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/20 to-primary/5 p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Sales Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {profile?.full_name}</p>
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
+            Sales Dashboard
+          </h1>
+          <p className="text-lg text-muted-foreground mt-1">Welcome back, {profile?.full_name}</p>
         </div>
-        <Button asChild>
-          <Link to="/quotes">Create New Quote</Link>
+        <Button asChild className="h-12 px-6 bg-gradient-to-r from-primary to-primary-glow hover:from-primary-glow hover:to-primary">
+          <Link to="/quotes">
+            <FileText className="h-4 w-4 mr-2" />
+            Create New Quote
+          </Link>
         </Button>
       </div>
 

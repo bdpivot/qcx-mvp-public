@@ -25,26 +25,114 @@ const Index = () => {
     );
   }
 
-  // Show login screen for unauthenticated users
+  // Show enhanced welcome screen for unauthenticated users
   if (!profile) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background to-muted flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="h-12 w-12 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center mx-auto mb-4">
-              <Calculator className="h-6 w-6 text-primary-foreground" />
+      <div className="min-h-screen bg-gradient-to-br from-background via-accent/10 to-primary/5 relative overflow-hidden">
+        {/* Background decorative elements */}
+        <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent"></div>
+        <div className="absolute top-1/4 -right-12 h-48 w-48 bg-gradient-to-br from-primary/10 to-primary-glow/5 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-1/4 -left-12 h-32 w-32 bg-gradient-to-br from-accent/20 to-primary/10 rounded-full blur-2xl"></div>
+        
+        <div className="relative flex items-center justify-center min-h-screen p-6">
+          <div className="max-w-4xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left Side - Branding & Features */}
+            <div className="text-center lg:text-left">
+              <div className="inline-flex items-center gap-3 mb-6">
+                <div className="h-16 w-16 bg-gradient-to-r from-primary to-primary-glow rounded-2xl flex items-center justify-center shadow-lg">
+                  <Calculator className="h-8 w-8 text-primary-foreground" />
+                </div>
+                <div>
+                  <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
+                    QCX Business Portal
+                  </h1>
+                  <p className="text-muted-foreground text-lg">
+                    Professional Management Platform
+                  </p>
+                </div>
+              </div>
+              
+              <div className="space-y-6 mb-8">
+                <div className="flex items-start gap-4">
+                  <div className="h-12 w-12 bg-gradient-to-r from-success to-success/80 rounded-xl flex items-center justify-center">
+                    <Calculator className="h-6 w-6 text-success-foreground" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-semibold text-lg mb-2">Smart Quote Generation</h3>
+                    <p className="text-muted-foreground">Create professional quotes with automated calculations and custom branding</p>
+                  </div>
+                </div>
+                
+                <div className="flex items-start gap-4">
+                  <div className="h-12 w-12 bg-gradient-to-r from-info to-info/80 rounded-xl flex items-center justify-center">
+                    <Shield className="h-6 w-6 text-info-foreground" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-semibold text-lg mb-2">Legal Document Management</h3>
+                    <p className="text-muted-foreground">Streamlined NDA process with e-signature integration</p>
+                  </div>
+                </div>
+                
+                <div className="flex items-start gap-4">
+                  <div className="h-12 w-12 bg-gradient-to-r from-warning to-warning/80 rounded-xl flex items-center justify-center">
+                    <Settings className="h-6 w-6 text-warning-foreground" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-semibold text-lg mb-2">Managed Services Tools</h3>
+                    <p className="text-muted-foreground">Configure and price managed service packages with ease</p>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
+                <Button size="lg" className="h-12 px-8 bg-gradient-to-r from-primary to-primary-glow hover:from-primary-glow hover:to-primary shadow-lg hover:shadow-xl transition-all duration-200">
+                  Get Started Today
+                </Button>
+                <Button variant="outline" size="lg" className="h-12 px-8 border-primary/20 hover:bg-primary/5">
+                  Learn More
+                </Button>
+              </div>
             </div>
-            <CardTitle className="text-2xl">QCX Business Portal</CardTitle>
-            <CardDescription>
-              Access your business management tools
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-center text-muted-foreground">
-              Please sign in to access your dashboard and business tools.
-            </p>
-          </CardContent>
-        </Card>
+            
+            {/* Right Side - Login Prompt */}
+            <div className="lg:max-w-md">
+              <Card className="border-0 shadow-2xl bg-card/80 backdrop-blur-sm">
+                <CardHeader className="text-center pb-6">
+                  <CardTitle className="text-2xl font-semibold">Welcome Back</CardTitle>
+                  <CardDescription className="text-base">
+                    Sign in to access your business dashboard and tools
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="text-center p-4 rounded-lg bg-muted/50">
+                      <div className="text-2xl font-bold text-primary">24/7</div>
+                      <div className="text-xs text-muted-foreground">Platform Access</div>
+                    </div>
+                    <div className="text-center p-4 rounded-lg bg-muted/50">
+                      <div className="text-2xl font-bold text-primary">∞</div>
+                      <div className="text-xs text-muted-foreground">Quote Generation</div>
+                    </div>
+                  </div>
+                  
+                  <div className="text-center text-sm text-muted-foreground">
+                    Ready to streamline your business operations?
+                  </div>
+                  
+                  <Button className="w-full h-12 bg-gradient-to-r from-primary to-primary-glow hover:from-primary-glow hover:to-primary shadow-lg hover:shadow-xl transition-all duration-200">
+                    Sign In to Continue
+                  </Button>
+                  
+                  <div className="text-center">
+                    <Button variant="link" className="text-sm text-primary hover:text-primary-glow">
+                      New to QCX? Create an account →
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }

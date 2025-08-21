@@ -167,11 +167,13 @@ export default function CustomerDashboard() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="min-h-screen bg-gradient-to-br from-background via-muted/20 to-success/5 p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Customer Portal</h1>
-          <p className="text-muted-foreground">Welcome, {profile?.full_name}</p>
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-muted-foreground bg-clip-text text-transparent">
+            Customer Portal
+          </h1>
+          <p className="text-lg text-muted-foreground mt-1">Welcome, {profile?.full_name}</p>
         </div>
       </div>
 

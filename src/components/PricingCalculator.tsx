@@ -269,132 +269,138 @@ export function PricingCalculator() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calculator className="h-5 w-5" />
-            Pricing Calculator
-          </CardTitle>
-          <CardDescription>
-            Calculate pricing based on discovery quantities for NOAH Complete Care and other services.
-          </CardDescription>
+      {/* Header */}
+      <Card className="bg-gradient-to-r from-card to-card/80 border-primary/10 shadow-lg">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-12 bg-gradient-to-r from-primary to-primary-glow rounded-xl flex items-center justify-center shadow-sm">
+                <Calculator className="h-6 w-6 text-primary-foreground" />
+              </div>
+              <div>
+                <CardTitle className="text-2xl">Pricing Calculator</CardTitle>
+                <CardDescription className="text-base">
+                  Calculate pricing based on discovery quantities for NOAH Complete Care and other services
+                </CardDescription>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={clearCalculation}>
+                Clear All
+              </Button>
+              <Button 
+                variant="default" 
+                size="sm" 
+                onClick={exportCalculation}
+                disabled={calculations.length === 0}
+                className="bg-gradient-to-r from-success to-success/90"
+              >
+                <Download className="h-4 w-4 mr-1" />
+                Export
+              </Button>
+            </div>
+          </div>
         </CardHeader>
       </Card>
 
-      {/* Global Inputs Section */}
-      <Card>
+      {/* Quick Discovery Input */}
+      <Card className="border-info/20 bg-gradient-to-br from-info/5 to-transparent">
         <CardHeader>
-          <CardTitle className="text-lg">Quick Discovery Input</CardTitle>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Upload className="h-5 w-5 text-info" />
+            Quick Discovery Input
+          </CardTitle>
           <CardDescription>
-            Enter your discovery quantities here to automatically populate all relevant products. NOAH Add-ons will remain at zero for manual input.
+            Enter your discovery quantities to automatically populate all relevant products. NOAH Add-ons remain at zero for manual input.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-5 gap-4 mb-4">
-            <div className="space-y-2">
-              <Label htmlFor="users">Users</Label>
-              <Input
-                id="users"
-                type="number"
-                min="0"
-                value={globalInputs.users || ''}
-                onChange={(e) => handleGlobalInputChange('users', parseInt(e.target.value) || 0)}
-                className="text-center font-semibold"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="mailboxes">Mailboxes</Label>
-              <Input
-                id="mailboxes"
-                type="number"
-                min="0"
-                value={globalInputs.mailboxes || ''}
-                onChange={(e) => handleGlobalInputChange('mailboxes', parseInt(e.target.value) || 0)}
-                className="text-center font-semibold"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sites">Sites</Label>
-              <Input
-                id="sites"
-                type="number"
-                min="0"
-                value={globalInputs.sites || ''}
-                onChange={(e) => handleGlobalInputChange('sites', parseInt(e.target.value) || 0)}
-                className="text-center font-semibold"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="servers">Servers</Label>
-              <Input
-                id="servers"
-                type="number"
-                min="0"
-                value={globalInputs.servers || ''}
-                onChange={(e) => handleGlobalInputChange('servers', parseInt(e.target.value) || 0)}
-                className="text-center font-semibold"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="devices">Devices</Label>
-              <Input
-                id="devices"
-                type="number"
-                min="0"
-                value={globalInputs.devices || ''}
-                onChange={(e) => handleGlobalInputChange('devices', parseInt(e.target.value) || 0)}
-                className="text-center font-semibold"
-              />
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+            {Object.entries(globalInputs).map(([key, value]) => (
+              <div key={key} className="space-y-2">
+                <Label htmlFor={key} className="text-sm font-medium capitalize">
+                  {key}
+                </Label>
+                <Input
+                  id={key}
+                  type="number"
+                  min="0"
+                  value={value || ''}
+                  onChange={(e) => handleGlobalInputChange(key as keyof typeof globalInputs, parseInt(e.target.value) || 0)}
+                  className="text-center font-semibold h-11 bg-background/50"
+                  placeholder="0"
+                />
+              </div>
+            ))}
           </div>
-          <Button onClick={populateFromGlobalInputs} className="w-full">
+          <Button 
+            onClick={populateFromGlobalInputs} 
+            className="w-full h-11 bg-gradient-to-r from-info to-info/90 hover:from-info/90 hover:to-info"
+          >
+            <Calculator className="h-4 w-4 mr-2" />
             Populate All Quantities
           </Button>
         </CardContent>
       </Card>
 
       <Tabs defaultValue="calculator" className="w-full">
-        <TabsList>
-          <TabsTrigger value="calculator">Calculator</TabsTrigger>
-          <TabsTrigger value="summary">Summary & Export</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 h-11">
+          <TabsTrigger value="calculator" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            Product Calculator
+          </TabsTrigger>
+          <TabsTrigger value="summary" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+            Summary & Export
+          </TabsTrigger>
         </TabsList>
         
-        <TabsContent value="calculator" className="space-y-6">
+        <TabsContent value="calculator" className="space-y-6 mt-6">
           {Object.entries(groupedProducts).map(([category, categoryProducts]) => {
-            // Show copy functionality for Complete Care, Core Protection Suite, and Microsoft Additions
             const showCopyFeature = category === 'NOAH Complete Care' || category === 'NOAH Core Protection Suite' || category === 'Microsoft Additions';
             const pricingModels = showCopyFeature ? [...new Set(categoryProducts.map(p => p.pricingModel))] : [];
             
+            const getCategoryColor = (cat: string) => {
+              if (cat.includes('Complete Care')) return 'border-primary/20 bg-gradient-to-br from-primary/5 to-transparent';
+              if (cat.includes('Core Protection')) return 'border-success/20 bg-gradient-to-br from-success/5 to-transparent';
+              if (cat.includes('Microsoft')) return 'border-info/20 bg-gradient-to-br from-info/5 to-transparent';
+              if (cat.includes('Add-ons')) return 'border-warning/20 bg-gradient-to-br from-warning/5 to-transparent';
+              return 'border-muted';
+            };
+            
             return (
-              <Card key={category}>
-                <CardHeader>
-                  <CardTitle className="text-lg">{category}</CardTitle>
+              <Card key={category} className={getCategoryColor(category)}>
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-lg flex items-center justify-between">
+                    {category}
+                    <Badge variant="secondary" className="ml-2">
+                      {categoryProducts.length} products
+                    </Badge>
+                  </CardTitle>
                   {showCopyFeature && pricingModels.length > 0 && (
-                    <div className="text-sm text-muted-foreground">
-                      <p>Quick Copy: Enter a quantity and click copy to apply to all products with the same pricing model</p>
-                       <div className="flex flex-wrap gap-2 mt-2">
+                    <div className="mt-4 p-4 bg-muted/30 rounded-lg border border-muted">
+                      <p className="text-sm font-medium mb-3">Quick Copy by Pricing Model</p>
+                      <div className="flex flex-wrap gap-2">
                         {pricingModels.map(model => {
                           const copyKey = `${category}-${model}`;
                           const copyQuantity = copyQuantities[copyKey] || 0;
                           return (
-                            <div key={model} className="flex items-center gap-1 border rounded-md p-1">
-                              <Badge variant="outline" className="text-xs">{model}</Badge>
+                            <div key={model} className="flex items-center gap-2 bg-background rounded-md p-2 border">
+                              <Badge variant="outline" className="text-xs font-medium">{model}</Badge>
                               <Input
                                 type="number"
                                 min="0"
-                                placeholder="qty"
+                                placeholder="0"
                                 value={copyQuantity || ''}
                                 onChange={(e) => setCopyQuantities(prev => ({
                                   ...prev,
                                   [copyKey]: parseInt(e.target.value) || 0
                                 }))}
-                                className="w-16 h-6 text-xs"
+                                className="w-16 h-8 text-center text-sm"
                               />
                               <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 onClick={() => copyQuantity > 0 && copyQuantityToPricingModel(category, model, copyQuantity)}
-                                className="h-6 w-6 p-0"
+                                className="h-8 px-2"
                                 disabled={copyQuantity <= 0}
                               >
                                 <Copy className="h-3 w-3" />
@@ -407,40 +413,42 @@ export function PricingCalculator() {
                   )}
                 </CardHeader>
                 <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Product Name</TableHead>
-                        <TableHead>Pricing Model</TableHead>
-                        <TableHead>Unit Price</TableHead>
-                        <TableHead>Quantity</TableHead>
-                        <TableHead>Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {categoryProducts.map((product) => (
-                        <TableRow key={product.id}>
-                          <TableCell className="font-medium">{product.productName}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{product.pricingModel}</Badge>
-                          </TableCell>
-                          <TableCell>{formatCurrency(product.customerPrice)}</TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              min="0"
-                              value={quantities[product.id] || 0}
-                              onChange={(e) => handleQuantityChange(product.id, parseInt(e.target.value) || 0)}
-                              className="w-20"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            {formatCurrency((quantities[product.id] || 0) * product.customerPrice)}
-                          </TableCell>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="font-semibold">Product Name</TableHead>
+                          <TableHead className="font-semibold">Pricing Model</TableHead>
+                          <TableHead className="font-semibold text-right">Unit Price</TableHead>
+                          <TableHead className="font-semibold text-center">Quantity</TableHead>
+                          <TableHead className="font-semibold text-right">Total</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {categoryProducts.map((product) => (
+                          <TableRow key={product.id} className="hover:bg-muted/50 transition-colors">
+                            <TableCell className="font-medium">{product.productName}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-xs">{product.pricingModel}</Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-semibold">{formatCurrency(product.customerPrice)}</TableCell>
+                            <TableCell className="text-center">
+                              <Input
+                                type="number"
+                                min="0"
+                                value={quantities[product.id] || 0}
+                                onChange={(e) => handleQuantityChange(product.id, parseInt(e.target.value) || 0)}
+                                className="w-20 text-center font-semibold"
+                              />
+                            </TableCell>
+                            <TableCell className="text-right font-bold">
+                              {formatCurrency((quantities[product.id] || 0) * product.customerPrice)}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
             );
