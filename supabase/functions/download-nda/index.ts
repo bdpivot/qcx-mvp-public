@@ -1,5 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { rateLimit, getClientIdentifier, rateLimitConfigs } from '../_shared/rateLimitEdge.ts'
+import { validateUUID, sanitizeFilename, logSecurityEvent } from '../_shared/securityValidation.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -12,15 +14,43 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Rate limiting
+  const clientId = getClientIdentifier(req);
+  const rateLimitResult = rateLimit(clientId, rateLimitConfigs.download);
+  
+  if (!rateLimitResult.allowed) {
+    logSecurityEvent(null, 'rate_limit_exceeded', { 
+      endpoint: 'download-nda',
+      ip: clientId,
+      resetTime: rateLimitResult.resetTime 
+    }, req);
+    
+    return new Response(
+      JSON.stringify({ error: 'Rate limit exceeded' }),
+      { 
+        status: 429,
+        headers: { 
+          ...corsHeaders, 
+          'Content-Type': 'application/json',
+          'Retry-After': String(Math.ceil((rateLimitResult.resetTime - Date.now()) / 1000))
+        } 
+      }
+    );
+  }
+
   try {
     const url = new URL(req.url);
     const ndaId = url.searchParams.get('nda_id');
     const token = url.searchParams.get('token');
     const inline = url.searchParams.get('inline') === 'true';
-    const format = url.searchParams.get('format') || 'html'; // 'html' or 'pdf'
+    const format = url.searchParams.get('format') || 'html';
 
-    if (!ndaId) {
-      throw new Error('NDA ID is required');
+    // Validate inputs
+    if (!ndaId || !validateUUID(ndaId)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid NDA ID' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const supabaseClient = createClient(
@@ -135,9 +165,18 @@ serve(async (req) => {
     const pdfContent = await generatePDFContent(nda.content, nda);
 
     // Determine content disposition based on inline parameter
+    const safeFilename = sanitizeFilename(`NDA_${nda.client_company || nda.client_name}`);
     const contentDisposition = inline 
-      ? `inline; filename="NDA_${nda.client_company || nda.client_name}.pdf"`
-      : `attachment; filename="NDA_${nda.client_company || nda.client_name}.pdf"`;
+      ? `inline; filename="${safeFilename}.pdf"`
+      : `attachment; filename="${safeFilename}.pdf"`;
+
+    // Log download event
+    logSecurityEvent(supabaseServiceClient, 'nda_download', {
+      nda_id: ndaId,
+      client_identifier: clientId,
+      token_used: !!token,
+      inline_view: inline
+    }, req);
 
     // Return HTML document that can be printed as PDF
     return new Response(pdfContent, {

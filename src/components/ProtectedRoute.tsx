@@ -1,6 +1,7 @@
 import { useAuth } from '@/hooks/useAuth';
 import { Navigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
+import { auditLogger } from '@/lib/auditLogger';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -26,15 +27,36 @@ export function ProtectedRoute({
 
   // Redirect to login if not authenticated
   if (!user || !profile) {
+    // Log unauthorized access attempt
+    auditLogger.logSecurityEvent('unauthorized_access', {
+      attempted_route: window.location.pathname,
+      required_role: requiredRole,
+      allowed_roles: allowedRoles
+    });
+    
     return <Navigate to="/" replace />;
   }
 
   // Check role-based access
   if (requiredRole && profile.role !== requiredRole) {
+    // Log insufficient permissions
+    auditLogger.logSecurityEvent('insufficient_permissions', {
+      user_role: profile.role,
+      required_role: requiredRole,
+      attempted_route: window.location.pathname
+    });
+    
     return <Navigate to="/" replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(profile.role)) {
+    // Log insufficient permissions
+    auditLogger.logSecurityEvent('insufficient_permissions', {
+      user_role: profile.role,
+      allowed_roles: allowedRoles,
+      attempted_route: window.location.pathname
+    });
+    
     return <Navigate to="/" replace />;
   }
 

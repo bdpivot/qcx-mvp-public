@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { Resend } from 'npm:resend@2.0.0'
+import { rateLimit, getClientIdentifier, rateLimitConfigs } from '../_shared/rateLimitEdge.ts'
+import { validateRequestPayload, validateUUID, sanitizeInput, logSecurityEvent } from '../_shared/securityValidation.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,6 +21,30 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  // Rate limiting
+  const clientId = getClientIdentifier(req);
+  const rateLimitResult = rateLimit(clientId, rateLimitConfigs.email);
+  
+  if (!rateLimitResult.allowed) {
+    logSecurityEvent(null, 'rate_limit_exceeded', { 
+      endpoint: 'send-nda',
+      ip: clientId,
+      resetTime: rateLimitResult.resetTime 
+    }, req);
+    
+    return new Response(
+      JSON.stringify({ error: 'Rate limit exceeded' }),
+      { 
+        status: 429,
+        headers: { 
+          ...corsHeaders, 
+          'Content-Type': 'application/json',
+          'Retry-After': String(Math.ceil((rateLimitResult.resetTime - Date.now()) / 1000))
+        } 
+      }
+    );
+  }
+
   try {
     console.log('Starting send-nda function...');
     
@@ -33,7 +59,27 @@ serve(async (req) => {
     )
 
     console.log('Supabase client created, parsing request body...');
-    const { ndaId }: SendNDARequest = await req.json();
+    const rawBody = await req.json().catch(() => ({}));
+    
+    // Validate request payload
+    const validation = validateRequestPayload(rawBody, ['ndaId']);
+    if (!validation.isValid) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid request', details: validation.errors }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    const { ndaId } = rawBody;
+    
+    // Validate UUID format
+    if (!validateUUID(ndaId)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid NDA ID format' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
     console.log('NDA ID received:', ndaId);
 
     // Get NDA details

@@ -27,6 +27,7 @@ import UserManagement from "./pages/UserManagement";
 import AdminPricing from "./pages/AdminPricing";
 import WorkflowGuide from "./pages/WorkflowGuide";
 import BugReports from "./pages/BugReports";
+import { SecurityMonitor } from "./components/SecurityMonitor";
 
 const queryClient = new QueryClient();
 
@@ -37,8 +38,9 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
-          <AuthLayout>
-            <Routes>
+        <AuthLayout>
+          <SecurityMonitor />
+          <Routes>
               {/* Main Dashboard Route */}
               <Route path="/" element={<Index />} />
               
