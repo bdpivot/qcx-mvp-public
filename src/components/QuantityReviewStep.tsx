@@ -3,9 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, List, Grid } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
-
+import { getDisplayName, groupItemsByCategory, getCategoryTotals, loadDetailLevelPreference, saveDetailLevelPreference } from '@/lib/quoteDisplayUtils';
 import type { ManagedServiceItem, ManagedQuote, DatabaseProduct } from '@/types/managedServices';
 
 interface QuantityReviewStepProps {
@@ -14,12 +14,19 @@ interface QuantityReviewStepProps {
   onUpdateQuantity: (itemId: string, newQuantity: number) => void;
 }
 
-export const QuantityReviewStep: React.FC<QuantityReviewStepProps> = ({
-  quote,
-  databaseProducts,
-  onUpdateQuantity
+export const QuantityReviewStep: React.FC<QuantityReviewStepProps> = ({ 
+  quote, 
+  databaseProducts, 
+  onUpdateQuantity 
 }) => {
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
+  const [showDetailLevel, setShowDetailLevel] = useState(loadDetailLevelPreference());
+
+  const toggleDetailLevel = () => {
+    const newDetailLevel = !showDetailLevel;
+    setShowDetailLevel(newDetailLevel);
+    saveDetailLevelPreference(newDetailLevel);
+  };
 
   const toggleCategory = (categoryName: string) => {
     setExpandedCategories(prev => ({
@@ -37,22 +44,33 @@ export const QuantityReviewStep: React.FC<QuantityReviewStepProps> = ({
     return acc;
   }, {} as Record<string, ManagedServiceItem[]>);
 
-  const getCategoryTotals = (items: ManagedServiceItem[]) => {
+  const getCategoryDisplayTotals = (items: ManagedServiceItem[]) => {
     return items.reduce((sum, item) => sum + item.total, 0);
   };
 
   return (
     <div className="space-y-6">
-      <div className="text-center space-y-2">
-        <h2 className="text-2xl font-bold">Review and Adjust Quantities</h2>
-        <p className="text-muted-foreground">
-          Review all line items and adjust quantities as needed before finalizing your quote
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-semibold">Review Quantities</h3>
+          <p className="text-sm text-muted-foreground">
+            Adjust quantities for each service category
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={toggleDetailLevel}
+          className="flex items-center gap-2"
+        >
+          {showDetailLevel ? <List className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
+          {showDetailLevel ? 'Summary' : 'Detail'}
+        </Button>
       </div>
 
       <div className="space-y-4">
         {Object.entries(categorizedItems).map(([categoryName, items]) => {
-          const categoryTotal = getCategoryTotals(items);
+          const categoryTotal = getCategoryDisplayTotals(items);
           const isExpanded = expandedCategories[categoryName];
 
           return (

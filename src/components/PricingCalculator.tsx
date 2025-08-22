@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency, separateMicrosoftProducts } from '@/lib/formatters';
-import { Calculator, Download, Upload, Copy } from 'lucide-react';
+import { getDisplayName, groupItemsByCategory, getCategoryTotals, loadDetailLevelPreference, saveDetailLevelPreference } from '@/lib/quoteDisplayUtils';
+import { Calculator, Download, Upload, Copy, List, Grid } from 'lucide-react';
 
 interface PricingProduct {
   id: string;
@@ -80,6 +81,7 @@ export function PricingCalculator() {
   const [calculations, setCalculations] = useState<CalculationItem[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [copyQuantities, setCopyQuantities] = useState<Record<string, number>>({});
+  const [showDetailLevel, setShowDetailLevel] = useState(loadDetailLevelPreference());
   const [globalInputs, setGlobalInputs] = useState({
     users: 0,
     mailboxes: 0,
@@ -100,6 +102,16 @@ export function PricingCalculator() {
       }
     }
   }, []);
+
+  const toggleDetailLevel = () => {
+    const newDetailLevel = !showDetailLevel;
+    setShowDetailLevel(newDetailLevel);
+    saveDetailLevelPreference(newDetailLevel);
+    toast({
+      title: "Display Updated",
+      description: `Switched to ${newDetailLevel ? 'detailed' : 'summary'} view`,
+    });
+  };
 
   // Save products when they change
   useEffect(() => {
@@ -285,6 +297,15 @@ export function PricingCalculator() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleDetailLevel}
+                className="flex items-center gap-2"
+              >
+                {showDetailLevel ? <List className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
+                {showDetailLevel ? 'Summary' : 'Detail'}
+              </Button>
               <Button variant="outline" size="sm" onClick={clearCalculation}>
                 Clear All
               </Button>
@@ -463,7 +484,7 @@ export function PricingCalculator() {
                 <CardTitle>MSP Services</CardTitle>
               </CardHeader>
               <CardContent>
-                <Table>
+                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Product</TableHead>
@@ -472,13 +493,39 @@ export function PricingCalculator() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {mspItems.map((item) => (
-                      <TableRow key={item.productId}>
-                        <TableCell className="text-sm">{item.product.productName}</TableCell>
-                        <TableCell>{item.quantity}</TableCell>
-                        <TableCell>{formatCurrency(item.total)}</TableCell>
-                      </TableRow>
-                    ))}
+                     {showDetailLevel ? (
+                       mspItems.map((item) => (
+                         <TableRow key={item.productId}>
+                           <TableCell className="text-sm">{item.product.productName}</TableCell>
+                           <TableCell>{item.quantity}</TableCell>
+                           <TableCell>{formatCurrency(item.total)}</TableCell>
+                         </TableRow>
+                       ))
+                     ) : (
+                       Object.entries(groupItemsByCategory(mspItems.map(item => ({ 
+                         ...item.product, 
+                         id: item.productId, 
+                         name: item.product.productName,
+                         quantity: item.quantity, 
+                         unitPrice: item.product.customerPrice, 
+                         total: item.total 
+                       }))))
+                         .map(([category, items]) => {
+                           const totals = getCategoryTotals(items);
+                           return (
+                             <TableRow key={category}>
+                               <TableCell className="text-sm">
+                                 <div>
+                                   <div className="font-medium">{category}</div>
+                                   <div className="text-xs text-muted-foreground">{totals.itemCount} products</div>
+                                 </div>
+                               </TableCell>
+                               <TableCell>{totals.totalQuantity}</TableCell>
+                               <TableCell>{formatCurrency(totals.totalAmount)}</TableCell>
+                             </TableRow>
+                           );
+                         })
+                     )}
                     <TableRow className="font-semibold">
                       <TableCell>MSP Subtotal</TableCell>
                       <TableCell></TableCell>
@@ -504,13 +551,39 @@ export function PricingCalculator() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {microsoftItems.map((item) => (
-                      <TableRow key={item.productId}>
-                        <TableCell className="text-sm">{item.product.productName}</TableCell>
-                        <TableCell>{item.quantity}</TableCell>
-                        <TableCell>{formatCurrency(item.total)}</TableCell>
-                      </TableRow>
-                    ))}
+                     {showDetailLevel ? (
+                       microsoftItems.map((item) => (
+                         <TableRow key={item.productId}>
+                           <TableCell className="text-sm">{item.product.productName}</TableCell>
+                           <TableCell>{item.quantity}</TableCell>
+                           <TableCell>{formatCurrency(item.total)}</TableCell>
+                         </TableRow>
+                       ))
+                     ) : (
+                       Object.entries(groupItemsByCategory(microsoftItems.map(item => ({ 
+                         ...item.product, 
+                         id: item.productId, 
+                         name: item.product.productName,
+                         quantity: item.quantity, 
+                         unitPrice: item.product.customerPrice, 
+                         total: item.total 
+                       }))))
+                         .map(([category, items]) => {
+                           const totals = getCategoryTotals(items);
+                           return (
+                             <TableRow key={category}>
+                               <TableCell className="text-sm">
+                                 <div>
+                                   <div className="font-medium">{category}</div>
+                                   <div className="text-xs text-muted-foreground">{totals.itemCount} products</div>
+                                 </div>
+                               </TableCell>
+                               <TableCell>{totals.totalQuantity}</TableCell>
+                               <TableCell>{formatCurrency(totals.totalAmount)}</TableCell>
+                             </TableRow>
+                           );
+                         })
+                     )}
                     <TableRow className="font-semibold">
                       <TableCell>Microsoft Subtotal</TableCell>
                       <TableCell></TableCell>

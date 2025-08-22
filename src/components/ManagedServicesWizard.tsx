@@ -8,9 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, ArrowRight, Building, Clipboard, Package, Plus, FileCheck, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building, Clipboard, Package, Plus, FileCheck, Send, List, Grid } from "lucide-react";
 import { QuantityReviewStep } from './QuantityReviewStep';
 import { formatCurrency } from "@/lib/formatters";
+import { getDisplayName, groupItemsByCategory, getCategoryTotals, loadDetailLevelPreference, saveDetailLevelPreference } from '@/lib/quoteDisplayUtils';
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "@/hooks/use-toast";
@@ -74,6 +75,7 @@ export const ManagedServicesWizard: React.FC = () => {
   const [selectedClientTypeId, setSelectedClientTypeId] = useState<string>('');
   const [packageItems, setPackageItems] = useState<Array<any>>([]);
   const [savedQuoteId, setSavedQuoteId] = useState<string | null>(null);
+  const [showDetailLevel, setShowDetailLevel] = useState(loadDetailLevelPreference());
   const { user, profile } = useAuth();
 
   // Get admin config to check if discovery fields should be shown
@@ -268,6 +270,16 @@ const generateQuote = () => {
   const total = items.reduce((sum, item) => sum + item.total, 0);
   dispatch({ type: 'SET_QUOTE', quote: { items, total, margin: 0.3 } });
 };
+
+  const toggleDetailLevel = () => {
+    const newDetailLevel = !showDetailLevel;
+    setShowDetailLevel(newDetailLevel);
+    saveDetailLevelPreference(newDetailLevel);
+    toast({
+      title: "Display Updated",
+      description: `Switched to ${newDetailLevel ? 'detailed' : 'summary'} view`,
+    });
+  };
 
   const handleUpdateQuantity = (itemId: string, newQuantity: number) => {
     dispatch({
@@ -640,7 +652,18 @@ case 3:
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Quote Summary</CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Quote Summary</CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={toggleDetailLevel}
+                    className="flex items-center gap-2"
+                  >
+                    {showDetailLevel ? <List className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
+                    {showDetailLevel ? 'Summary' : 'Detail'}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
@@ -654,6 +677,41 @@ case 3:
                       <p className="font-medium">{companyInfo.contact}</p>
                     </div>
                   </div>
+                  
+                  {/* Quote Items Summary */}
+                  <div className="border rounded-lg p-4">
+                    <h4 className="font-medium mb-3">Services & Products</h4>
+                    <div className="space-y-2">
+                        {showDetailLevel ? (
+                          quote.items.map((item) => (
+                            <div key={item.id} className="flex justify-between text-sm">
+                              <span>{getDisplayName({ id: item.id, name: item.name, category: item.category, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total }, true)} ({item.quantity}x)</span>
+                              <span>{formatCurrency(item.total)}</span>
+                            </div>
+                          ))
+                        ) : (
+                          Object.entries(groupItemsByCategory(quote.items.map(item => ({ 
+                            ...item, 
+                            name: item.name,
+                            unitPrice: item.unitPrice,
+                            total: item.total 
+                          }))))
+                            .map(([category, items]) => {
+                              const totals = getCategoryTotals(items);
+                              return (
+                                <div key={category} className="flex justify-between text-sm">
+                                  <span>
+                                    {category} 
+                                    <span className="text-muted-foreground ml-1">({totals.itemCount} items)</span>
+                                  </span>
+                                  <span>{formatCurrency(totals.totalAmount)}</span>
+                                </div>
+                              );
+                            })
+                        )}
+                    </div>
+                  </div>
+                  
                   <div>
                     <Label>Monthly Total</Label>
                     <p className="text-2xl font-bold text-primary">

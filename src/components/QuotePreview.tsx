@@ -3,8 +3,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { getDisplayName, groupItemsByCategory, getCategoryTotals, loadDetailLevelPreference, saveDetailLevelPreference } from '@/lib/quoteDisplayUtils';
 import { formatCurrency } from '@/lib/formatters';
-import { Download, Printer, X } from 'lucide-react';
+import { Download, Printer, X, List, Grid } from 'lucide-react';
 
 interface QuoteItem {
   id: string;
@@ -43,6 +44,13 @@ interface QuotePreviewProps {
 }
 
 export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPDF }: QuotePreviewProps) {
+  const [showDetailLevel, setShowDetailLevel] = React.useState(loadDetailLevelPreference());
+
+  const toggleDetailLevel = () => {
+    const newDetailLevel = !showDetailLevel;
+    setShowDetailLevel(newDetailLevel);
+    saveDetailLevelPreference(newDetailLevel);
+  };
   const handlePrint = () => {
     window.print();
   };
@@ -71,6 +79,15 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
               </DialogDescription>
             </div>
             <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={toggleDetailLevel}
+                className="flex items-center gap-2"
+              >
+                {showDetailLevel ? <List className="h-4 w-4" /> : <Grid className="h-4 w-4" />}
+                {showDetailLevel ? 'Summary' : 'Detail'}
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -178,23 +195,50 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
                       <th className="text-right p-3 text-sm font-medium">Total</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {mspItems.map((item, index) => (
-                      <tr key={item.id} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/50'}>
-                        <td className="p-3">
-                          <div>
-                            <p className="font-medium">{item.productName}</p>
-                            <p className="text-sm text-muted-foreground">{item.category}</p>
-                            {item.description && (
-                              <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
-                            )}
-                          </div>
-                        </td>
-                        <td className="text-center p-3">{item.quantity}</td>
-                        <td className="text-right p-3">{formatCurrency(item.unitPrice)}</td>
-                        <td className="text-right p-3 font-medium">{formatCurrency(item.total)}</td>
-                      </tr>
-                    ))}
+                   <tbody>
+                    {showDetailLevel ? (
+                      mspItems.map((item, index) => (
+                        <tr key={item.id} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/50'}>
+                          <td className="p-3">
+                            <div>
+                              <p className="font-medium">{getDisplayName({ id: item.id, name: item.productName, productName: item.productName, category: item.category, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total }, true)}</p>
+                              <p className="text-sm text-muted-foreground">{item.category}</p>
+                              {item.description && (
+                                <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
+                              )}
+                            </div>
+                          </td>
+                          <td className="text-center p-3">{item.quantity}</td>
+                          <td className="text-right p-3">{formatCurrency(item.unitPrice)}</td>
+                          <td className="text-right p-3 font-medium">{formatCurrency(item.total)}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      Object.entries(groupItemsByCategory(mspItems.map(item => ({ 
+                        ...item, 
+                        id: item.id, 
+                        name: item.productName,
+                        quantity: item.quantity, 
+                        unitPrice: item.unitPrice, 
+                        total: item.total 
+                      }))))
+                        .map(([category, items]) => {
+                          const totals = getCategoryTotals(items);
+                          return (
+                            <tr key={category} className="bg-background">
+                              <td className="p-3">
+                                <div>
+                                  <p className="font-medium">{category}</p>
+                                  <p className="text-xs text-muted-foreground">{totals.itemCount} products</p>
+                                </div>
+                              </td>
+                              <td className="text-center p-3">{totals.totalQuantity}</td>
+                              <td className="text-right p-3">-</td>
+                              <td className="text-right p-3 font-medium">{formatCurrency(totals.totalAmount)}</td>
+                            </tr>
+                          );
+                        })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -216,24 +260,51 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
                     </tr>
                   </thead>
                   <tbody>
-                    {microsoftItems.map((item, index) => (
-                      <tr key={item.id} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/50'}>
-                        <td className="p-3">
-                          <div>
-                            <p className="font-medium">{item.productName}</p>
-                            {item.microsoftName && (
-                              <p className="text-sm text-muted-foreground">MS: {item.microsoftName}</p>
-                            )}
-                            {item.description && (
-                              <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
-                            )}
-                          </div>
-                        </td>
-                        <td className="text-center p-3">{item.quantity}</td>
-                        <td className="text-right p-3">{formatCurrency(item.unitPrice)}</td>
-                        <td className="text-right p-3 font-medium">{formatCurrency(item.total)}</td>
-                      </tr>
-                    ))}
+                    {showDetailLevel ? (
+                      microsoftItems.map((item, index) => (
+                        <tr key={item.id} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/50'}>
+                          <td className="p-3">
+                            <div>
+                              <p className="font-medium">{getDisplayName({ id: item.id, name: item.productName, productName: item.productName, category: item.category, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total }, true)}</p>
+                              {item.microsoftName && (
+                                <p className="text-sm text-muted-foreground">MS: {item.microsoftName}</p>
+                              )}
+                              {item.description && (
+                                <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
+                              )}
+                            </div>
+                          </td>
+                          <td className="text-center p-3">{item.quantity}</td>
+                          <td className="text-right p-3">{formatCurrency(item.unitPrice)}</td>
+                          <td className="text-right p-3 font-medium">{formatCurrency(item.total)}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      Object.entries(groupItemsByCategory(microsoftItems.map(item => ({ 
+                        ...item, 
+                        id: item.id, 
+                        name: item.productName,
+                        quantity: item.quantity, 
+                        unitPrice: item.unitPrice, 
+                        total: item.total 
+                      }))))
+                        .map(([category, items]) => {
+                          const totals = getCategoryTotals(items);
+                          return (
+                            <tr key={category} className="bg-background">
+                              <td className="p-3">
+                                <div>
+                                  <p className="font-medium">{category}</p>
+                                  <p className="text-xs text-muted-foreground">{totals.itemCount} products</p>
+                                </div>
+                              </td>
+                              <td className="text-center p-3">{totals.totalQuantity}</td>
+                              <td className="text-right p-3">-</td>
+                              <td className="text-right p-3 font-medium">{formatCurrency(totals.totalAmount)}</td>
+                            </tr>
+                          );
+                        })
+                    )}
                   </tbody>
                 </table>
               </div>
