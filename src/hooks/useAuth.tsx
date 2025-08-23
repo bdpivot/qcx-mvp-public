@@ -42,12 +42,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       if (error) {
         console.error('Error fetching profile:', error);
+        // If profile doesn't exist, try to create it
+        if (error.code === 'PGRST116') {
+          console.log('Profile not found, attempting to create...');
+          return await createMissingProfile(userId);
+        }
         return null;
+      }
+      
+      // If no profile found, create one
+      if (!profileData) {
+        console.log('No profile found, creating...');
+        return await createMissingProfile(userId);
       }
       
       return profileData;
     } catch (error) {
       console.error('Error in fetchProfile:', error);
+      return null;
+    }
+  };
+
+  const createMissingProfile = async (userId: string) => {
+    try {
+      // Get user data to create profile
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return null;
+
+      const { data: newProfile, error } = await supabase
+        .from('profiles')
+        .insert({
+          user_id: userId,
+          email: user.email || '',
+          full_name: user.user_metadata?.full_name || user.email || 'User',
+          role: 'customer'
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error creating profile:', error);
+        return null;
+      }
+
+      console.log('Created new profile:', newProfile);
+      return newProfile;
+    } catch (error) {
+      console.error('Error in createMissingProfile:', error);
       return null;
     }
   };
