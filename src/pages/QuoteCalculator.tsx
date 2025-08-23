@@ -435,6 +435,8 @@ const QuoteCalculator: React.FC = () => {
     return saved ? JSON.parse(saved) : defaultConfig;
   });
   
+  const [companySettings, setCompanySettings] = useState<any>(null);
+  
   const quoteReducer = createQuoteReducer(adminConfig);
   const [quote, dispatch] = useReducer(quoteReducer, { 
     ...initialQuoteState, 
@@ -471,6 +473,25 @@ const QuoteCalculator: React.FC = () => {
       setSignwellAPI(null);
     }
   }, [adminConfig.signwellConfig]);
+
+  useEffect(() => {
+    loadCompanySettings();
+  }, []);
+
+  const loadCompanySettings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('company_settings')
+        .select('*')
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      setCompanySettings(data);
+    } catch (error) {
+      console.error('Error loading company settings:', error);
+    }
+  };
 
   // Fetch templates and products on component mount
   useEffect(() => {
@@ -1501,6 +1522,7 @@ const QuoteCalculator: React.FC = () => {
           onOpenChange={setShowQuotePreview}
           quote={quote}
           adminConfig={adminConfig}
+          companySettings={companySettings}
           onPrintPDF={handleGeneratePDF}
         />
       </div>

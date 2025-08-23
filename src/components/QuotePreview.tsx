@@ -40,10 +40,11 @@ interface QuotePreviewProps {
   onOpenChange: (open: boolean) => void;
   quote: Quote;
   adminConfig: any;
+  companySettings?: any;
   onPrintPDF: (type: 'order' | 'addendum') => void;
 }
 
-export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPDF }: QuotePreviewProps) {
+export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySettings, onPrintPDF }: QuotePreviewProps) {
   const [showDetailLevel, setShowDetailLevel] = React.useState(loadDetailLevelPreference());
 
   const toggleDetailLevel = () => {
@@ -124,10 +125,10 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
         <div className="space-y-6 print:space-y-4">
           {/* Logo */}
           <div className="text-center">
-            {adminConfig.companyLogo ? (
+            {companySettings?.company_logo_url ? (
               <img 
-                src={adminConfig.companyLogo} 
-                alt={`${adminConfig.companyName || 'Company'} Logo`}
+                src={companySettings.company_logo_url} 
+                alt={`${companySettings?.company_name || 'Company'} Logo`}
                 className="h-16 mx-auto mb-4"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
@@ -144,7 +145,7 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
           <div className="text-center border-b pb-4">
             <h1 className="text-2xl font-bold text-primary">Service Quote</h1>
             <p className="text-muted-foreground mt-1">
-              Prepared by {adminConfig.companyName || 'IT Services Company'}
+              Prepared by {companySettings?.company_name || 'IT Services Company'}
             </p>
             <p className="text-sm text-muted-foreground">
               Quote Date: {new Date().toLocaleDateString()}
@@ -199,9 +200,9 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
                     {showDetailLevel ? (
                       mspItems.map((item, index) => (
                         <tr key={item.id} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/50'}>
-                          <td className="p-3">
+                           <td className="p-3">
                             <div>
-                              <p className="font-medium">{getDisplayName({ id: item.id, name: item.productName, productName: item.productName, category: item.category, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total }, true)}</p>
+                              <p className="font-medium">{item.productName}</p>
                               <p className="text-sm text-muted-foreground">{item.category}</p>
                               {item.description && (
                                 <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
@@ -215,9 +216,10 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
                       ))
                     ) : (
                       Object.entries(groupItemsByCategory(mspItems.map(item => ({ 
-                        ...item, 
                         id: item.id, 
                         name: item.productName,
+                        productName: item.productName,
+                        category: item.category,
                         quantity: item.quantity, 
                         unitPrice: item.unitPrice, 
                         total: item.total 
@@ -265,7 +267,7 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
                         <tr key={item.id} className={index % 2 === 0 ? 'bg-background' : 'bg-muted/50'}>
                           <td className="p-3">
                             <div>
-                              <p className="font-medium">{getDisplayName({ id: item.id, name: item.productName, productName: item.productName, category: item.category, quantity: item.quantity, unitPrice: item.unitPrice, total: item.total }, true)}</p>
+                              <p className="font-medium">{item.productName}</p>
                               {item.microsoftName && (
                                 <p className="text-sm text-muted-foreground">MS: {item.microsoftName}</p>
                               )}
@@ -281,9 +283,10 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
                       ))
                     ) : (
                       Object.entries(groupItemsByCategory(microsoftItems.map(item => ({ 
-                        ...item, 
                         id: item.id, 
                         name: item.productName,
+                        productName: item.productName,
+                        category: item.category,
                         quantity: item.quantity, 
                         unitPrice: item.unitPrice, 
                         total: item.total 
@@ -379,7 +382,7 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, onPrintPD
           <div className="text-center text-sm text-muted-foreground border-t pt-4">
             <p>Thank you for considering our services. This quote is valid for 30 days.</p>
             <p className="mt-1">
-              Contact us at {adminConfig.generalEmail || 'info@company.com'} or {adminConfig.phoneNumber || '(555) 123-4567'} for questions.
+              Contact us at {companySettings?.general_email || 'info@company.com'} or {companySettings?.phone_number || '(555) 123-4567'} for questions.
             </p>
           </div>
         </div>
