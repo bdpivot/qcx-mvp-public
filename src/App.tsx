@@ -24,10 +24,12 @@ import SecurePortal from "./pages/SecurePortal";
 import HelpDocumentation from "./pages/HelpDocumentation";
 import LegalTemplates from "./pages/LegalTemplates";
 import UserManagement from "./pages/UserManagement";
+import SecurityAuditLogs from "./pages/SecurityAuditLogs";
 import AdminPricing from "./pages/AdminPricing";
 import WorkflowGuide from "./pages/WorkflowGuide";
 import BugReports from "./pages/BugReports";
 import { SecurityMonitor } from "./components/SecurityMonitor";
+import { SessionTimeoutManager } from "./components/SessionTimeoutManager";
 
 const queryClient = new QueryClient();
 
@@ -40,6 +42,7 @@ const App = () => (
         <AuthProvider>
         <AuthLayout>
           <SecurityMonitor />
+          <SessionTimeoutManager />
           <Routes>
               {/* Main Dashboard Route */}
               <Route path="/" element={<Index />} />
@@ -114,6 +117,11 @@ const App = () => (
               <Route path="/admin/users" element={
                 <ProtectedRoute requiredRole="admin">
                   <UserManagement />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/security-audit" element={
+                <ProtectedRoute requiredRole="admin">
+                  <SecurityAuditLogs />
                 </ProtectedRoute>
               } />
               <Route path="/admin/settings" element={

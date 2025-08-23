@@ -35,6 +35,9 @@ port = 54327
 [functions.create-sample-users]
 verify_jwt = false
 
+[functions.invite-user]
+verify_jwt = true
+
 [functions.send-nda]
 verify_jwt = true
 

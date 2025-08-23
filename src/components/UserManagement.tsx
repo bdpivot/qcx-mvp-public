@@ -9,8 +9,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { Search, UserPlus, Edit, Trash2, Mail, User } from 'lucide-react';
+import { Search, UserPlus, Edit, Trash2, Mail, User, Shield, Settings } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { CreateUserDialog } from '@/components/CreateUserDialog';
+import { auditLogger } from '@/lib/auditLogger';
 
 interface Profile {
   id: string;
@@ -31,10 +33,15 @@ export function UserManagement() {
   const [selectedRole, setSelectedRole] = useState<string>('all');
   const [editingUser, setEditingUser] = useState<Profile | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [availableRoles, setAvailableRoles] = useState<Array<{id: string, name: string}>>([]);
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    if (isAdmin) {
+      fetchUsers();
+      fetchRoles();
+    }
+  }, [isAdmin]);
 
   const fetchUsers = async () => {
     try {
@@ -46,6 +53,12 @@ export function UserManagement() {
 
       if (error) throw error;
       setUsers(data || []);
+
+      auditLogger.logEvent({
+        event_type: 'users_viewed',
+        resource_type: 'users',
+        details: { count: data?.length || 0 }
+      });
     } catch (error) {
       console.error('Error fetching users:', error);
       toast.error('Failed to fetch users');
@@ -54,15 +67,64 @@ export function UserManagement() {
     }
   };
 
+  const fetchRoles = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('roles')
+        .select('id, name')
+        .order('name');
+
+      if (error) throw error;
+      setAvailableRoles(data || []);
+    } catch (error) {
+      console.error('Error fetching roles:', error);
+    }
+  };
+
   const updateUserRole = async (userId: string, newRole: 'admin' | 'rep' | 'customer') => {
     try {
-      const { error } = await supabase
+      // Update role in profiles table
+      const { error: profileError } = await supabase
         .from('profiles')
         .update({ role: newRole })
         .eq('id', userId);
 
-      if (error) throw error;
+      if (profileError) throw profileError;
+
+      // Update role in user_roles table
+      const { data: roleData } = await supabase
+        .from('roles')
+        .select('id')
+        .eq('name', newRole)
+        .single();
+
+      if (roleData) {
+        // Remove existing roles
+        const { error: deleteError } = await supabase
+          .from('user_roles')
+          .delete()
+          .eq('user_id', userId);
+
+        if (deleteError) console.error('Error removing old roles:', deleteError);
+
+        // Add new role
+        const { error: insertError } = await supabase
+          .from('user_roles')
+          .insert({
+            user_id: userId,
+            role_id: roleData.id
+          });
+
+        if (insertError) console.error('Error assigning new role:', insertError);
+      }
       
+      auditLogger.logEvent({
+        event_type: 'user_role_updated',
+        resource_type: 'users',
+        resource_id: userId,
+        details: { new_role: newRole }
+      });
+
       toast.success('User role updated successfully');
       fetchUsers();
     } catch (error) {
@@ -143,10 +205,18 @@ export function UserManagement() {
           <h1 className="text-3xl font-bold">User Management</h1>
           <p className="text-muted-foreground">Manage user accounts and permissions</p>
         </div>
-        <Button>
-          <UserPlus className="mr-2 h-4 w-4" />
-          Add User
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <a href="/admin/security-audit">
+              <Shield className="mr-2 h-4 w-4" />
+              Security Logs
+            </a>
+          </Button>
+          <Button onClick={() => setIsCreateDialogOpen(true)}>
+            <UserPlus className="mr-2 h-4 w-4" />
+            Add User
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -215,12 +285,14 @@ export function UserManagement() {
                 <SelectTrigger>
                   <SelectValue placeholder="Select role" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  <SelectItem value="admin">Administrators</SelectItem>
-                  <SelectItem value="rep">Sales Reps</SelectItem>
-                  <SelectItem value="customer">Customers</SelectItem>
-                </SelectContent>
+                  <SelectContent>
+                    <SelectItem value="all">All Roles</SelectItem>
+                    {availableRoles.map((role) => (
+                      <SelectItem key={role.id} value={role.name}>
+                        {role.name.charAt(0).toUpperCase() + role.name.slice(1)}s
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
               </Select>
             </div>
           </div>
@@ -299,9 +371,11 @@ export function UserManagement() {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="customer">Customer</SelectItem>
-                            <SelectItem value="rep">Sales Rep</SelectItem>
-                            <SelectItem value="admin">Admin</SelectItem>
+                            {availableRoles.map((role) => (
+                              <SelectItem key={role.id} value={role.name}>
+                                {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </div>
@@ -360,9 +434,11 @@ export function UserManagement() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="customer">Customer</SelectItem>
-                    <SelectItem value="rep">Sales Rep</SelectItem>
-                    <SelectItem value="admin">Admin</SelectItem>
+                    {availableRoles.map((role) => (
+                      <SelectItem key={role.id} value={role.name}>
+                        {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -378,6 +454,13 @@ export function UserManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Create User Dialog */}
+      <CreateUserDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+        onUserCreated={fetchUsers}
+      />
     </div>
   );
 }
