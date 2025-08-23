@@ -200,64 +200,63 @@ serve(async (req) => {
 });
 
 async function generatePDFContent(htmlContent: string, nda: any): Promise<Uint8Array> {
-  // For now, let's create a proper HTML document that can be printed as PDF
-  // In production, you'd want to use a proper PDF library like puppeteer or jsPDF
-  
-  const htmlDocument = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <title>NDA - ${nda.client_company || nda.client_name}</title>
-      <style>
-        body {
-          font-family: 'Times New Roman', serif;
-          line-height: 1.6;
-          margin: 40px;
-          color: #000;
-          background: white;
-        }
-        .header {
-          text-align: center;
-          margin-bottom: 30px;
-          border-bottom: 2px solid #000;
-          padding-bottom: 20px;
-        }
-        .content {
-          margin: 20px 0;
-          white-space: pre-wrap;
-        }
-        .signature-section {
-          margin-top: 60px;
-          page-break-inside: avoid;
-        }
-        .signature-line {
-          border-bottom: 1px solid #000;
-          width: 300px;
-          margin: 20px 0 5px 0;
-          display: inline-block;
-        }
-        .signature-block {
-          margin: 40px 0;
-        }
-        @media print {
-          body { margin: 20px; }
-          .no-print { display: none; }
-        }
-        @page {
-          margin: 1in;
-          size: letter;
-        }
-      </style>
-    </head>
-    <body>
-      <div class="header">
-        <h1>NON-DISCLOSURE AGREEMENT</h1>
-        <p><strong>Client:</strong> ${nda.client_company || nda.client_name}</p>
-        <p><strong>Date:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
-      </div>
-      
-      <div class="content">
+  try {
+    // Create proper HTML document for PDF generation
+    const htmlDocument = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>NDA - ${nda.client_company || nda.client_name}</title>
+        <style>
+          body {
+            font-family: 'Times New Roman', serif;
+            line-height: 1.6;
+            margin: 40px;
+            color: #000;
+            background: white;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 20px;
+          }
+          .content {
+            margin: 20px 0;
+            white-space: pre-wrap;
+          }
+          .signature-section {
+            margin-top: 60px;
+            page-break-inside: avoid;
+          }
+          .signature-line {
+            border-bottom: 1px solid #000;
+            width: 300px;
+            margin: 20px 0 5px 0;
+            display: inline-block;
+          }
+          .signature-block {
+            margin: 40px 0;
+          }
+          @media print {
+            body { margin: 20px; }
+            .no-print { display: none; }
+          }
+          @page {
+            margin: 1in;
+            size: letter;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>NON-DISCLOSURE AGREEMENT</h1>
+          <p><strong>Client:</strong> ${nda.client_company || nda.client_name}</p>
+          <p><strong>Date:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
+        </div>
+        
+        <div class="content">
 ${htmlContent
   .replace(/<br\s*\/?>/gi, '\n')
   .replace(/<\/p>/gi, '\n\n')
@@ -268,36 +267,81 @@ ${htmlContent
   .replace(/&gt;/g, '>')
   .replace(/\n\s*\n\s*\n/g, '\n\n')
   .trim()}
-      </div>
-      
-      <div class="signature-section">
-        <h3>SIGNATURES</h3>
-        
-        <div class="signature-block">
-          <p><strong>${nda.client_company || nda.client_name}</strong></p>
-          <div class="signature-line"></div>
-          <p>Signature</p>
-          <br>
-          <div class="signature-line"></div>
-          <p>Print Name</p>
-          <br>
-          <div class="signature-line"></div>
-          <p>Title</p>
-          <br>
-          <div class="signature-line"></div>
-          <p>Date</p>
         </div>
         
-        <div class="signature-block">
-          <p><strong>${nda.profiles?.company_name || 'IT Services Company'}</strong></p>
-          <div class="signature-line"></div>
-          <p>Signature</p>
-          <br>
-          <div class="signature-line"></div>
-          <p>Print Name: ${nda.profiles?.full_name || 'Representative'}</p>
-          <br>
-          <div class="signature-line"></div>
-          <p>Title</p>
+        <div class="signature-section">
+          <h3>SIGNATURES</h3>
+          
+          <div class="signature-block">
+            <p><strong>${nda.client_company || nda.client_name}</strong></p>
+            <div class="signature-line"></div>
+            <p>Signature</p>
+            <br>
+            <div class="signature-line"></div>
+            <p>Print Name</p>
+            <br>
+            <div class="signature-line"></div>
+            <p>Title</p>
+            <br>
+            <div class="signature-line"></div>
+            <p>Date</p>
+          </div>
+          
+          <div class="signature-block">
+            <p><strong>${nda.profiles?.company_name || 'IT Services Company'}</strong></p>
+            <div class="signature-line"></div>
+            <p>Signature</p>
+            <br>
+            <div class="signature-line"></div>
+            <p>Print Name: ${nda.profiles?.full_name || 'Representative'}</p>
+            <br>
+            <div class="signature-line"></div>
+            <p>Title</p>
+            <br>
+            <div class="signature-line"></div>
+            <p>Date</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    // Use our PDF generation edge function
+    const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/generate-pdf`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        htmlContent: htmlDocument,
+        filename: `NDA-${nda.client_name || 'Document'}`
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`PDF generation failed: ${response.statusText}`);
+    }
+
+    const pdfBuffer = await response.arrayBuffer();
+    return new Uint8Array(pdfBuffer);
+  } catch (error) {
+    console.error('Error generating PDF:', error);
+    
+    // Fallback to simple text document
+    const fallbackContent = `
+NON-DISCLOSURE AGREEMENT
+
+Client: ${nda.client_company || nda.client_name}
+Date: ${new Date(nda.created_at).toLocaleDateString()}
+
+${htmlContent.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim()}
+
+This is a text version. For full formatting, please contact support.
+    `;
+    
+    return new TextEncoder().encode(fallbackContent);
+  }
+}
           <br>
           <div class="signature-line"></div>
           <p>Date</p>

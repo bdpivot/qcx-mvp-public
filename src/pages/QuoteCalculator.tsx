@@ -216,12 +216,12 @@ class PDFGenerator {
     return PDFGenerator.instance;
   }
 
-  generateQuotePDF(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): void {
+  async generateQuotePDF(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): Promise<void> {
     const content = this.generateQuoteHTML(quote, documentType, adminConfig);
     const filename = documentType === 'order' ? 
       `Order-Form-${quote.customerName || 'Draft'}` : 
       `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
-    this.openPrintWindow(content, filename);
+    await this.generatePDF(content, filename);
   }
 
   private generateQuoteHTML(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): string {
@@ -400,7 +400,48 @@ For the avoidance of doubt, the defined Term in this Order Form shall supersede 
     `;
   }
 
-  private openPrintWindow(content: string, filename: string): void {
+  private async generatePDF(content: string, filename: string): Promise<void> {
+    try {
+      console.log('Generating PDF:', filename);
+      
+      const response = await supabase.functions.invoke('generate-pdf', {
+        body: {
+          htmlContent: content,
+          filename: filename.replace(/[^a-z0-9]/gi, '_')
+        }
+      });
+
+      if (response.error) {
+        throw new Error(response.error.message || 'PDF generation failed');
+      }
+
+      // Get the PDF blob from the response
+      const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
+      
+      // Create download link
+      const url = window.URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filename}.pdf`;
+      
+      // Trigger download
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up
+      window.URL.revokeObjectURL(url);
+      
+      console.log('PDF downloaded successfully');
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      
+      // Fallback to print window if PDF generation fails
+      this.openPrintWindowFallback(content, filename);
+    }
+  }
+
+  private openPrintWindowFallback(content: string, filename: string): void {
     try {
       const printWindow = window.open('', '_blank', 'noopener,noreferrer');
       if (!printWindow) {
@@ -783,7 +824,7 @@ const QuoteCalculator: React.FC = () => {
     });
   };
 
-  const handleGeneratePDF = (documentType: 'order' | 'addendum') => {
+  const handleGeneratePDF = async (documentType: 'order' | 'addendum') => {
     if (quote.items.length === 0) {
       toast({
         title: "No Items",
@@ -793,23 +834,16 @@ const QuoteCalculator: React.FC = () => {
       return;
     }
 
-    const { mspItems, microsoftItems } = separateMicrosoftProducts(quote.items);
-    const itemsToCheck = documentType === 'order' ? mspItems : microsoftItems;
-    
-    if (itemsToCheck.length === 0) {
+    try {
+      await pdfGenerator.generateQuotePDF(quote, documentType, adminConfig);
+    } catch (error) {
+      console.error('PDF generation error:', error);
       toast({
-        title: "No Items",
-        description: `No ${documentType === 'order' ? 'MSP services' : 'Microsoft products'} found in this quote.`,
+        title: "PDF Generation Failed",
+        description: "There was an error generating the PDF. Please try again.",
         variant: "destructive"
       });
-      return;
     }
-
-    pdfGenerator.generateQuotePDF(quote, documentType, adminConfig);
-    toast({
-      title: "PDF Generated",
-      description: documentType === 'order' ? "Order Form generated." : "Microsoft Addendum generated.",
-    });
   };
 
   const handleSendForSignature = async (documentType: 'order' | 'addendum') => {
@@ -834,6 +868,27 @@ const QuoteCalculator: React.FC = () => {
     try {
       // Generate PDF content as base64
       const htmlContent = pdfGenerator['generateQuoteHTML'](quote, documentType, adminConfig);
+      
+      try {
+        const response = await supabase.functions.invoke('generate-pdf', {
+          body: {
+            htmlContent: htmlContent,
+            filename: documentType === 'order' ? 
+              `Order-Form-${quote.customerName || 'Draft'}` : 
+              `Microsoft-Addendum-${quote.customerName || 'Draft'}`
+          }
+        });
+
+        if (response.error) {
+          throw new Error(response.error.message || 'PDF generation failed');
+        }
+
+        // Return the PDF blob for further processing
+        return new Blob([response.data], { type: 'application/pdf' });
+      } catch (error) {
+        console.error('PDF generation failed:', error);
+        throw error;
+      }
       const blob = new Blob([htmlContent], { type: 'text/html' });
       const reader = new FileReader();
       

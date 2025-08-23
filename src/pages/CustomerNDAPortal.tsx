@@ -56,12 +56,45 @@ export default function CustomerNDAPortal() {
     }
 
     try {
-      // In a real implementation, you'd call an edge function to download from Signwell
+      // Get the current session token
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      // Call the download-nda edge function
+      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}`;
+      
+      const response = await fetch(downloadUrl, {
+        headers: {
+          'Authorization': `Bearer ${session?.access_token || ''}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to download PDF');
+      }
+
+      // Get the PDF blob
+      const pdfBlob = await response.blob();
+      
+      // Create download link
+      const url = window.URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `NDA-${nda.client_name}-${new Date().toLocaleDateString()}.pdf`;
+      
+      // Trigger download
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up
+      window.URL.revokeObjectURL(url);
+
       toast({
         title: "Download Started",
-        description: "Your signed NDA PDF will download shortly",
+        description: "Your signed NDA PDF has been downloaded",
       });
     } catch (error) {
+      console.error('Download error:', error);
       toast({
         title: "Download Failed",
         description: "Failed to download the signed NDA",
