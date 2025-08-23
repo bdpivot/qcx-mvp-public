@@ -123,41 +123,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const initializeAuth = async () => {
       try {
-        // Set a maximum timeout for initialization
-        const timeoutPromise = new Promise((resolve) => {
-          setTimeout(() => {
-            if (mounted) {
-              setLoading(false);
-              console.log('Auth initialization timeout');
-            }
-            resolve(null);
-          }, 800); // Reduced to 800ms for faster loading
-        });
+        console.log('Initializing auth...');
+        
+        // Get current session with better error handling
+        const { data: { session }, error } = await supabase.auth.getSession();
+        
+        if (error) {
+          console.error('Session fetch error:', error);
+          if (mounted) {
+            setLoading(false);
+          }
+          return;
+        }
 
-        // Get current session
-        const sessionPromise = supabase.auth.getSession();
-        
-        const result = await Promise.race([sessionPromise, timeoutPromise]);
-        
         if (!mounted) return;
         
-        if (result && result !== null && typeof result === 'object' && 'data' in result) {
-          const sessionResult = result as { data: { session: Session | null } };
-          const session = sessionResult.data.session;
+        if (session?.user) {
+          console.log('Found existing session for user:', session.user.email);
+          setSession(session);
+          setUser(session.user);
           
-          if (session?.user) {
-            setSession(session);
-            setUser(session.user);
-            
-            try {
-              const profileData = await fetchProfile(session.user.id);
-              if (mounted) {
-                setProfile(profileData);
-              }
-            } catch (profileError) {
-              console.error('Profile fetch error:', profileError);
+          // Fetch profile data
+          try {
+            const profileData = await fetchProfile(session.user.id);
+            if (mounted && profileData) {
+              console.log('Profile loaded:', profileData);
+              setProfile(profileData);
             }
+          } catch (profileError) {
+            console.error('Profile fetch error:', profileError);
           }
+        } else {
+          console.log('No existing session found');
         }
         
         if (mounted) {
@@ -171,30 +168,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    // Initialize auth state
-    initializeAuth();
-
-    // Listen for auth changes
+    // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
+      (event, session) => {
         if (!mounted) return;
         
-        console.log('Auth event:', event);
+        console.log('Auth state changed:', event, session?.user?.email);
         
-        if (event === 'SIGNED_IN' && session?.user) {
+        if (session?.user) {
           setSession(session);
           setUser(session.user);
-          const profileData = await fetchProfile(session.user.id);
-          if (mounted) {
-            setProfile(profileData);
-          }
-        } else if (event === 'SIGNED_OUT' || !session) {
+          
+          // Defer profile fetch to avoid deadlock
+          setTimeout(async () => {
+            if (!mounted) return;
+            try {
+              const profileData = await fetchProfile(session.user.id);
+              if (mounted && profileData) {
+                setProfile(profileData);
+              }
+            } catch (error) {
+              console.error('Profile fetch error in auth change:', error);
+            }
+          }, 0);
+        } else {
           setSession(null);
           setUser(null);
           setProfile(null);
         }
+        
+        if (mounted) {
+          setLoading(false);
+        }
       }
     );
+
+    // Then initialize auth state
+    initializeAuth();
 
     return () => {
       mounted = false;
