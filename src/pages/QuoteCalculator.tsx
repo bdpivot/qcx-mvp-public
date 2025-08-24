@@ -18,7 +18,7 @@ import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
 import { QuotePreview } from '@/components/QuotePreview';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool, Eye } from 'lucide-react';
+import { FileText, Calculator, Users, Server, Mail, Building, Download, Send, Percent, Settings, Signature, PenTool, Eye, Calendar } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -298,31 +298,24 @@ For the avoidance of doubt, the defined Term in this Order Form shall supersede 
         <table>
           <thead>
             <tr>
-              <th>Category</th>
               <th>Product/Service</th>
               <th>Quantity</th>
-              <th>Unit Price</th>
-              <th>Total</th>
+              <th>Unit</th>
             </tr>
           </thead>
           <tbody>
             ${itemsToShow.map(item => `
               <tr>
-                <td>${escapeHtml(item.category || '')}</td>
                 <td>${escapeHtml(item.productName)}</td>
                 <td>${formatNumber(validateNumericInput(item.quantity, 1))}</td>
-                <td>${formatCurrency(validateNumericInput(item.unitPrice, 0))}</td>
-                <td>${formatCurrency(validateNumericInput(item.total, 0))}</td>
+                <td>${escapeHtml(item.category || 'each')}</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
 
-        <div class="total-section">
-          <p><strong>Subtotal: ${formatCurrency(itemsSubtotal)}</strong></p>
-          <p><strong>Tax (${adminConfig.taxRate}%): ${formatCurrency(itemsTax)}</strong></p>
-          <p><strong>Total: ${formatCurrency(itemsTotal)}</strong></p>
-        </div>
+        
+        <p><strong>Total Project Value: ${formatCurrency(itemsTotal)}</strong></p>
 
         <div class="section-header">2. TERM:</div>
         <p>${getTermLanguage(quote.contractTerm?.toString() || '36')}</p>
@@ -1158,8 +1151,12 @@ const QuoteCalculator: React.FC = () => {
                     placeholder="customer@company.com"
                   />
                 </div>
-                <div>
-                  <Label htmlFor="contractTerm">Contract Term</Label>
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <Label htmlFor="contractTerm" className="text-base font-semibold text-blue-900 flex items-center gap-2">
+                    <Calendar className="h-5 w-5" />
+                    Contract Term Length
+                  </Label>
+                  <p className="text-sm text-blue-700 mb-3">Select the contract duration for this engagement</p>
                   <Select
                     value={quote.contractTerm?.toString() || '36'}
                     onValueChange={(value) => dispatch({ 
@@ -1167,13 +1164,13 @@ const QuoteCalculator: React.FC = () => {
                       payload: Number(value) as 12 | 24 | 36 | 39 
                     })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="bg-white">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="12">12 Months</SelectItem>
                       <SelectItem value="24">24 Months</SelectItem>
-                      <SelectItem value="36">36 Months</SelectItem>
+                      <SelectItem value="36">36 Months (Default)</SelectItem>
                       <SelectItem value="39">39 Months (with 90-day trial)</SelectItem>
                     </SelectContent>
                   </Select>

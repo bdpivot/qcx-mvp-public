@@ -429,11 +429,14 @@ export type Database = {
           is_active: boolean
           is_managed: boolean | null
           is_product: boolean | null
+          license_type: string | null
           margin_percent: number | null
           microsoft_name: string | null
           name: string
+          new_quote_format: string | null
           pricing_model: string | null
           primary_vendor: string | null
+          provider: string | null
           sort_order: number | null
           unit_cost: number | null
           unit_price: number | null
@@ -447,11 +450,14 @@ export type Database = {
           is_active?: boolean
           is_managed?: boolean | null
           is_product?: boolean | null
+          license_type?: string | null
           margin_percent?: number | null
           microsoft_name?: string | null
           name: string
+          new_quote_format?: string | null
           pricing_model?: string | null
           primary_vendor?: string | null
+          provider?: string | null
           sort_order?: number | null
           unit_cost?: number | null
           unit_price?: number | null
@@ -465,11 +471,14 @@ export type Database = {
           is_active?: boolean
           is_managed?: boolean | null
           is_product?: boolean | null
+          license_type?: string | null
           margin_percent?: number | null
           microsoft_name?: string | null
           name?: string
+          new_quote_format?: string | null
           pricing_model?: string | null
           primary_vendor?: string | null
+          provider?: string | null
           sort_order?: number | null
           unit_cost?: number | null
           unit_price?: number | null

@@ -51,14 +51,35 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
         {/* PRODUCTS AND SERVICES */}
         <div className="space-y-4">
           <h2 className="font-bold text-sm uppercase tracking-wide text-slate-800">PRODUCTS AND SERVICES</h2>
-          <div className="bg-slate-50 p-4 rounded">
-            <p className="text-xs text-slate-600">Products and services will be listed here based on the quote details and selected detail level.</p>
-            {quoteData && (
-              <div className="mt-2 text-xs text-slate-700">
-                <p>Quote Total: {quoteData.total_amount ? `$${quoteData.total_amount}` : 'TBD'}</p>
-              </div>
-            )}
-          </div>
+          {quoteData && quoteData.items && quoteData.items.length > 0 ? (
+            <div className="space-y-2">
+              <p className="text-xs text-slate-600 mb-3">
+                Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below.
+              </p>
+              <table className="w-full text-xs border-collapse border border-slate-300">
+                <thead>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold">Product/Service</th>
+                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold">Quantity</th>
+                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold">Unit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {quoteData.items.map((item: any, index: number) => (
+                    <tr key={index} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
+                      <td className="border border-slate-300 px-2 py-1">{item.productName || item.name}</td>
+                      <td className="border border-slate-300 px-2 py-1 text-center">{item.quantity}</td>
+                      <td className="border border-slate-300 px-2 py-1">{item.unit || item.category}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="bg-slate-50 p-4 rounded">
+              <p className="text-xs text-slate-600">Products and services will be listed here based on the quote details.</p>
+            </div>
+          )}
         </div>
 
         {/* TERM */}
@@ -92,11 +113,11 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
               {quoteData ? (
                 <div>
                   <p>{quoteData.company_name || 'Client Company'}</p>
-                  <p>[Client Address]</p>
-                  <p>[City, State ZIP]</p>
+                  <p>Client Address</p>
+                  <p>City, State ZIP</p>
                 </div>
               ) : (
-                <p>[Client Contact Information]</p>
+                <p>Client Contact Information</p>
               )}
             </div>
             <p className="mt-3">Cooperative Systems shall send all invoices under the Agreement to Client at:</p>
@@ -105,11 +126,11 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
                 <div>
                   <p>{quoteData.company_name || 'Client Company'}</p>
                   <p>Attn: Accounts Payable</p>
-                  <p>[Billing Address]</p>
-                  <p>[City, State ZIP]</p>
+                  <p>Billing Address</p>
+                  <p>City, State ZIP</p>
                 </div>
               ) : (
-                <p>[Billing Information]</p>
+                <p>Billing Information</p>
               )}
             </div>
           </div>
@@ -177,12 +198,18 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
       <div className="bg-slate-50 p-6 border-b">
         <div className="flex justify-between items-start">
           <div className="flex items-center gap-4">
-            {/* Logo placeholder */}
-            <div className="w-12 h-12 bg-blue-500 rounded flex items-center justify-center">
-              <span className="text-white font-bold text-xs">LOGO</span>
+            {/* Company Logo */}
+            <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg flex items-center justify-center shadow-md">
+              <div className="text-white font-bold text-sm">
+                <div className="text-center">
+                  <div className="text-xs">COOP</div>
+                  <div className="text-xs">SYS</div>
+                </div>
+              </div>
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-800">{title}</h1>
+              <p className="text-sm text-slate-600">Cooperative Systems, LLC</p>
             </div>
           </div>
           <div className="text-right text-slate-600">

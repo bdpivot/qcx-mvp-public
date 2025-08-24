@@ -166,25 +166,63 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
 
 // Helper function to extract products section from content
 function extractProductsSection(textContent) {
-  // Look for products/services data in the content
-  const lines = textContent.split('\n')
-  let inProductsSection = false
-  let productsText = []
-  
-  for (const line of lines) {
-    if (line.includes('PRODUCTS AND SERVICES') || line.includes('Product') || line.includes('Service')) {
-      inProductsSection = true
-      if (!line.includes('PRODUCTS AND SERVICES')) {
-        productsText.push(line)
+  // For Order Forms, try to extract structured product data
+  try {
+    // Look for JSON-like data in the content or structured table data
+    const lines = textContent.split('\n')
+    let inProductsSection = false
+    let productsText = []
+    
+    // Check if this is an Order Form with table structure
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      
+      if (line.includes('Product/Service') && line.includes('Quantity')) {
+        // Found structured table - extract table data
+        inProductsSection = true
+        
+        // Add header
+        productsText.push('Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below:\n')
+        
+        // Skip header row and look for data rows
+        for (let j = i + 1; j < lines.length && j < i + 20; j++) {
+          const dataLine = lines[j]
+          if (dataLine.includes('TERM') || dataLine.includes('Total Project Value')) {
+            break
+          }
+          if (dataLine.trim() && !dataLine.includes('Product/Service') && !dataLine.includes('Quantity') && !dataLine.includes('Unit') && !dataLine.includes('<tr>') && !dataLine.includes('<td>')) {
+            // Clean up the line and add it as a product entry
+            const cleanLine = dataLine.replace(/<[^>]*>/g, '').trim()
+            if (cleanLine && cleanLine.length > 3) {
+              productsText.push(`• ${cleanLine}`)
+            }
+          }
+        }
+        break
+      } else if (line.includes('PRODUCTS AND SERVICES') || line.includes('Product') || line.includes('Service')) {
+        inProductsSection = true
+        if (!line.includes('PRODUCTS AND SERVICES')) {
+          const cleanLine = line.replace(/<[^>]*>/g, '').trim()
+          if (cleanLine && cleanLine.length > 3) {
+            productsText.push(`• ${cleanLine}`)
+          }
+        }
+      } else if (inProductsSection && (line.includes('TERM') || line.includes('Total'))) {
+        break
+      } else if (inProductsSection) {
+        const cleanLine = line.replace(/<[^>]*>/g, '').trim()
+        if (cleanLine && cleanLine.length > 3 && !cleanLine.includes('table') && !cleanLine.includes('thead') && !cleanLine.includes('tbody')) {
+          productsText.push(`• ${cleanLine}`)
+        }
       }
-    } else if (inProductsSection && (line.includes('TERM') || line.includes('Total'))) {
-      break
-    } else if (inProductsSection) {
-      productsText.push(line)
     }
+    
+    return productsText.length > 1 ? productsText.join('\n') : "Products and services will be listed here based on the quote details."
+    
+  } catch (error) {
+    console.error('Error extracting products:', error)
+    return "Products and services will be listed here based on the quote details."
   }
-  
-  return productsText.length > 0 ? productsText.join('\n') : "Products and services will be listed here based on the quote details."
 }
 
 // Helper function to extract client information
