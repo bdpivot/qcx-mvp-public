@@ -1,5 +1,188 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 
+// Helper function to render ORDER FORM structure
+function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, margin, pageHeight) {
+  // ORDER FORM header text
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  const headerText = "This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the \"Agreement.\" All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions."
+  const headerLines = doc.splitTextToSize(headerText, contentWidth)
+  doc.text(headerLines, margin, yPosition)
+  yPosition += (headerLines.length * lineHeight) + 8
+  
+  // PRODUCTS AND SERVICES section
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.text('PRODUCTS AND SERVICES', margin, yPosition)
+  yPosition += 8
+  
+  // Extract and display products/services from content
+  const productSection = extractProductsSection(textContent)
+  if (productSection) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10)
+    const productLines = doc.splitTextToSize(productSection, contentWidth)
+    doc.text(productLines, margin, yPosition)
+    yPosition += (productLines.length * lineHeight) + 8
+  }
+  
+  // Check if we need a new page
+  if (yPosition > pageHeight - 80) {
+    doc.addPage()
+    yPosition = margin
+  }
+  
+  // TERM section
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.text('2. TERM', margin, yPosition)
+  yPosition += 8
+  
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  const termText = "The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of (____) from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive (____) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term."
+  const termLines = doc.splitTextToSize(termText, contentWidth)
+  doc.text(termLines, margin, yPosition)
+  yPosition += (termLines.length * lineHeight) + 8
+  
+  // Check if we need a new page
+  if (yPosition > pageHeight - 80) {
+    doc.addPage()
+    yPosition = margin
+  }
+  
+  // CLIENT INFORMATION section
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.text('3. CLIENT INFORMATION', margin, yPosition)
+  yPosition += 8
+  
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  const clientInfo = extractClientInfo(textContent)
+  const clientText = `Cooperative Systems shall send all notices under the Agreement to Client at: ${clientInfo.address}\n\nCooperative Systems shall send all invoices under the Agreement to Client at: ${clientInfo.billing}`
+  const clientLines = doc.splitTextToSize(clientText, contentWidth)
+  doc.text(clientLines, margin, yPosition)
+  yPosition += (clientLines.length * lineHeight) + 8
+  
+  // ADDITIONAL TERMS section
+  if (yPosition > pageHeight - 120) {
+    doc.addPage()
+    yPosition = margin
+  }
+  
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+  doc.text('4. ADDITIONAL TERMS AND CONDITIONS', margin, yPosition)
+  yPosition += 8
+  
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  
+  // Section (a)
+  const sectionA = "(a) To the extent Client has purchased Cooperative Systems' hosting platform and services \"Managed Windows Virtual Private Server,\" Client agrees that:\n(i) The provision of Managed Windows Virtual Private Server is subject to and contingent upon on Client's compliance with Cooperative Systems' Acceptable Use Policy (accessible at: https://coopsys.com/aup). [ESIG INITIAL HERE]\n(ii) Managed Windows Virtual Private Server will be provided pursuant to Cooperative Systems' Datacenter Hosting Service Level Agreement (accessible at: https://coopsys.com/datacenter-sla). [ESIG INITIAL HERE]"
+  const sectionALines = doc.splitTextToSize(sectionA, contentWidth)
+  doc.text(sectionALines, margin, yPosition)
+  yPosition += (sectionALines.length * lineHeight) + 6
+  
+  // Section (b) and continuing sections...
+  const remainingSections = "(b) Cooperative Systems will provide Support for the Services as set forth in the Managed Services Terms and Conditions and in accordance with the fees and procedure described in the Support Response Guidelines (accessible at: https://coopsys.com/support-response-guidelines), which is hereby incorporated into this Agreement by reference. [ESIG INITIAL HERE]\n\n(d) Client shall make regular payments of Service Fees and other amounts due to Cooperative Systems under this Agreement by automatic debit entries to Client's bank account. Client hereby authorizes Cooperative Systems to initiate such automatic debit entries in accordance with the terms of this Agreement and instructions listed and attached hereto as \"Attachment 1.\"\n\n(e) By executing this Order Form, Client and Cooperative Systems each agree to, and confirm their intent to be bound by the terms of the Agreement, the Managed Services Terms and Conditions, the Acceptable Use Policy (if applicable, as described above), the Service Level Agreement (if applicable, as described above), and the Support Response Guidelines. In the event of a conflict between the terms of this Order Form and the Managed Services Terms and Conditions, this Order Form shall govern."
+  
+  if (yPosition > pageHeight - 80) {
+    doc.addPage()
+    yPosition = margin
+  }
+  
+  const remainingLines = doc.splitTextToSize(remainingSections, contentWidth)
+  doc.text(remainingLines, margin, yPosition)
+  yPosition += (remainingLines.length * lineHeight) + 10
+  
+  // Signature section
+  if (yPosition > pageHeight - 60) {
+    doc.addPage()
+    yPosition = margin
+  }
+  
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.text('COOPERATIVE SYSTEMS MANAGED SERVICES AGREEMENT PAGE 2', margin, yPosition)
+  yPosition += 10
+  
+  // Signature blocks
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  
+  // Cooperative Systems signature
+  doc.text('Cooperative Systems, LLC', margin, yPosition)
+  yPosition += 8
+  doc.text('Authorized Signature: [ESIG FULL SIGNATURE HERE]', margin, yPosition)
+  yPosition += 6
+  doc.text('Printed Name: _________________________________', margin, yPosition)
+  yPosition += 6
+  doc.text('Title: _______________________________________', margin, yPosition)
+  yPosition += 6
+  doc.text('Date: [AUTO]', margin, yPosition)
+  yPosition += 15
+  
+  // Client signature
+  doc.text('Authorized Signature: [ESIG FULL SIGNATURE HERE]', margin, yPosition)
+  yPosition += 6
+  doc.text('Printed Name: [ESIG TYPE NAME]', margin, yPosition)
+  yPosition += 6
+  doc.text('Title: [ESIG TYPE TITLE]', margin, yPosition)
+  yPosition += 6
+  doc.text('Date: [AUTO]', margin, yPosition)
+  
+  return yPosition
+}
+
+// Helper function to extract products section from content
+function extractProductsSection(textContent) {
+  // Look for products/services data in the content
+  const lines = textContent.split('\n')
+  let inProductsSection = false
+  let productsText = []
+  
+  for (const line of lines) {
+    if (line.includes('PRODUCTS AND SERVICES') || line.includes('Product') || line.includes('Service')) {
+      inProductsSection = true
+      if (!line.includes('PRODUCTS AND SERVICES')) {
+        productsText.push(line)
+      }
+    } else if (inProductsSection && (line.includes('TERM') || line.includes('Total'))) {
+      break
+    } else if (inProductsSection) {
+      productsText.push(line)
+    }
+  }
+  
+  return productsText.length > 0 ? productsText.join('\n') : "Products and services will be listed here based on the quote details."
+}
+
+// Helper function to extract client information
+function extractClientInfo(textContent) {
+  // Extract client info from content, with defaults
+  const lines = textContent.split('\n')
+  let clientName = ''
+  let clientEmail = ''
+  let companyName = ''
+  
+  for (const line of lines) {
+    if (line.includes('@')) clientEmail = line.trim()
+    if (line.includes('Company:') || line.includes('Client:')) {
+      companyName = line.replace('Company:', '').replace('Client:', '').trim()
+    }
+  }
+  
+  const defaultAddress = `${companyName || 'Client Company'}\n[Client Address]\n[City, State ZIP]`
+  const billingAddress = `${companyName || 'Client Company'}\nAttn: Accounts Payable\n[Billing Address]\n[City, State ZIP]`
+  
+  return {
+    address: defaultAddress,
+    billing: billingAddress
+  }
+}
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -39,6 +222,7 @@ serve(async (req) => {
     // Document type detection
     const isNDA = htmlContent.includes('NON-DISCLOSURE AGREEMENT') || htmlContent.includes('NDA')
     const isQuote = htmlContent.includes('Quote') || htmlContent.includes('QUOTATION')
+    const isOrderForm = htmlContent.includes('ORDER FORM') || htmlContent.includes('PRODUCTS AND SERVICES')
     
     // Parse HTML content more intelligently
     const textContent = htmlContent
@@ -81,7 +265,7 @@ serve(async (req) => {
     doc.setTextColor(71, 85, 105) // Slate gray
     doc.setFontSize(14)
     doc.setFont('helvetica', 'bold')
-    const companyName = isNDA ? 'CONFIDENTIAL DOCUMENT' : isQuote ? 'PRICE QUOTATION' : 'BUSINESS DOCUMENT'
+    const companyName = isOrderForm ? 'COOPERATIVE SYSTEMS' : isNDA ? 'CONFIDENTIAL DOCUMENT' : isQuote ? 'PRICE QUOTATION' : 'BUSINESS DOCUMENT'
     doc.text(companyName, pageWidth - margin, 20, { align: 'right' })
     
     doc.setFontSize(10)
@@ -99,7 +283,9 @@ serve(async (req) => {
     doc.setFont('helvetica', 'bold')
     
     let mainTitle = filename || 'Document'
-    if (isNDA) {
+    if (isOrderForm) {
+      mainTitle = 'ORDER FORM'
+    } else if (isNDA) {
       mainTitle = 'NON-DISCLOSURE AGREEMENT'
     } else if (isQuote) {
       mainTitle = 'PRICE QUOTATION'
@@ -117,42 +303,47 @@ serve(async (req) => {
     doc.setFontSize(11)
     doc.setFont('helvetica', 'normal')
     
-    // Process content with better formatting
-    const lines = []
-    const paragraphs = textContent.split('\n\n')
-    
+    // Process content with enhanced formatting for ORDER FORM
     let yPosition = 75
     const lineHeight = 5
     
-    for (const paragraph of paragraphs) {
-      if (!paragraph.trim()) continue
+    if (isOrderForm) {
+      // Special handling for ORDER FORM structure
+      yPosition = renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, margin, pageHeight)
+    } else {
+      // Standard document processing
+      const paragraphs = textContent.split('\n\n')
       
-      // Check if this is a header (all caps, short, etc.)
-      const isHeader = paragraph.length < 50 && paragraph === paragraph.toUpperCase() && !paragraph.includes('.')
-      
-      if (isHeader) {
-        doc.setFont('helvetica', 'bold')
-        doc.setFontSize(12)
-      } else {
-        doc.setFont('helvetica', 'normal')
-        doc.setFontSize(11)
+      for (const paragraph of paragraphs) {
+        if (!paragraph.trim()) continue
+        
+        // Check if this is a header (all caps, short, etc.)
+        const isHeader = paragraph.length < 50 && paragraph === paragraph.toUpperCase() && !paragraph.includes('.')
+        
+        if (isHeader) {
+          doc.setFont('helvetica', 'bold')
+          doc.setFontSize(12)
+        } else {
+          doc.setFont('helvetica', 'normal')
+          doc.setFontSize(11)
+        }
+        
+        const wrappedLines = doc.splitTextToSize(paragraph.trim(), contentWidth)
+        
+        // Check if we need a new page
+        if (yPosition + (wrappedLines.length * lineHeight) > pageHeight - 40) {
+          doc.addPage()
+          yPosition = margin
+        }
+        
+        // Add paragraph spacing for headers
+        if (isHeader && yPosition > 75) {
+          yPosition += 3
+        }
+        
+        doc.text(wrappedLines, margin, yPosition)
+        yPosition += (wrappedLines.length * lineHeight) + (isHeader ? 3 : 2)
       }
-      
-      const wrappedLines = doc.splitTextToSize(paragraph.trim(), contentWidth)
-      
-      // Check if we need a new page
-      if (yPosition + (wrappedLines.length * lineHeight) > pageHeight - 40) {
-        doc.addPage()
-        yPosition = margin
-      }
-      
-      // Add paragraph spacing for headers
-      if (isHeader && yPosition > 75) {
-        yPosition += 3
-      }
-      
-      doc.text(wrappedLines, margin, yPosition)
-      yPosition += (wrappedLines.length * lineHeight) + (isHeader ? 3 : 2)
     }
     
     // Professional Footer

@@ -4,10 +4,11 @@ interface DocumentPreviewProps {
   title: string;
   content: string;
   filename?: string;
-  type?: 'nda' | 'quote' | 'document';
+  type?: 'nda' | 'quote' | 'document' | 'order_form';
+  quoteData?: any; // For ORDER FORM integration
 }
 
-export function DocumentPreview({ title, content, filename, type = 'document' }: DocumentPreviewProps) {
+export function DocumentPreview({ title, content, filename, type = 'document', quoteData }: DocumentPreviewProps) {
   // Clean content for display (same logic as PDF generation)
   const cleanContent = content
     .replace(/<br\s*\/?>/gi, '\n')
@@ -31,10 +32,123 @@ export function DocumentPreview({ title, content, filename, type = 'document' }:
   
   const getDocumentTypeLabel = () => {
     switch (type) {
+      case 'order_form': return 'COOPERATIVE SYSTEMS';
       case 'nda': return 'CONFIDENTIAL DOCUMENT';
       case 'quote': return 'PRICE QUOTATION';
       default: return 'BUSINESS DOCUMENT';
     }
+  };
+
+  // Render ORDER FORM structure
+  const renderOrderFormContent = () => {
+    return (
+      <div className="space-y-6">
+        {/* Header text */}
+        <p className="text-xs leading-relaxed text-slate-600">
+          This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the "Agreement." All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions.
+        </p>
+
+        {/* PRODUCTS AND SERVICES */}
+        <div className="space-y-4">
+          <h2 className="font-bold text-sm uppercase tracking-wide text-slate-800">PRODUCTS AND SERVICES</h2>
+          <div className="bg-slate-50 p-4 rounded">
+            <p className="text-xs text-slate-600">Products and services will be listed here based on the quote details and selected detail level.</p>
+            {quoteData && (
+              <div className="mt-2 text-xs text-slate-700">
+                <p>Quote Total: {quoteData.total_amount ? `$${quoteData.total_amount}` : 'TBD'}</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* TERM */}
+        <div className="space-y-3">
+          <h2 className="font-bold text-sm text-slate-800">2. TERM</h2>
+          <p className="text-xs leading-relaxed text-slate-600">
+            The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of (<span className="border-b border-slate-300 px-2">____</span>) from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive (<span className="border-b border-slate-300 px-2">____</span>) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.
+          </p>
+        </div>
+
+        {/* CLIENT INFORMATION */}
+        <div className="space-y-3">
+          <h2 className="font-bold text-sm text-slate-800">3. CLIENT INFORMATION</h2>
+          <div className="space-y-2 text-xs text-slate-600">
+            <p>Cooperative Systems shall send all notices under the Agreement to Client at:</p>
+            <div className="bg-slate-50 p-3 rounded">
+              {quoteData ? (
+                <div>
+                  <p>{quoteData.company_name || 'Client Company'}</p>
+                  <p>[Client Address]</p>
+                  <p>[City, State ZIP]</p>
+                </div>
+              ) : (
+                <p>[Client Contact Information]</p>
+              )}
+            </div>
+            <p className="mt-3">Cooperative Systems shall send all invoices under the Agreement to Client at:</p>
+            <div className="bg-slate-50 p-3 rounded">
+              {quoteData ? (
+                <div>
+                  <p>{quoteData.company_name || 'Client Company'}</p>
+                  <p>Attn: Accounts Payable</p>
+                  <p>[Billing Address]</p>
+                  <p>[City, State ZIP]</p>
+                </div>
+              ) : (
+                <p>[Billing Information]</p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ADDITIONAL TERMS */}
+        <div className="space-y-3">
+          <h2 className="font-bold text-sm text-slate-800">4. ADDITIONAL TERMS AND CONDITIONS</h2>
+          <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
+            <div>
+              <p className="mb-2">(a) To the extent Client has purchased Cooperative Systems' hosting platform and services "Managed Windows Virtual Private Server," Client agrees that:</p>
+              <div className="ml-4 space-y-2">
+                <p>(i) The provision of Managed Windows Virtual Private Server is subject to and contingent upon on Client's compliance with Cooperative Systems' Acceptable Use Policy (accessible at: https://coopsys.com/aup). <span className="bg-yellow-100 px-2 py-1 text-xs font-medium">[ESIG INITIAL HERE]</span></p>
+                <p>(ii) Managed Windows Virtual Private Server will be provided pursuant to Cooperative Systems' Datacenter Hosting Service Level Agreement (accessible at: https://coopsys.com/datacenter-sla). <span className="bg-yellow-100 px-2 py-1 text-xs font-medium">[ESIG INITIAL HERE]</span></p>
+              </div>
+            </div>
+            
+            <p>(b) Cooperative Systems will provide Support for the Services as set forth in the Managed Services Terms and Conditions and in accordance with the fees and procedure described in the Support Response Guidelines (accessible at: https://coopsys.com/support-response-guidelines), which is hereby incorporated into this Agreement by reference. <span className="bg-yellow-100 px-2 py-1 text-xs font-medium">[ESIG INITIAL HERE]</span></p>
+            
+            <p>(d) Client shall make regular payments of Service Fees and other amounts due to Cooperative Systems under this Agreement by automatic debit entries to Client's bank account. Client hereby authorizes Cooperative Systems to initiate such automatic debit entries in accordance with the terms of this Agreement and instructions listed and attached hereto as "Attachment 1."</p>
+            
+            <p>(e) By executing this Order Form, Client and Cooperative Systems each agree to, and confirm their intent to be bound by the terms of the Agreement, the Managed Services Terms and Conditions, the Acceptable Use Policy (if applicable, as described above), the Service Level Agreement (if applicable, as described above), and the Support Response Guidelines. In the event of a conflict between the terms of this Order Form and the Managed Services Terms and Conditions, this Order Form shall govern.</p>
+          </div>
+        </div>
+
+        {/* SIGNATURES */}
+        <div className="border-t pt-6 mt-8">
+          <h3 className="font-bold text-sm text-slate-800 mb-4">COOPERATIVE SYSTEMS MANAGED SERVICES AGREEMENT PAGE 2</h3>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs">
+            <div className="space-y-3">
+              <p className="font-medium">Cooperative Systems, LLC</p>
+              <div className="space-y-2">
+                <p>Authorized Signature: <span className="bg-blue-100 px-2 py-1 font-medium">[ESIG FULL SIGNATURE HERE]</span></p>
+                <p>Printed Name: <span className="border-b border-slate-300 inline-block w-48 h-4"></span></p>
+                <p>Title: <span className="border-b border-slate-300 inline-block w-48 h-4"></span></p>
+                <p>Date: <span className="bg-green-100 px-2 py-1 font-medium">[AUTO]</span></p>
+              </div>
+            </div>
+            
+            <div className="space-y-3">
+              <p className="font-medium">Client</p>
+              <div className="space-y-2">
+                <p>Authorized Signature: <span className="bg-blue-100 px-2 py-1 font-medium">[ESIG FULL SIGNATURE HERE]</span></p>
+                <p>Printed Name: <span className="bg-yellow-100 px-2 py-1 font-medium">[ESIG TYPE NAME]</span></p>
+                <p>Title: <span className="bg-yellow-100 px-2 py-1 font-medium">[ESIG TYPE TITLE]</span></p>
+                <p>Date: <span className="bg-green-100 px-2 py-1 font-medium">[AUTO]</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const currentDate = new Date().toLocaleDateString('en-US', { 
@@ -66,27 +180,31 @@ export function DocumentPreview({ title, content, filename, type = 'document' }:
 
       {/* Document Content */}
       <div className="p-8">
-        <div className="prose prose-sm max-w-none">
-          {paragraphs.map((paragraph, index) => {
-            const isHeader = paragraph.length < 50 && 
-                           paragraph === paragraph.toUpperCase() && 
-                           !paragraph.includes('.');
-            
-            return (
-              <div key={index} className={`${isHeader ? 'mb-4 mt-6' : 'mb-3'}`}>
-                {isHeader ? (
-                  <h3 className="font-bold text-base text-slate-800 uppercase tracking-wide">
-                    {paragraph}
-                  </h3>
-                ) : (
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {paragraph}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        {type === 'order_form' ? (
+          renderOrderFormContent()
+        ) : (
+          <div className="prose prose-sm max-w-none">
+            {paragraphs.map((paragraph, index) => {
+              const isHeader = paragraph.length < 50 && 
+                             paragraph === paragraph.toUpperCase() && 
+                             !paragraph.includes('.');
+              
+              return (
+                <div key={index} className={`${isHeader ? 'mb-4 mt-6' : 'mb-3'}`}>
+                  {isHeader ? (
+                    <h3 className="font-bold text-base text-slate-800 uppercase tracking-wide">
+                      {paragraph}
+                    </h3>
+                  ) : (
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {paragraph}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Professional Footer */}
