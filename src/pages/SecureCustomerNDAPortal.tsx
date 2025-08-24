@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { FileSignature, Download, ExternalLink, Clock, User, Building, CheckCircle2, AlertCircle } from "lucide-react";
+import { FileSignature, Download, ExternalLink, Clock, User, Building, CheckCircle2, AlertCircle, Eye } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface NDAData {
@@ -125,6 +125,37 @@ export default function SecureCustomerNDAPortal() {
     }
   };
 
+  const handlePreviewPDF = async () => {
+    if (!nda) return;
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}&inline=true&token=${token}`;
+      
+      const response = await fetch(downloadUrl);
+
+      if (!response.ok) {
+        throw new Error('Failed to preview document');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+
+      toast({
+        title: "Preview Opened",
+        description: "PDF preview opened in new tab",
+      });
+    } catch (error) {
+      console.error('Preview error:', error);
+      toast({
+        title: "Preview Failed",
+        description: "Failed to preview the PDF. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'signed': return 'bg-green-100 text-green-800 border-green-200';
@@ -194,10 +225,16 @@ export default function SecureCustomerNDAPortal() {
             </div>
             <div className="flex items-center gap-3">
               {nda.status === 'signed' && (
-                <Button onClick={handleDownloadPDF} variant="outline">
-                  <Download className="h-4 w-4 mr-2" />
-                  Download PDF
-                </Button>
+                <>
+                  <Button onClick={handlePreviewPDF} variant="secondary">
+                    <Eye className="h-4 w-4 mr-2" />
+                    Preview PDF
+                  </Button>
+                  <Button onClick={handleDownloadPDF} variant="outline">
+                    <Download className="h-4 w-4 mr-2" />
+                    Download PDF
+                  </Button>
+                </>
               )}
               {nda.esign_url && nda.status !== 'signed' && (
                 <Button asChild>

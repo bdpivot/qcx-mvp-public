@@ -1,19 +1,8 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
-
-// Dynamic import for Puppeteer
-let puppeteer: any = null;
-
-async function loadPuppeteer() {
-  if (!puppeteer) {
-    puppeteer = await import("https://deno.land/x/puppeteer@16.2.0/mod.ts");
-  }
-  return puppeteer;
 }
 
 serve(async (req) => {
@@ -37,45 +26,50 @@ serve(async (req) => {
 
     console.log('Starting PDF generation...')
     
-    // Load Puppeteer
-    const pptr = await loadPuppeteer()
+    // Use jsPDF for simpler PDF generation that works in Deno
+    const { default: jsPDF } = await import("https://esm.sh/jspdf@2.5.1")
     
-    // Launch browser
-    const browser = await pptr.launch({
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--disable-background-timer-throttling',
-        '--disable-backgrounding-occluded-windows',
-        '--disable-renderer-backgrounding'
-      ]
+    // Create new PDF document
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
     })
 
-    const page = await browser.newPage()
+    // Convert HTML to text and add to PDF
+    const textContent = htmlContent
+      .replace(/<[^>]*>/g, ' ')  // Remove HTML tags
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/\s+/g, ' ')
+      .trim()
 
-    // Set content and wait for it to load
-    await page.setContent(htmlContent, { 
-      waitUntil: ['networkidle0', 'domcontentloaded']
-    })
+    // Add title
+    doc.setFontSize(16)
+    doc.setFont(undefined, 'bold')
+    
+    // Extract title from content or use filename
+    let title = 'Document'
+    if (htmlContent.includes('NON-DISCLOSURE AGREEMENT')) {
+      title = 'NON-DISCLOSURE AGREEMENT'
+    } else if (htmlContent.includes('Quote')) {
+      title = 'Quote Document'
+    }
+    
+    doc.text(title, 20, 20)
+    
+    // Add content
+    doc.setFontSize(12)
+    doc.setFont(undefined, 'normal')
+    
+    // Split text into lines that fit the page
+    const lines = doc.splitTextToSize(textContent, 170)
+    doc.text(lines, 20, 40)
 
-    // Generate PDF with proper options
-    const pdfBuffer = await page.pdf({
-      format: 'A4',
-      printBackground: true,
-      margin: {
-        top: '0.5in',
-        bottom: '0.5in',
-        left: '0.5in',
-        right: '0.5in'
-      },
-      displayHeaderFooter: false,
-      preferCSSPageSize: true
-    })
-
-    // Close browser
-    await browser.close()
+    // Generate PDF buffer
+    const pdfBuffer = doc.output('arraybuffer')
 
     console.log('PDF generated successfully')
 

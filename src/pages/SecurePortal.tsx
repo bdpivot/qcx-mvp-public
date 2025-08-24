@@ -80,6 +80,28 @@ export default function SecurePortal() {
     }
   };
 
+  const handlePreviewPDF = async () => {
+    if (!tokenData?.ndas) return;
+
+    try {
+      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${tokenData.ndas.id}&token=${token}&inline=true`;
+      
+      const response = await fetch(downloadUrl);
+      if (!response.ok) {
+        throw new Error('Failed to preview document');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+
+      toast.success('PDF preview opened in new tab');
+    } catch (error) {
+      console.error('Preview error:', error);
+      toast.error('Failed to preview the PDF. Please try again.');
+    }
+  };
+
   const handleSignDocument = () => {
     if (tokenData?.ndas?.esign_url) {
       window.open(tokenData.ndas.esign_url, '_blank', 'noopener,noreferrer');
@@ -157,10 +179,16 @@ export default function SecurePortal() {
             </Button>
           )}
           {nda.status === 'signed' && (
-            <Button onClick={handleDownloadPDF} className="flex items-center gap-2" variant="outline">
-              <Download className="w-4 h-4" />
-              Download PDF
-            </Button>
+            <>
+              <Button onClick={handlePreviewPDF} className="flex items-center gap-2" variant="secondary">
+                <Eye className="w-4 h-4" />
+                Preview PDF
+              </Button>
+              <Button onClick={handleDownloadPDF} className="flex items-center gap-2" variant="outline">
+                <Download className="w-4 h-4" />
+                Download PDF
+              </Button>
+            </>
           )}
           {nda.esign_url && nda.status !== 'signed' && (
             <Button onClick={handleSignDocument} className="flex items-center gap-2">

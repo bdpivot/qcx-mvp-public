@@ -224,7 +224,7 @@ class PDFGenerator {
     await this.generatePDF(content, filename);
   }
 
-  private generateQuoteHTML(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): string {
+  generateQuoteHTML(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): string {
     // Sanitize all user inputs to prevent XSS
     const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
     const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
@@ -913,7 +913,53 @@ const QuoteCalculator: React.FC = () => {
             webhook_url: adminConfig.signwellConfig.webhookUrl || undefined,
             test_mode: false
           }
-        };
+  };
+
+  const handlePreviewPDF = async (documentType: 'order' | 'addendum') => {
+    if (quote.items.length === 0) {
+      toast({
+        title: "No Items",
+        description: "Please add items to the quote before previewing.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const content = pdfGenerator.generateQuoteHTML(quote, documentType, adminConfig);
+      const filename = documentType === 'order' ? 
+        `Order-Form-${quote.customerName || 'Draft'}` : 
+        `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
+
+      const response = await supabase.functions.invoke('generate-pdf', {
+        body: {
+          htmlContent: content,
+          filename: filename
+        }
+      });
+
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      // Convert response to blob and open in new tab
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+
+      toast({
+        title: "Preview Opened",
+        description: "PDF preview opened in new tab",
+      });
+    } catch (error) {
+      console.error('PDF preview failed:', error);
+      toast({
+        title: "Preview Failed",
+        description: "There was an error previewing the PDF. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
         const response = await signwellAPI.createSigningRequest(signwellRequest);
         

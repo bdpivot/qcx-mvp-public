@@ -47,6 +47,9 @@ verify_jwt = false
 [functions.secure-webhook]
 verify_jwt = false
 
+[functions.generate-pdf]
+verify_jwt = false
+
 [functions.download-nda]
 verify_jwt = false
 
@@ -54,7 +57,4 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.nda-portal-data]
-verify_jwt = false
-
-[functions.generate-pdf]
 verify_jwt = false
