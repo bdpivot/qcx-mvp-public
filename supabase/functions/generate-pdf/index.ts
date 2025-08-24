@@ -291,6 +291,13 @@ serve(async (req) => {
 
   try {
     const { htmlContent, filename = 'document' } = await req.json()
+    
+    // Create Supabase client for database access
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.52.0')
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
 
     if (!htmlContent) {
       return new Response(
@@ -303,6 +310,21 @@ serve(async (req) => {
     }
 
     console.log('Starting PDF generation...')
+    
+    // Fetch company settings for graphics and company info
+    let companySettings = null;
+    try {
+      const { data: settings, error } = await supabaseClient
+        .from('company_settings')
+        .select('*')
+        .single();
+      
+      if (!error) {
+        companySettings = settings;
+      }
+    } catch (error) {
+      console.log('Could not fetch company settings:', error);
+    }
     
     // Use jsPDF for professional PDF generation
     const { default: jsPDF } = await import("https://esm.sh/jspdf@2.5.1")
@@ -360,22 +382,84 @@ serve(async (req) => {
     const contentWidth = pageWidth - (margin * 2)
     
     // Professional Header with Logo Area
-    doc.setFillColor(248, 250, 252) // Light gray background
-    doc.rect(0, 0, pageWidth, 40, 'F')
+    let yPosition = 10
     
-    // Company Logo Area - Use company name instead of placeholder
-    doc.setFillColor(248, 250, 252) // Light background
-    doc.rect(margin, 10, 60, 20, 'F')
-    doc.setTextColor(59, 130, 246) // Blue text
-    doc.setFontSize(12)
-    doc.setFont('times', 'bold')
-    doc.text('COOPERATIVE SYSTEMS', margin + 2, 22)
+    // Add company graphic if available
+    if (companySettings?.order_form_graphic_url) {
+      try {
+        // Fetch the image
+        const imageResponse = await fetch(companySettings.order_form_graphic_url);
+        if (imageResponse.ok) {
+          const imageBlob = await imageResponse.blob();
+          const imageArrayBuffer = await imageBlob.arrayBuffer();
+          const imageBase64 = btoa(String.fromCharCode(...new Uint8Array(imageArrayBuffer)));
+          
+          // Determine image format
+          const mimeType = imageBlob.type;
+          let format = 'JPEG';
+          if (mimeType.includes('png')) format = 'PNG';
+          else if (mimeType.includes('gif')) format = 'GIF';
+          
+          // Add image to PDF (max width 80mm, proportional height)
+          const imgWidth = Math.min(80, contentWidth * 0.5);
+          const imgHeight = 30; // Fixed height for header
+          
+          doc.addImage(
+            `data:${mimeType};base64,${imageBase64}`,
+            format,
+            margin,
+            yPosition,
+            imgWidth,
+            imgHeight
+          );
+          
+          yPosition += imgHeight + 5;
+        } else {
+          // Fallback header with light gray background
+          doc.setFillColor(248, 250, 252) // Light gray background
+          doc.rect(0, 0, pageWidth, 40, 'F')
+          
+          doc.setFillColor(248, 250, 252) // Light background
+          doc.rect(margin, 10, 60, 20, 'F')
+          doc.setTextColor(59, 130, 246) // Blue text
+          doc.setFontSize(12)
+          doc.setFont('times', 'bold')
+          doc.text(companySettings?.company_name || 'COOPERATIVE SYSTEMS', margin + 2, 22)
+          yPosition = 40
+        }
+      } catch (error) {
+        console.error('Error adding image to PDF:', error);
+        // Fallback header
+        doc.setFillColor(248, 250, 252) // Light gray background
+        doc.rect(0, 0, pageWidth, 40, 'F')
+        
+        doc.setFillColor(248, 250, 252) // Light background
+        doc.rect(margin, 10, 60, 20, 'F')
+        doc.setTextColor(59, 130, 246) // Blue text
+        doc.setFontSize(12)
+        doc.setFont('times', 'bold')
+        doc.text(companySettings?.company_name || 'COOPERATIVE SYSTEMS', margin + 2, 22)
+        yPosition = 40
+      }
+    } else {
+      // No graphic available, use standard header
+      doc.setFillColor(248, 250, 252) // Light gray background
+      doc.rect(0, 0, pageWidth, 40, 'F')
+      
+      doc.setFillColor(248, 250, 252) // Light background
+      doc.rect(margin, 10, 60, 20, 'F')
+      doc.setTextColor(59, 130, 246) // Blue text
+      doc.setFontSize(12)
+      doc.setFont('times', 'bold')
+      doc.text(companySettings?.company_name || 'COOPERATIVE SYSTEMS', margin + 2, 22)
+      yPosition = 40
+    }
     
     // Company header (right side) - Calibri 10pt equivalent
     doc.setTextColor(71, 85, 105) // Slate gray
     doc.setFontSize(10) // Changed to 10pt for consistency
     doc.setFont('times', 'bold')
-    const companyName = isOrderForm ? 'COOPERATIVE SYSTEMS' : isNDA ? 'CONFIDENTIAL DOCUMENT' : isQuote ? 'PRICE QUOTATION' : 'BUSINESS DOCUMENT'
+    const companyName = isOrderForm ? companySettings?.company_name || 'COOPERATIVE SYSTEMS' : isNDA ? 'CONFIDENTIAL DOCUMENT' : isQuote ? 'PRICE QUOTATION' : 'BUSINESS DOCUMENT'
     doc.text(companyName, pageWidth - margin, 20, { align: 'right' })
     
     doc.setFontSize(10)

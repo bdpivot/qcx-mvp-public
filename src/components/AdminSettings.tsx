@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -72,15 +72,102 @@ interface AdminSettingsProps {
 
 const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange }) => {
   const [localConfig, setLocalConfig] = useState<AdminConfig>(config);
+  const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
-  const handleSave = () => {
-    onConfigChange(localConfig);
-    localStorage.setItem('adminConfig', JSON.stringify(localConfig));
-    toast({
-      title: "Settings Saved",
-      description: "Admin configuration has been updated successfully.",
-    });
+  // Load settings from database on component mount
+  useEffect(() => {
+    const loadSettings = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('company_settings')
+          .select('*')
+          .single();
+
+        if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found
+          throw error;
+        }
+
+        if (data) {
+          // Map database fields to AdminConfig interface
+          const dbConfig: AdminConfig = {
+            taxRate: Number(data.tax_rate) * 100, // Convert decimal to percentage
+            nonTaxableCategories: ['Support', 'Training'], // Default for now
+            contractTerm: '36', // Default from existing logic
+            legalLanguage: {
+              terms: data.default_contract_terms || defaultConfig.legalLanguage.terms,
+              warranty: defaultConfig.legalLanguage.warranty,
+              liability: defaultConfig.legalLanguage.liability
+            },
+            signwellConfig: {
+              apiKey: '',
+              webhookUrl: '',
+              enabled: data.signature_required || false
+            },
+            wizardSettings: {
+              showDiscoveryFields: false
+            },
+            approvalSettings: {
+              enabled: data.enable_approval_workflow || false,
+              threshold: Number(data.approval_threshold) || 5000
+            },
+            orderFormGraphic: {
+              url: data.order_form_graphic_url || '',
+              file: null
+            }
+          };
+          
+          setLocalConfig(dbConfig);
+          onConfigChange(dbConfig);
+        }
+      } catch (error) {
+        console.error('Error loading settings:', error);
+        toast({
+          title: "Error Loading Settings",
+          description: "Failed to load admin settings from database.",
+          variant: "destructive"
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadSettings();
+  }, [onConfigChange, toast]);
+
+  const handleSave = async () => {
+    try {
+      // Map AdminConfig to database fields
+      const updateData = {
+        tax_rate: localConfig.taxRate / 100, // Convert percentage to decimal
+        signature_required: localConfig.signwellConfig.enabled,
+        enable_approval_workflow: localConfig.approvalSettings.enabled,
+        approval_threshold: localConfig.approvalSettings.threshold,
+        order_form_graphic_url: localConfig.orderFormGraphic.url,
+        default_contract_terms: localConfig.legalLanguage.terms,
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await supabase
+        .from('company_settings')
+        .upsert(updateData, { onConflict: 'id' });
+
+      if (error) throw error;
+
+      onConfigChange(localConfig);
+      
+      toast({
+        title: "Settings Saved",
+        description: "Admin configuration has been updated successfully.",
+      });
+    } catch (error) {
+      console.error('Error saving settings:', error);
+      toast({
+        title: "Error Saving Settings",
+        description: "Failed to save admin settings to database.",
+        variant: "destructive"
+      });
+    }
   };
 
   const updateNonTaxableCategories = (categories: string) => {
@@ -104,7 +191,7 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="tax" className="w-full">
-          <TabsList className="grid w-full grid-cols-7">
+          <TabsList className="grid w-full grid-cols-7 overflow-x-auto">
             <TabsTrigger value="tax">Tax & Billing</TabsTrigger>
             <TabsTrigger value="contract">Contract Terms</TabsTrigger>
             <TabsTrigger value="legal">Legal Language</TabsTrigger>
@@ -409,13 +496,27 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
                             .from('order-graphics')
                             .getPublicUrl(fileName);
 
-                          setLocalConfig({
+                          const newConfig = {
                             ...localConfig,
                             orderFormGraphic: {
                               url: publicUrl,
                               file: file
                             }
-                          });
+                          };
+                          
+                          setLocalConfig(newConfig);
+                          
+                          // Auto-save to database
+                          try {
+                            await supabase
+                              .from('company_settings')
+                              .upsert({ 
+                                order_form_graphic_url: publicUrl,
+                                updated_at: new Date().toISOString()
+                              }, { onConflict: 'id' });
+                          } catch (dbError) {
+                            console.error('Failed to save graphic URL to database:', dbError);
+                          }
                         } catch (error) {
                           console.error('Upload error:', error);
                           alert('Failed to upload image. Please try again.');
@@ -448,9 +549,9 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
           </TabsContent>
         </Tabs>
         
-        <Button onClick={handleSave} className="w-full mt-6">
+        <Button onClick={handleSave} className="w-full mt-6" disabled={isLoading}>
           <Save className="h-4 w-4 mr-2" />
-          Save Configuration
+          {isLoading ? 'Loading...' : 'Save Configuration'}
         </Button>
       </CardContent>
     </Card>
