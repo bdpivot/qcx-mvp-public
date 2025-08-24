@@ -224,6 +224,7 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
   // Fetch products from Supabase
   const fetchProducts = async () => {
     try {
+      console.log('ProductPricingManager: Fetching products...');
       const { data, error } = await supabase
         .from('products')
         .select(`
@@ -234,18 +235,24 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
           category_id,
           is_active,
           new_quote_format,
-          product_categories!inner(name)
+          product_categories(name)
         `)
         .eq('is_active', true)
         .order('name');
 
-      if (error) throw error;
+      console.log('ProductPricingManager: Query result:', { data, error, count: data?.length });
 
+      if (error) {
+        console.error('ProductPricingManager: Database error:', error);
+        throw error;
+      }
+
+      // Handle case where products don't have categories
       const formattedProducts: ProductPricing[] = data?.map(product => ({
         id: product.id,
         productName: product.name,
-        category: product.product_categories.name,
-        categoryId: product.category_id,
+        category: product.product_categories?.name || 'Uncategorized',
+        categoryId: product.category_id || '',
         ourCost: Number(product.unit_cost || 0),
         customerPrice: Number(product.unit_price || 0),
         margin: calculateMargin(Number(product.unit_cost || 0), Number(product.unit_price || 0)),
@@ -253,13 +260,15 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
         newQuoteFormat: product.new_quote_format
       })) || [];
 
+      console.log('ProductPricingManager: Formatted products:', formattedProducts.length);
       setProducts(formattedProducts);
 
       // Extract unique quote formats
       const uniqueFormats = [...new Set(formattedProducts.map(p => p.newQuoteFormat).filter(Boolean))];
+      console.log('ProductPricingManager: Quote formats:', uniqueFormats);
       setQuoteFormats(uniqueFormats);
     } catch (error) {
-      console.error('Failed to fetch products:', error);
+      console.error('ProductPricingManager: Failed to fetch products:', error);
       toast({
         title: "Load Failed",
         description: "Failed to load products from database.",

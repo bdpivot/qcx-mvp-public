@@ -18,27 +18,46 @@ function CompanyLogo() {
   useEffect(() => {
     async function fetchLogo() {
       try {
-        const { data: companySettings } = await supabase
+        console.log('CompanyLogo: Fetching company logo...');
+        const { data: companySettings, error } = await supabase
           .from('company_settings')
           .select('company_logo_url')
           .single();
         
+        if (error) {
+          console.error('CompanyLogo: Database error:', error);
+          setLogoError(true);
+          return;
+        }
+        
         if (companySettings?.company_logo_url) {
-          // Handle both regular URLs and base64 data URLs
           const logoUrl = companySettings.company_logo_url;
+          console.log('CompanyLogo: Raw logo URL length:', logoUrl.length);
+          console.log('CompanyLogo: Logo URL starts with:', logoUrl.substring(0, 50));
+          
           if (logoUrl.startsWith('data:image/')) {
-            // It's a base64 data URL, use it directly
+            // Check if base64 string is complete
+            const base64Part = logoUrl.split(',')[1];
+            if (!base64Part || base64Part.length < 100) {
+              console.error('CompanyLogo: Base64 data appears incomplete or corrupted');
+              setLogoError(true);
+              return;
+            }
+            console.log('CompanyLogo: Using base64 data URL');
             setLogoUrl(logoUrl);
           } else if (logoUrl.startsWith('http')) {
-            // It's a regular URL
+            console.log('CompanyLogo: Using external URL');
             setLogoUrl(logoUrl);
           } else {
-            // Fallback to building URL if it's just a path
+            console.log('CompanyLogo: Using relative path');
             setLogoUrl(`/images/${logoUrl}`);
           }
+        } else {
+          console.log('CompanyLogo: No logo URL found in settings');
+          setLogoError(true);
         }
       } catch (error) {
-        console.error('Failed to fetch company logo:', error);
+        console.error('CompanyLogo: Failed to fetch company logo:', error);
         setLogoError(true);
       }
     }
@@ -89,6 +108,17 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    // Fix encoding issues - replace ï¿½ characters and similar UTF-8 issues
+    .replace(/ï¿½/g, '')
+    .replace(/â€™/g, "'")
+    .replace(/â€œ/g, '"')
+    .replace(/â€/g, '"')
+    .replace(/â€¢/g, '•')
+    .replace(/â€"/, '–')
+    .replace(/â€"/, '—')
+    // Remove any remaining control characters or encoding artifacts
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, '')
+    .replace(/\uFFFD/g, '')
     .replace(/\n\s*\n/g, '\n\n')
     .trim();
 
