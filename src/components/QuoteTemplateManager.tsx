@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
-import { Plus, Edit, Trash2, Package, Users, Building } from 'lucide-react';
+import { Plus, Edit, Trash2, Package, Filter } from 'lucide-react';
 
 interface QuoteTemplate {
   id: string;
@@ -30,14 +30,17 @@ interface Product {
   unit_price: number;
   unit_cost: number;
   description: string;
+  new_quote_format: string | null;
 }
 
 export function QuoteTemplateManager() {
   const [templates, setTemplates] = useState<QuoteTemplate[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<QuoteTemplate | null>(null);
+  const [quoteFormatFilter, setQuoteFormatFilter] = useState<string>('');
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -90,10 +93,11 @@ export function QuoteTemplateManager() {
           unit_cost,
           description,
           category_id,
+          new_quote_format,
           product_categories(name)
         `)
         .eq('is_active', true)
-        .order('name');
+        .order('new_quote_format', { nullsFirst: false });
 
       if (error) throw error;
       
@@ -103,6 +107,10 @@ export function QuoteTemplateManager() {
       })) || [];
       
       setProducts(formattedProducts);
+
+      // Extract unique quote formats for filtering
+      const uniqueFormats = [...new Set(formattedProducts.map(p => p.new_quote_format).filter(Boolean))];
+      setQuoteFormats(uniqueFormats);
     } catch (error) {
       console.error('Failed to fetch products:', error);
       toast({
@@ -112,6 +120,11 @@ export function QuoteTemplateManager() {
       });
     }
   };
+
+  // Filter products based on selected quote format
+  const filteredProducts = quoteFormatFilter 
+    ? products.filter(p => p.new_quote_format === quoteFormatFilter)
+    : products;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,7 +214,7 @@ export function QuoteTemplateManager() {
         title: "Success",
         description: "Quote template deleted successfully",
       });
-
+      
       fetchTemplates();
     } catch (error) {
       toast({
@@ -213,36 +226,32 @@ export function QuoteTemplateManager() {
   };
 
   const addTemplateItem = () => {
-    setFormData(prev => ({
-      ...prev,
+    setFormData({
+      ...formData,
       template_items: [
-        ...prev.template_items,
+        ...formData.template_items,
         {
+          product_id: '',
+          product_name: '',
           category: '',
-          productName: '',
+          new_quote_format: '',
           quantity: 1,
-          unitPrice: 0,
-          unitCost: 0,
-          description: ''
+          unit_price: 0,
+          unit_cost: 0
         }
       ]
-    }));
+    });
   };
 
   const updateTemplateItem = (index: number, field: string, value: any) => {
-    setFormData(prev => ({
-      ...prev,
-      template_items: prev.template_items.map((item, i) => 
-        i === index ? { ...item, [field]: value } : item
-      )
-    }));
+    const updatedItems = [...formData.template_items];
+    updatedItems[index] = { ...updatedItems[index], [field]: value };
+    setFormData({ ...formData, template_items: updatedItems });
   };
 
   const removeTemplateItem = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      template_items: prev.template_items.filter((_, i) => i !== index)
-    }));
+    const updatedItems = formData.template_items.filter((_, i) => i !== index);
+    setFormData({ ...formData, template_items: updatedItems });
   };
 
   const resetForm = () => {
@@ -260,290 +269,323 @@ export function QuoteTemplateManager() {
       },
       template_items: []
     });
-    setEditingTemplate(null);
     setIsCreating(false);
+    setEditingTemplate(null);
   };
 
   const loadProductData = (index: number, productId: string) => {
     const product = products.find(p => p.id === productId);
     if (product) {
-      updateTemplateItem(index, 'productName', product.name);
+      updateTemplateItem(index, 'product_id', product.id);
+      updateTemplateItem(index, 'product_name', product.name);
       updateTemplateItem(index, 'category', product.category_name);
-      updateTemplateItem(index, 'unitPrice', product.unit_price);
-      updateTemplateItem(index, 'unitCost', product.unit_cost);
-      updateTemplateItem(index, 'description', product.description);
+      updateTemplateItem(index, 'new_quote_format', product.new_quote_format || '');
+      updateTemplateItem(index, 'unit_price', product.unit_price);
+      updateTemplateItem(index, 'unit_cost', product.unit_cost);
     }
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <div className="p-6 text-center">Loading templates...</div>;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-2xl font-bold">Quote Templates</h2>
-          <p className="text-muted-foreground">Manage quote templates with pre-configured products and settings</p>
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Package className="h-5 w-5" />
+          Quote Template Manager
+        </CardTitle>
+        <CardDescription>
+          Create and manage reusable quote templates with predefined products and settings.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Product Filter */}
+        <div className="flex gap-4">
+          <div className="flex-1">
+            <Label htmlFor="quote-format-filter">Filter Products by Quote Format</Label>
+            <Select
+              value={quoteFormatFilter}
+              onValueChange={setQuoteFormatFilter}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Quote Formats" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Quote Formats</SelectItem>
+                {quoteFormats.map((format) => (
+                  <SelectItem key={format} value={format}>
+                    {format}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <Button onClick={() => setIsCreating(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Create Template
-        </Button>
-      </div>
 
-      {isCreating && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{editingTemplate ? 'Edit Template' : 'Create New Template'}</CardTitle>
-            <CardDescription>
-              {editingTemplate ? 'Update the template details and items' : 'Set up a new quote template with default values and products'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+        {isCreating ? (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="name">Template Name</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="e.g., Small Business Package"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="category">Category</Label>
+                <Select
+                  value={formData.category}
+                  onValueChange={(value) => setFormData({ ...formData, category: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="general">General</SelectItem>
+                    <SelectItem value="small-business">Small Business</SelectItem>
+                    <SelectItem value="enterprise">Enterprise</SelectItem>
+                    <SelectItem value="managed-services">Managed Services</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="description">Description</Label>
+              <Textarea
+                id="description"
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="Template description..."
+              />
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="is_active"
+                checked={formData.is_active}
+                onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+              />
+              <Label htmlFor="is_active">Active Template</Label>
+            </div>
+
+            {/* Default Values */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold">Default Values</h3>
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                 <div>
-                  <Label htmlFor="name">Template Name</Label>
+                  <Label htmlFor="users">Users</Label>
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                    required
+                    id="users"
+                    type="number"
+                    value={formData.default_values.users}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      default_values: { ...formData.default_values, users: parseInt(e.target.value) || 0 }
+                    })}
                   />
                 </div>
                 <div>
-                  <Label htmlFor="category">Category</Label>
-                  <Select value={formData.category} onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="general">General</SelectItem>
-                      <SelectItem value="small-business">Small Business</SelectItem>
-                      <SelectItem value="enterprise">Enterprise</SelectItem>
-                      <SelectItem value="managed-services">Managed Services</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="mailboxes">Mailboxes</Label>
+                  <Input
+                    id="mailboxes"
+                    type="number"
+                    value={formData.default_values.mailboxes}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      default_values: { ...formData.default_values, mailboxes: parseInt(e.target.value) || 0 }
+                    })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="devices">Devices</Label>
+                  <Input
+                    id="devices"
+                    type="number"
+                    value={formData.default_values.devices}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      default_values: { ...formData.default_values, devices: parseInt(e.target.value) || 0 }
+                    })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="sites">Sites</Label>
+                  <Input
+                    id="sites"
+                    type="number"
+                    value={formData.default_values.sites}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      default_values: { ...formData.default_values, sites: parseInt(e.target.value) || 0 }
+                    })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="lightUserPercent">Light User %</Label>
+                  <Input
+                    id="lightUserPercent"
+                    type="number"
+                    value={formData.default_values.lightUserPercent}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      default_values: { ...formData.default_values, lightUserPercent: parseInt(e.target.value) || 0 }
+                    })}
+                  />
                 </div>
               </div>
+            </div>
 
-              <div>
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  value={formData.description}
-                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
-                  rows={2}
-                />
+            {/* Template Items */}
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="text-lg font-semibold">Template Items</h3>
+                <Button type="button" onClick={addTemplateItem} size="sm">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Item
+                </Button>
               </div>
 
-              <div className="flex items-center space-x-2">
-                <Switch
-                  id="is_active"
-                  checked={formData.is_active}
-                  onCheckedChange={(checked) => setFormData(prev => ({ ...prev, is_active: checked }))}
-                />
-                <Label htmlFor="is_active">Active</Label>
-              </div>
-
-              <div>
-                <Label className="text-base font-medium">Default Values</Label>
-                <div className="grid grid-cols-3 gap-4 mt-2">
-                  <div>
-                    <Label htmlFor="users">Users</Label>
-                    <Input
-                      id="users"
-                      type="number"
-                      value={formData.default_values.users}
-                      onChange={(e) => setFormData(prev => ({
-                        ...prev,
-                        default_values: { ...prev.default_values, users: parseInt(e.target.value) || 0 }
-                      }))}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="devices">Devices</Label>
-                    <Input
-                      id="devices"
-                      type="number"
-                      value={formData.default_values.devices}
-                      onChange={(e) => setFormData(prev => ({
-                        ...prev,
-                        default_values: { ...prev.default_values, devices: parseInt(e.target.value) || 0 }
-                      }))}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="sites">Sites</Label>
-                    <Input
-                      id="sites"
-                      type="number"
-                      value={formData.default_values.sites}
-                      onChange={(e) => setFormData(prev => ({
-                        ...prev,
-                        default_values: { ...prev.default_values, sites: parseInt(e.target.value) || 0 }
-                      }))}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between items-center mb-2">
-                  <Label className="text-base font-medium">Template Items</Label>
-                  <Button type="button" variant="outline" size="sm" onClick={addTemplateItem}>
-                    <Plus className="h-4 w-4 mr-1" />
-                    Add Item
-                  </Button>
-                </div>
-                
-                {formData.template_items.map((item, index) => (
-                  <Card key={index} className="p-4 mb-2">
-                    <div className="grid grid-cols-12 gap-2 items-end">
-                      <div className="col-span-3">
-                        <Label>Product</Label>
-                        <Select onValueChange={(value) => loadProductData(index, value)}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select product" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {products.map(product => (
-                              <SelectItem key={product.id} value={product.id}>
-                                {product.category_name} - {product.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="col-span-2">
-                        <Label>Product Name</Label>
-                        <Input
-                          value={item.productName}
-                          onChange={(e) => updateTemplateItem(index, 'productName', e.target.value)}
-                          placeholder="Product name"
-                        />
-                      </div>
-                      <div className="col-span-1">
-                        <Label>Qty</Label>
-                        <Input
-                          type="number"
-                          value={item.quantity}
-                          onChange={(e) => updateTemplateItem(index, 'quantity', parseInt(e.target.value) || 0)}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <Label>Unit Price</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={item.unitPrice}
-                          onChange={(e) => updateTemplateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)}
-                        />
-                      </div>
-                      <div className="col-span-2">
-                        <Label>Unit Cost</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={item.unitCost}
-                          onChange={(e) => updateTemplateItem(index, 'unitCost', parseFloat(e.target.value) || 0)}
-                        />
-                      </div>
-                      <div className="col-span-1">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => removeTemplateItem(index)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+              {formData.template_items.map((item, index) => (
+                <Card key={index} className="p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div className="md:col-span-2">
+                      <Label>Product</Label>
+                      <Select
+                        value={item.product_id}
+                        onValueChange={(value) => loadProductData(index, value)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select product" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {filteredProducts.map((product) => (
+                            <SelectItem key={product.id} value={product.id}>
+                              <div className="flex flex-col">
+                                <span>{product.name}</span>
+                                <Badge variant="outline" className="text-xs">
+                                  {product.new_quote_format || 'No Format'}
+                                </Badge>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </Card>
-                ))}
-              </div>
+                    <div>
+                      <Label>Quantity</Label>
+                      <Input
+                        type="number"
+                        value={item.quantity}
+                        onChange={(e) => updateTemplateItem(index, 'quantity', parseInt(e.target.value) || 1)}
+                        min="1"
+                      />
+                    </div>
+                    <div>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => removeTemplateItem(index)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  {item.product_id && (
+                    <div className="mt-2 text-sm text-muted-foreground">
+                      <Badge variant="secondary" className="mr-2">{item.new_quote_format || 'No Format'}</Badge>
+                      <Badge variant="outline">{item.category}</Badge>
+                    </div>
+                  )}
+                </Card>
+              ))}
+            </div>
 
-              <div className="flex justify-end space-x-2">
-                <Button type="button" variant="outline" onClick={resetForm}>
-                  Cancel
-                </Button>
-                <Button type="submit">
-                  {editingTemplate ? 'Update Template' : 'Create Template'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="grid gap-4">
-        {templates.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center py-10">
-              <Package className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">No templates found</h3>
-              <p className="text-muted-foreground text-center mb-4">
-                Create your first quote template to streamline your quoting process
-              </p>
+            <div className="flex gap-2">
+              <Button type="submit">
+                {editingTemplate ? 'Update Template' : 'Create Template'}
+              </Button>
+              <Button type="button" variant="outline" onClick={resetForm}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="text-lg font-semibold">Existing Templates</h3>
               <Button onClick={() => setIsCreating(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 Create Template
               </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          templates.map((template) => (
-            <Card key={template.id}>
-              <CardHeader>
-                <div className="flex justify-between items-start">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      {template.name}
-                      {!template.is_active && <Badge variant="secondary">Inactive</Badge>}
-                    </CardTitle>
-                    <CardDescription>{template.description}</CardDescription>
-                  </div>
-                  <div className="flex space-x-2">
-                    <Button variant="outline" size="sm" onClick={() => handleEdit(template)}>
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button variant="destructive" size="sm" onClick={() => handleDelete(template.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-4">
-                    <Badge variant="outline">{template.category}</Badge>
-                    <span className="text-sm text-muted-foreground">
-                      {template.template_items.length} items
-                    </span>
-                  </div>
-                  
-                  {template.default_values && Object.keys(template.default_values).length > 0 && (
-                    <div className="flex gap-4 text-sm">
-                      {template.default_values.users && (
-                        <span><Users className="h-4 w-4 inline mr-1" />{template.default_values.users} users</span>
-                      )}
-                      {template.default_values.devices && (
-                        <span><Building className="h-4 w-4 inline mr-1" />{template.default_values.devices} devices</span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))
+            </div>
+
+            {templates.length === 0 ? (
+              <Card>
+                <CardContent className="pt-6 text-center">
+                  <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">No Templates Found</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Create your first quote template to standardize your pricing and product offerings.
+                  </p>
+                  <Button onClick={() => setIsCreating(true)}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    Create First Template
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4">
+                {templates.map((template) => (
+                  <Card key={template.id}>
+                    <CardContent className="pt-6">
+                      <div className="flex justify-between items-start">
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-semibold">{template.name}</h4>
+                            <Badge variant={template.is_active ? "default" : "secondary"}>
+                              {template.is_active ? "Active" : "Inactive"}
+                            </Badge>
+                            <Badge variant="outline">{template.category}</Badge>
+                          </div>
+                          <p className="text-muted-foreground">{template.description}</p>
+                          <div className="text-sm text-muted-foreground">
+                            {template.template_items?.length || 0} items • 
+                            Created {new Date(template.created_at).toLocaleDateString()}
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleEdit(template)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleDelete(template.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

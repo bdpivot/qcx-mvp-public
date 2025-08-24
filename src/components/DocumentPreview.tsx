@@ -13,53 +13,62 @@ interface DocumentPreviewProps {
 // Company Logo Component
 function CompanyLogo() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  
+  const [logoError, setLogoError] = useState(false);
+
   useEffect(() => {
-    const fetchCompanySettings = async () => {
+    async function fetchLogo() {
       try {
-        const { data } = await supabase
+        const { data: companySettings } = await supabase
           .from('company_settings')
           .select('company_logo_url')
-          .limit(1)
-          .maybeSingle();
+          .single();
         
-        if (data?.company_logo_url) {
-          setLogoUrl(data.company_logo_url);
+        if (companySettings?.company_logo_url) {
+          // Handle both regular URLs and base64 data URLs
+          const logoUrl = companySettings.company_logo_url;
+          if (logoUrl.startsWith('data:image/')) {
+            // It's a base64 data URL, use it directly
+            setLogoUrl(logoUrl);
+          } else if (logoUrl.startsWith('http')) {
+            // It's a regular URL
+            setLogoUrl(logoUrl);
+          } else {
+            // Fallback to building URL if it's just a path
+            setLogoUrl(`/images/${logoUrl}`);
+          }
         }
       } catch (error) {
-        console.error('Error fetching company logo:', error);
+        console.error('Failed to fetch company logo:', error);
+        setLogoError(true);
       }
-    };
-    
-    fetchCompanySettings();
+    }
+
+    fetchLogo();
   }, []);
 
-  if (logoUrl) {
+  if (logoError || !logoUrl) {
     return (
-      <img 
-        src={logoUrl} 
-        alt="Company Logo" 
-        className="w-16 h-16 object-contain rounded-lg"
-        onError={(e) => {
-          // Fallback to default icon if image fails to load
-          const target = e.currentTarget as HTMLImageElement;
-          target.style.display = 'none';
-          const fallback = target.nextElementSibling as HTMLElement;
-          if (fallback) fallback.style.display = 'flex';
-        }}
-      />
+      <div className="w-16 h-16 bg-gradient-to-br from-primary to-primary-glow rounded-lg flex items-center justify-center shadow-md">
+        <div className="text-primary-foreground font-bold text-sm">
+          <div className="text-center">
+            <div className="text-xs">COOP</div>
+            <div className="text-xs">SYS</div>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
-    <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg flex items-center justify-center shadow-md">
-      <div className="text-white font-bold text-sm">
-        <div className="text-center">
-          <div className="text-xs">COOP</div>
-          <div className="text-xs">SYS</div>
-        </div>
-      </div>
-    </div>
+    <img 
+      src={logoUrl}
+      alt="Company Logo"
+      className="w-16 h-16 object-contain rounded-lg"
+      onError={() => {
+        console.error('Logo failed to load:', logoUrl);
+        setLogoError(true);
+      }}
+    />
   );
 }
 
@@ -97,7 +106,7 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
   // Render ORDER FORM structure
   const renderOrderFormContent = () => {
     return (
-      <div className="space-y-6" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
+      <div className="space-y-6 document-preview" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
         {/* Header text */}
         <p className="text-xs leading-relaxed text-slate-600" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
           This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the "Agreement." All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions.
