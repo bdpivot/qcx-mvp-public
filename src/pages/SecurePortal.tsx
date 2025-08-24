@@ -9,6 +9,7 @@ import { DocumentViewer } from '@/components/DocumentViewer';
 import { Loader2, Download, FileText, Calendar, User, Building, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import DOMPurify from 'dompurify';
+import { DocumentPreview } from '@/components/DocumentPreview';
 
 interface NDAData {
   id: string;

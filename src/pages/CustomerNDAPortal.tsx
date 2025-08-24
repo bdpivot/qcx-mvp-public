@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { FileSignature, Download, ExternalLink, CheckCircle, Eye } from "lucide-react";
+import { FileText, Download, ExternalLink, CheckCircle, Eye } from "lucide-react";
+import { DocumentPreview } from "@/components/DocumentPreview";
 
 export default function CustomerNDAPortal() {
   const { token } = useParams<{ token: string }>();
@@ -169,7 +170,7 @@ export default function CustomerNDAPortal() {
       <div className="min-h-screen flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardContent className="p-12 text-center">
-            <FileSignature className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+            <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-semibold mb-2">Access Denied</h3>
             <p className="text-muted-foreground">
               {error || "The requested NDA could not be found or you don't have permission to access it."}
@@ -187,7 +188,7 @@ export default function CustomerNDAPortal() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="h-8 w-8 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center">
-                <FileSignature className="h-4 w-4 text-primary-foreground" />
+                <FileText className="h-4 w-4 text-primary-foreground" />
               </div>
               <div>
                 <h1 className="text-xl font-bold">Non-Disclosure Agreement</h1>
@@ -315,12 +316,13 @@ export default function CustomerNDAPortal() {
                   Please review the terms of this agreement carefully
                 </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="prose prose-sm max-w-none">
-                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">
-                    {nda.content}
-                  </pre>
-                </div>
+              <CardContent className="p-0">
+                <DocumentPreview 
+                  title="Non-Disclosure Agreement"
+                  content={nda.content}
+                  filename={`NDA-${nda.client_name}`}
+                  type="nda"
+                />
               </CardContent>
             </Card>
           </div>

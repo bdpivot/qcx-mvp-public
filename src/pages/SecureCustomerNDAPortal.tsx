@@ -6,8 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { FileSignature, Download, ExternalLink, Clock, User, Building, CheckCircle2, AlertCircle, Eye } from "lucide-react";
+import { FileText, Download, ExternalLink, Clock, User, Building, CheckCircle2, AlertCircle, Eye, FileSignature } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { DocumentPreview } from "@/components/DocumentPreview";
 
 interface NDAData {
   id: string;

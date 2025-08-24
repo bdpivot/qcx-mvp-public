@@ -258,7 +258,7 @@ export default function AdminDashboard() {
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start h-12 border-info/20 hover:bg-info/5">
-              <Link to="/nda-list">
+              <Link to="/nda/list">
                 <FileText className="mr-3 h-5 w-5" />
                 View All NDAs
               </Link>
