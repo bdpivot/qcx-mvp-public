@@ -166,6 +166,8 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
 
 // Helper function to extract products section from content
 function extractProductsSection(textContent) {
+  console.log('Extracting products from content:', textContent.substring(0, 500))
+  
   // For Order Forms, try to extract structured product data
   try {
     // Look for JSON-like data in the content or structured table data
@@ -173,51 +175,78 @@ function extractProductsSection(textContent) {
     let inProductsSection = false
     let productsText = []
     
+    // Add standard header
+    productsText.push('Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below:\n')
+    
     // Check if this is an Order Form with table structure
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]
+      const line = lines[i].trim()
       
-      if (line.includes('Product/Service') && line.includes('Quantity')) {
+      if (line.includes('Product/Service') || line.includes('Service Description') || line.includes('Description')) {
         // Found structured table - extract table data
         inProductsSection = true
-        
-        // Add header
-        productsText.push('Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below:\n')
+        console.log('Found products table at line:', i, line)
         
         // Skip header row and look for data rows
-        for (let j = i + 1; j < lines.length && j < i + 20; j++) {
-          const dataLine = lines[j]
-          if (dataLine.includes('TERM') || dataLine.includes('Total Project Value')) {
+        for (let j = i + 1; j < lines.length && j < i + 30; j++) {
+          const dataLine = lines[j].trim()
+          if (dataLine.includes('TERM') || dataLine.includes('Total Project Value') || dataLine.includes('Total:')) {
             break
           }
-          if (dataLine.trim() && !dataLine.includes('Product/Service') && !dataLine.includes('Quantity') && !dataLine.includes('Unit') && !dataLine.includes('<tr>') && !dataLine.includes('<td>')) {
+          if (dataLine && 
+              !dataLine.includes('Product/Service') && 
+              !dataLine.includes('Quantity') && 
+              !dataLine.includes('Unit') && 
+              !dataLine.includes('Price') &&
+              !dataLine.includes('Description') &&
+              dataLine.length > 3) {
             // Clean up the line and add it as a product entry
-            const cleanLine = dataLine.replace(/<[^>]*>/g, '').trim()
-            if (cleanLine && cleanLine.length > 3) {
+            const cleanLine = dataLine
+              .replace(/^\$[\d,]+\.?\d*/, '') // Remove price at start
+              .replace(/\$[\d,]+\.?\d*$/, '') // Remove price at end
+              .replace(/\s+\d+\s*$/, '') // Remove quantity at end
+              .replace(/^\d+\s+/, '') // Remove quantity at start
+              .trim()
+            
+            if (cleanLine && cleanLine.length > 5 && !cleanLine.match(/^[\d\s\$,\.]+$/)) {
               productsText.push(`• ${cleanLine}`)
+              console.log('Added product:', cleanLine)
             }
           }
         }
         break
-      } else if (line.includes('PRODUCTS AND SERVICES') || line.includes('Product') || line.includes('Service')) {
+      } else if ((line.includes('Product') || line.includes('Service')) && !line.includes('PRODUCTS AND SERVICES')) {
         inProductsSection = true
-        if (!line.includes('PRODUCTS AND SERVICES')) {
-          const cleanLine = line.replace(/<[^>]*>/g, '').trim()
-          if (cleanLine && cleanLine.length > 3) {
-            productsText.push(`• ${cleanLine}`)
-          }
+        const cleanLine = line.replace(/^\$[\d,]+\.?\d*/, '').replace(/\$[\d,]+\.?\d*$/, '').trim()
+        if (cleanLine && cleanLine.length > 5) {
+          productsText.push(`• ${cleanLine}`)
+          console.log('Added product from line:', cleanLine)
         }
       } else if (inProductsSection && (line.includes('TERM') || line.includes('Total'))) {
         break
-      } else if (inProductsSection) {
-        const cleanLine = line.replace(/<[^>]*>/g, '').trim()
-        if (cleanLine && cleanLine.length > 3 && !cleanLine.includes('table') && !cleanLine.includes('thead') && !cleanLine.includes('tbody')) {
+      } else if (inProductsSection && line.length > 5) {
+        const cleanLine = line
+          .replace(/^\$[\d,]+\.?\d*/, '') // Remove price at start
+          .replace(/\$[\d,]+\.?\d*$/, '') // Remove price at end
+          .replace(/\s+\d+\s*$/, '') // Remove quantity at end
+          .replace(/^\d+\s+/, '') // Remove quantity at start
+          .trim()
+        
+        if (cleanLine && 
+            cleanLine.length > 5 && 
+            !cleanLine.match(/^[\d\s\$,\.]+$/) &&
+            !cleanLine.includes('table') && 
+            !cleanLine.includes('thead') && 
+            !cleanLine.includes('tbody')) {
           productsText.push(`• ${cleanLine}`)
+          console.log('Added product from section:', cleanLine)
         }
       }
     }
     
-    return productsText.length > 1 ? productsText.join('\n') : "Products and services will be listed here based on the quote details."
+    const result = productsText.length > 1 ? productsText.join('\n') : "Products and services will be listed here based on the quote details."
+    console.log('Final products section:', result)
+    return result
     
   } catch (error) {
     console.error('Error extracting products:', error)
@@ -306,6 +335,21 @@ serve(async (req) => {
       .replace(/&gt;/g, '>')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
+      // Fix encoding issues - comprehensive cleanup
+      .replace(/ï¿½/g, '')
+      .replace(/â€™/g, "'")
+      .replace(/â€œ/g, '"')
+      .replace(/â€/g, '"')
+      .replace(/â€¢/g, '•')
+      .replace(/â€"/g, '–')
+      .replace(/â€"/g, '—')
+      .replace(/Â/g, '')
+      .replace(/â„¢/g, '™')
+      .replace(/Â®/g, '®')
+      .replace(/Â©/g, '©')
+      // Remove any remaining control characters or encoding artifacts
+      .replace(/[\u0000-\u001F\u007F-\u009F]/g, '')
+      .replace(/\uFFFD/g, '')
       .replace(/\n\s*\n/g, '\n\n')    // Clean up multiple line breaks
       .trim()
 
@@ -319,13 +363,13 @@ serve(async (req) => {
     doc.setFillColor(248, 250, 252) // Light gray background
     doc.rect(0, 0, pageWidth, 40, 'F')
     
-    // Logo placeholder (left side) - will be replaced with actual logo
-    doc.setFillColor(59, 130, 246) // Blue background for logo
-    doc.rect(margin, 10, 20, 20, 'F')
-    doc.setTextColor(255, 255, 255)
-    doc.setFontSize(10)
+    // Company Logo Area - Use company name instead of placeholder
+    doc.setFillColor(248, 250, 252) // Light background
+    doc.rect(margin, 10, 60, 20, 'F')
+    doc.setTextColor(59, 130, 246) // Blue text
+    doc.setFontSize(12)
     doc.setFont('times', 'bold')
-    doc.text('LOGO', margin + 10, 22, { align: 'center' })
+    doc.text('COOPERATIVE SYSTEMS', margin + 2, 22)
     
     // Company header (right side) - Calibri 10pt equivalent
     doc.setTextColor(71, 85, 105) // Slate gray
