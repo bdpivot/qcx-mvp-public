@@ -171,6 +171,11 @@ serve(async (req) => {
       : `attachment; filename="${safeFilename}.pdf"`;
 
     // Log download event
+    const supabaseServiceClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    );
+    
     logSecurityEvent(supabaseServiceClient, 'nda_download', {
       nda_id: ndaId,
       client_identifier: clientId,
@@ -178,11 +183,11 @@ serve(async (req) => {
       inline_view: inline
     }, req);
 
-    // Return HTML document that can be printed as PDF
+    // Return PDF content
     return new Response(pdfContent, {
       headers: {
         ...corsHeaders,
-        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Type': 'application/pdf',
         'Content-Disposition': contentDisposition,
       },
     });
@@ -341,26 +346,4 @@ This is a text version. For full formatting, please contact support.
     
     return new TextEncoder().encode(fallbackContent);
   }
-}
-          <br>
-          <div class="signature-line"></div>
-          <p>Date</p>
-        </div>
-      </div>
-      
-      <div class="no-print" style="margin-top: 40px; padding: 20px; background: #f0f0f0; border: 1px solid #ccc;">
-        <p><strong>Note:</strong> This is an HTML version of the NDA. To save as PDF:</p>
-        <ul>
-          <li>Press Ctrl+P (or Cmd+P on Mac)</li>
-          <li>Select "Save as PDF" as destination</li>
-          <li>Click Save</li>
-        </ul>
-      </div>
-    </body>
-    </html>
-  `;
-
-  // Return HTML as bytes - browsers can handle this for PDF conversion
-  const encoder = new TextEncoder();
-  return encoder.encode(htmlDocument);
 }
