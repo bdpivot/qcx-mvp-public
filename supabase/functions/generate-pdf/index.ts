@@ -2,8 +2,8 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 
 // Helper function to render ORDER FORM structure
 function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, margin, pageHeight) {
-  // ORDER FORM header text
-  doc.setFont('helvetica', 'normal')
+  // ORDER FORM header text - Calibri 10pt equivalent
+  doc.setFont('times', 'normal')
   doc.setFontSize(10)
   const headerText = "This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the \"Agreement.\" All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions."
   const headerLines = doc.splitTextToSize(headerText, contentWidth)
@@ -11,15 +11,15 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
   yPosition += (headerLines.length * lineHeight) + 8
   
   // PRODUCTS AND SERVICES section
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
+  doc.setFont('times', 'bold')
+  doc.setFontSize(10) // Changed to 10pt
   doc.text('PRODUCTS AND SERVICES', margin, yPosition)
   yPosition += 8
   
   // Extract and display products/services from content
   const productSection = extractProductsSection(textContent)
   if (productSection) {
-    doc.setFont('helvetica', 'normal')
+    doc.setFont('times', 'normal')
     doc.setFontSize(10)
     const productLines = doc.splitTextToSize(productSection, contentWidth)
     doc.text(productLines, margin, yPosition)
@@ -33,12 +33,12 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
   }
   
   // TERM section
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
+  doc.setFont('times', 'bold')
+  doc.setFontSize(10) // Changed to 10pt
   doc.text('2. TERM', margin, yPosition)
   yPosition += 8
   
-  doc.setFont('helvetica', 'normal')
+  doc.setFont('times', 'normal')
   doc.setFontSize(10)
   
   // Extract contract term from content or default to 3 years
@@ -80,12 +80,12 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
   }
   
   // CLIENT INFORMATION section
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
+  doc.setFont('times', 'bold')
+  doc.setFontSize(10) // Changed to 10pt
   doc.text('3. CLIENT INFORMATION', margin, yPosition)
   yPosition += 8
   
-  doc.setFont('helvetica', 'normal')
+  doc.setFont('times', 'normal')
   doc.setFontSize(10)
   const clientInfo = extractClientInfo(textContent)
   const clientText = `Cooperative Systems shall send all notices under the Agreement to Client at: ${clientInfo.address}\n\nCooperative Systems shall send all invoices under the Agreement to Client at: ${clientInfo.billing}`
@@ -99,12 +99,12 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
     yPosition = margin
   }
   
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(12)
+  doc.setFont('times', 'bold')
+  doc.setFontSize(10) // Changed to 10pt
   doc.text('4. ADDITIONAL TERMS AND CONDITIONS', margin, yPosition)
   yPosition += 8
   
-  doc.setFont('helvetica', 'normal')
+  doc.setFont('times', 'normal')
   doc.setFontSize(10)
   
   // Section (a)
@@ -131,13 +131,13 @@ function renderOrderForm(doc, textContent, yPosition, contentWidth, lineHeight, 
     yPosition = margin
   }
   
-  doc.setFont('helvetica', 'bold')
+  doc.setFont('times', 'bold')
   doc.setFontSize(10)
   doc.text('COOPERATIVE SYSTEMS MANAGED SERVICES AGREEMENT PAGE 2', margin, yPosition)
   yPosition += 10
   
   // Signature blocks
-  doc.setFont('helvetica', 'normal')
+  doc.setFont('times', 'normal')
   doc.setFontSize(10)
   
   // Cooperative Systems signature
@@ -319,23 +319,23 @@ serve(async (req) => {
     doc.setFillColor(248, 250, 252) // Light gray background
     doc.rect(0, 0, pageWidth, 40, 'F')
     
-    // Logo placeholder (left side)
+    // Logo placeholder (left side) - will be replaced with actual logo
     doc.setFillColor(59, 130, 246) // Blue background for logo
     doc.rect(margin, 10, 20, 20, 'F')
     doc.setTextColor(255, 255, 255)
     doc.setFontSize(10)
-    doc.setFont('helvetica', 'bold')
+    doc.setFont('times', 'bold')
     doc.text('LOGO', margin + 10, 22, { align: 'center' })
     
-    // Company header (right side)
+    // Company header (right side) - Calibri 10pt equivalent
     doc.setTextColor(71, 85, 105) // Slate gray
-    doc.setFontSize(14)
-    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10) // Changed to 10pt for consistency
+    doc.setFont('times', 'bold')
     const companyName = isOrderForm ? 'COOPERATIVE SYSTEMS' : isNDA ? 'CONFIDENTIAL DOCUMENT' : isQuote ? 'PRICE QUOTATION' : 'BUSINESS DOCUMENT'
     doc.text(companyName, pageWidth - margin, 20, { align: 'right' })
     
     doc.setFontSize(10)
-    doc.setFont('helvetica', 'normal')
+    doc.setFont('times', 'normal')
     const currentDate = new Date().toLocaleDateString('en-US', { 
       year: 'numeric', 
       month: 'long', 

@@ -1,4 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 interface DocumentPreviewProps {
   title: string;
@@ -6,6 +8,59 @@ interface DocumentPreviewProps {
   filename?: string;
   type?: 'nda' | 'quote' | 'document' | 'order_form';
   quoteData?: any; // For ORDER FORM integration
+}
+
+// Company Logo Component
+function CompanyLogo() {
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  
+  useEffect(() => {
+    const fetchCompanySettings = async () => {
+      try {
+        const { data } = await supabase
+          .from('company_settings')
+          .select('company_logo_url')
+          .limit(1)
+          .maybeSingle();
+        
+        if (data?.company_logo_url) {
+          setLogoUrl(data.company_logo_url);
+        }
+      } catch (error) {
+        console.error('Error fetching company logo:', error);
+      }
+    };
+    
+    fetchCompanySettings();
+  }, []);
+
+  if (logoUrl) {
+    return (
+      <img 
+        src={logoUrl} 
+        alt="Company Logo" 
+        className="w-16 h-16 object-contain rounded-lg"
+        onError={(e) => {
+          // Fallback to default icon if image fails to load
+          const target = e.currentTarget as HTMLImageElement;
+          target.style.display = 'none';
+          const fallback = target.nextElementSibling as HTMLElement;
+          if (fallback) fallback.style.display = 'flex';
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg flex items-center justify-center shadow-md">
+      <div className="text-white font-bold text-sm">
+        <div className="text-center">
+          <div className="text-xs">COOP</div>
+          <div className="text-xs">SYS</div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function DocumentPreview({ title, content, filename, type = 'document', quoteData }: DocumentPreviewProps) {
@@ -42,34 +97,34 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
   // Render ORDER FORM structure
   const renderOrderFormContent = () => {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
         {/* Header text */}
-        <p className="text-xs leading-relaxed text-slate-600">
+        <p className="text-xs leading-relaxed text-slate-600" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
           This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the "Agreement." All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions.
         </p>
 
         {/* PRODUCTS AND SERVICES */}
         <div className="space-y-4">
-          <h2 className="font-bold text-sm uppercase tracking-wide text-slate-800">PRODUCTS AND SERVICES</h2>
+          <h2 className="font-bold text-sm uppercase tracking-wide text-slate-800" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>PRODUCTS AND SERVICES</h2>
           {quoteData && quoteData.items && quoteData.items.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-xs text-slate-600 mb-3">
+              <p className="text-xs text-slate-600 mb-3" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
                 Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below.
               </p>
               <table className="w-full text-xs border-collapse border border-slate-300">
                 <thead>
                   <tr className="bg-slate-100">
-                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold">Product/Service</th>
-                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold">Quantity</th>
-                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold">Unit</th>
+                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>Product/Service</th>
+                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>Quantity</th>
+                    <th className="border border-slate-300 px-2 py-1 text-left font-semibold" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>Unit</th>
                   </tr>
                 </thead>
                 <tbody>
                   {quoteData.items.map((item: any, index: number) => (
                     <tr key={index} className={index % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                      <td className="border border-slate-300 px-2 py-1">{item.productName || item.name}</td>
-                      <td className="border border-slate-300 px-2 py-1 text-center">{item.quantity}</td>
-                      <td className="border border-slate-300 px-2 py-1">{item.unit || item.category}</td>
+                      <td className="border border-slate-300 px-2 py-1" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>{item.productName || item.name}</td>
+                      <td className="border border-slate-300 px-2 py-1 text-center" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>{item.quantity}</td>
+                      <td className="border border-slate-300 px-2 py-1" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>{item.unit || item.category}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -77,7 +132,7 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
             </div>
           ) : (
             <div className="bg-slate-50 p-4 rounded">
-              <p className="text-xs text-slate-600">Products and services will be listed here based on the quote details.</p>
+              <p className="text-xs text-slate-600" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>Products and services will be listed here based on the quote details.</p>
             </div>
           )}
         </div>
@@ -199,28 +254,21 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
         <div className="flex justify-between items-start">
           <div className="flex items-center gap-4">
             {/* Company Logo */}
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg flex items-center justify-center shadow-md">
-              <div className="text-white font-bold text-sm">
-                <div className="text-center">
-                  <div className="text-xs">COOP</div>
-                  <div className="text-xs">SYS</div>
-                </div>
-              </div>
-            </div>
+            <CompanyLogo />
             <div>
-              <h1 className="text-xl font-bold text-slate-800">{title}</h1>
-              <p className="text-sm text-slate-600">Cooperative Systems, LLC</p>
+              <h1 className="text-xl font-bold text-slate-800" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '20px' }}>{title}</h1>
+              <p className="text-sm text-slate-600" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>Cooperative Systems, LLC</p>
             </div>
           </div>
           <div className="text-right text-slate-600">
-            <div className="font-semibold text-sm">{getDocumentTypeLabel()}</div>
-            <div className="text-xs">Generated: {currentDate}</div>
+            <div className="font-semibold text-sm" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>{getDocumentTypeLabel()}</div>
+            <div className="text-xs" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>Generated: {currentDate}</div>
           </div>
         </div>
       </div>
 
       {/* Document Content */}
-      <div className="p-8">
+      <div className="p-8" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
         {type === 'order_form' ? (
           renderOrderFormContent()
         ) : (
@@ -233,11 +281,11 @@ export function DocumentPreview({ title, content, filename, type = 'document', q
               return (
                 <div key={index} className={`${isHeader ? 'mb-4 mt-6' : 'mb-3'}`}>
                   {isHeader ? (
-                    <h3 className="font-bold text-base text-slate-800 uppercase tracking-wide">
+                    <h3 className="font-bold text-base text-slate-800 uppercase tracking-wide" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '12pt' }}>
                       {paragraph}
                     </h3>
                   ) : (
-                    <p className="text-sm text-slate-700 leading-relaxed">
+                    <p className="text-sm text-slate-700 leading-relaxed" style={{ fontFamily: 'Calibri, Arial, sans-serif', fontSize: '10pt' }}>
                       {paragraph}
                     </p>
                   )}

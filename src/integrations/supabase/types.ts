@@ -85,40 +85,73 @@ export type Database = {
       }
       company_settings: {
         Row: {
+          business_hours: string | null
           company_logo_url: string | null
           company_name: string
           created_at: string
+          default_contract_terms: string | null
+          default_payment_terms: string | null
+          footer_text: string | null
           general_email: string
           id: string
+          letter_head_text: string | null
           phone_number: string
           physical_address: string
+          primary_color: string | null
           rep_name: string
           rep_title: string
+          secondary_color: string | null
+          signature_required: boolean | null
+          social_media_links: Json | null
+          tax_rate: number | null
           updated_at: string
+          website_url: string | null
         }
         Insert: {
+          business_hours?: string | null
           company_logo_url?: string | null
           company_name?: string
           created_at?: string
+          default_contract_terms?: string | null
+          default_payment_terms?: string | null
+          footer_text?: string | null
           general_email?: string
           id?: string
+          letter_head_text?: string | null
           phone_number?: string
           physical_address?: string
+          primary_color?: string | null
           rep_name?: string
           rep_title?: string
+          secondary_color?: string | null
+          signature_required?: boolean | null
+          social_media_links?: Json | null
+          tax_rate?: number | null
           updated_at?: string
+          website_url?: string | null
         }
         Update: {
+          business_hours?: string | null
           company_logo_url?: string | null
           company_name?: string
           created_at?: string
+          default_contract_terms?: string | null
+          default_payment_terms?: string | null
+          footer_text?: string | null
           general_email?: string
           id?: string
+          letter_head_text?: string | null
           phone_number?: string
           physical_address?: string
+          primary_color?: string | null
           rep_name?: string
           rep_title?: string
+          secondary_color?: string | null
+          signature_required?: boolean | null
+          social_media_links?: Json | null
+          tax_rate?: number | null
           updated_at?: string
+          website_url?: string | null
         }
         Relationships: []
       }
