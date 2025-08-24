@@ -60,27 +60,44 @@ export default function SecurePortal() {
     try {
       setLoading(true);
       setError(null);
+      console.log('SecurePortal: Fetching NDA data for token:', token);
 
-      // Fetch NDA and validate token via Edge Function
-      const { data, error } = await supabase.functions.invoke('nda-portal-data', {
-        body: { token }
+      // Call the nda-portal-data Edge Function directly via fetch
+      const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/nda-portal-data`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhja2Jwemdra2Jqb3V0Z3Z0cGpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI2OTMwNzEsImV4cCI6MjA2ODI2OTA3MX0.SwcbshHgrFYulWOWA923DC1fyYX_gUiPrMintYW15Ac'
+        },
+        body: JSON.stringify({ token })
       });
 
-      if (error) throw error;
-
-      if (!data || !(data as any).nda || !(data as any).token) {
-        setError("Invalid or expired access token");
-        return;
+      console.log('SecurePortal: Response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('SecurePortal: Error response:', errorText);
+        throw new Error(`Failed to load NDA: ${errorText}`);
       }
 
-      const payload = data as any;
-      setTokenData(payload.token);
-      setNda(payload.nda);
+      const data = await response.json();
+      console.log('SecurePortal: Response data:', data);
 
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      if (!data?.nda || !data?.token) {
+        throw new Error("Invalid or expired access token");
+      }
+
+      setNda(data.nda);
+      setTokenData(data.token);
+      console.log('SecurePortal: Successfully loaded NDA data');
     } catch (error: any) {
-      console.error('Error fetching NDA:', error);
-      setError("Failed to load NDA details");
-      toast.error("Failed to load NDA details");
+      console.error('SecurePortal: Error fetching NDA:', error);
+      setError(error.message || "Failed to load NDA details");
+      toast.error(error.message || "Failed to load NDA details");
     } finally {
       setLoading(false);
     }
