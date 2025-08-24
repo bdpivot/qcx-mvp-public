@@ -13,6 +13,7 @@ import { ManagedServicesWizard } from "./components/ManagedServicesWizard";
 import { BrandingCustomizer } from "./components/BrandingCustomizer";
 import { AdminPanel } from "./components/AdminPanel";
 import AdminDashboard from "./pages/AdminDashboard";
+import ManagerDashboard from "@/pages/ManagerDashboard";
 import RepDashboard from "./pages/RepDashboard";
 import CustomerDashboard from "./pages/CustomerDashboard";
 import NotFound from "./pages/NotFound";
@@ -61,6 +62,11 @@ const App = () => (
               <Route path="/dashboard/customer" element={
                 <ProtectedRoute requiredRole="customer">
                   <CustomerDashboard />
+                </ProtectedRoute>
+              } />
+              <Route path="/dashboard/manager" element={
+                <ProtectedRoute requiredRole="manager">
+                  <ManagerDashboard />
                 </ProtectedRoute>
               } />
               

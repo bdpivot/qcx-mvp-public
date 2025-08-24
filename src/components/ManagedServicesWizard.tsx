@@ -95,6 +95,14 @@ export const ManagedServicesWizard: React.FC = () => {
     },
     wizardSettings: {
       showDiscoveryFields: false
+    },
+    approvalSettings: {
+      enabled: true,
+      threshold: 5000
+    },
+    orderFormGraphic: {
+      url: '',
+      file: null
     }
   });
 

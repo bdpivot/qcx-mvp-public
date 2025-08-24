@@ -36,7 +36,7 @@ interface NavigationItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   description?: string;
-  roles?: ('admin' | 'rep' | 'customer')[];
+  roles?: ('admin' | 'rep' | 'customer' | 'manager')[];
 }
 
 const navigationItems: NavigationItem[] = [

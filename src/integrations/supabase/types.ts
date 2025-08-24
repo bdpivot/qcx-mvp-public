@@ -85,16 +85,19 @@ export type Database = {
       }
       company_settings: {
         Row: {
+          approval_threshold: number | null
           business_hours: string | null
           company_logo_url: string | null
           company_name: string
           created_at: string
           default_contract_terms: string | null
           default_payment_terms: string | null
+          enable_approval_workflow: boolean | null
           footer_text: string | null
           general_email: string
           id: string
           letter_head_text: string | null
+          order_form_graphic_url: string | null
           phone_number: string
           physical_address: string
           primary_color: string | null
@@ -108,16 +111,19 @@ export type Database = {
           website_url: string | null
         }
         Insert: {
+          approval_threshold?: number | null
           business_hours?: string | null
           company_logo_url?: string | null
           company_name?: string
           created_at?: string
           default_contract_terms?: string | null
           default_payment_terms?: string | null
+          enable_approval_workflow?: boolean | null
           footer_text?: string | null
           general_email?: string
           id?: string
           letter_head_text?: string | null
+          order_form_graphic_url?: string | null
           phone_number?: string
           physical_address?: string
           primary_color?: string | null
@@ -131,16 +137,19 @@ export type Database = {
           website_url?: string | null
         }
         Update: {
+          approval_threshold?: number | null
           business_hours?: string | null
           company_logo_url?: string | null
           company_name?: string
           created_at?: string
           default_contract_terms?: string | null
           default_payment_terms?: string | null
+          enable_approval_workflow?: boolean | null
           footer_text?: string | null
           general_email?: string
           id?: string
           letter_head_text?: string | null
+          order_form_graphic_url?: string | null
           phone_number?: string
           physical_address?: string
           primary_color?: string | null
@@ -601,6 +610,11 @@ export type Database = {
       }
       quotes: {
         Row: {
+          approval_notes: string | null
+          approval_required: boolean | null
+          approval_status: string | null
+          approved_at: string | null
+          approved_by: string | null
           company_name: string
           contact_email: string
           contact_name: string
@@ -618,6 +632,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          approval_notes?: string | null
+          approval_required?: boolean | null
+          approval_status?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
           company_name: string
           contact_email: string
           contact_name: string
@@ -635,6 +654,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          approval_notes?: string | null
+          approval_required?: boolean | null
+          approval_status?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
           company_name?: string
           contact_email?: string
           contact_name?: string
@@ -652,6 +676,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "quotes_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "quotes_customer_id_fkey"
             columns: ["customer_id"]

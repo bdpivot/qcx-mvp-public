@@ -5,8 +5,8 @@ import { auditLogger } from '@/lib/auditLogger';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  requiredRole?: 'admin' | 'rep' | 'customer';
-  allowedRoles?: ('admin' | 'rep' | 'customer')[];
+  requiredRole?: 'admin' | 'rep' | 'customer' | 'manager';
+  allowedRoles?: ('admin' | 'rep' | 'customer' | 'manager')[];
 }
 
 export function ProtectedRoute({ 

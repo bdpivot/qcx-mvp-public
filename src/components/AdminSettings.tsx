@@ -7,8 +7,9 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Settings, Save, Percent, FileText, Signature, Calendar } from 'lucide-react';
+import { Settings, Save, Percent, FileText, Signature, Calendar, Upload, Image, Shield, DollarSign } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 
 export interface AdminConfig {
   taxRate: number;
@@ -26,6 +27,14 @@ export interface AdminConfig {
   };
   wizardSettings: {
     showDiscoveryFields: boolean;
+  };
+  approvalSettings: {
+    enabled: boolean;
+    threshold: number;
+  };
+  orderFormGraphic: {
+    url: string;
+    file: File | null;
   };
 }
 
@@ -45,6 +54,14 @@ const defaultConfig: AdminConfig = {
   },
   wizardSettings: {
     showDiscoveryFields: false
+  },
+  approvalSettings: {
+    enabled: true,
+    threshold: 5000
+  },
+  orderFormGraphic: {
+    url: '',
+    file: null
   }
 };
 
@@ -87,12 +104,14 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="tax" className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-7">
             <TabsTrigger value="tax">Tax & Billing</TabsTrigger>
             <TabsTrigger value="contract">Contract Terms</TabsTrigger>
             <TabsTrigger value="legal">Legal Language</TabsTrigger>
             <TabsTrigger value="signature">E-Signature</TabsTrigger>
             <TabsTrigger value="wizard">Wizard</TabsTrigger>
+            <TabsTrigger value="approval">Approvals</TabsTrigger>
+            <TabsTrigger value="graphics">Graphics</TabsTrigger>
           </TabsList>
           
           <TabsContent value="tax" className="space-y-4">
@@ -292,6 +311,140 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
             <p className="text-sm text-muted-foreground">
               When enabled, the wizard will show "Current IT Setup" and "Pain Points" fields for gathering additional discovery information.
             </p>
+          </TabsContent>
+
+          <TabsContent value="approval" className="space-y-4">
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="approval-enabled"
+                checked={localConfig.approvalSettings.enabled}
+                onCheckedChange={(checked) => setLocalConfig({
+                  ...localConfig,
+                  approvalSettings: {
+                    ...localConfig.approvalSettings,
+                    enabled: checked
+                  }
+                })}
+              />
+              <Label htmlFor="approval-enabled" className="flex items-center gap-2">
+                <Shield className="h-4 w-4" />
+                Enable Manager Approval Workflow
+              </Label>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              When enabled, quotes above the threshold will require manager approval before they can be sent to customers.
+            </p>
+
+            {localConfig.approvalSettings.enabled && (
+              <div>
+                <Label htmlFor="approval-threshold" className="flex items-center gap-2">
+                  <DollarSign className="h-4 w-4" />
+                  Approval Threshold ($)
+                </Label>
+                <Input
+                  id="approval-threshold"
+                  type="number"
+                  min="0"
+                  step="100"
+                  value={localConfig.approvalSettings.threshold}
+                  onChange={(e) => setLocalConfig({
+                    ...localConfig,
+                    approvalSettings: {
+                      ...localConfig.approvalSettings,
+                      threshold: Number(e.target.value)
+                    }
+                  })}
+                  className="mt-2"
+                />
+                <p className="text-sm text-muted-foreground mt-1">
+                  Quotes with a total amount above this threshold will require manager approval
+                </p>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="graphics" className="space-y-4">
+            <div>
+              <Label className="flex items-center gap-2">
+                <Image className="h-4 w-4" />
+                Order Form Graphic
+              </Label>
+              <p className="text-sm text-muted-foreground mb-4">
+                Upload a graphic that will be displayed on order forms and PDFs (recommended: 400x200px or similar)
+              </p>
+              
+              {localConfig.orderFormGraphic.url && (
+                <div className="mb-4">
+                  <img 
+                    src={localConfig.orderFormGraphic.url} 
+                    alt="Order form graphic" 
+                    className="max-w-md h-auto border rounded"
+                  />
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'image/*';
+                    input.onchange = async (e) => {
+                      const file = (e.target as HTMLInputElement).files?.[0];
+                      if (file) {
+                        try {
+                          // Upload to Supabase storage
+                          const fileExt = file.name.split('.').pop();
+                          const fileName = `order-form-graphic-${Date.now()}.${fileExt}`;
+                          
+                          const { data, error } = await supabase.storage
+                            .from('order-graphics')
+                            .upload(fileName, file);
+
+                          if (error) throw error;
+
+                          const { data: { publicUrl } } = supabase.storage
+                            .from('order-graphics')
+                            .getPublicUrl(fileName);
+
+                          setLocalConfig({
+                            ...localConfig,
+                            orderFormGraphic: {
+                              url: publicUrl,
+                              file: file
+                            }
+                          });
+                        } catch (error) {
+                          console.error('Upload error:', error);
+                          alert('Failed to upload image. Please try again.');
+                        }
+                      }
+                    };
+                    input.click();
+                  }}
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Graphic
+                </Button>
+                {localConfig.orderFormGraphic.url && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setLocalConfig({
+                      ...localConfig,
+                      orderFormGraphic: {
+                        url: '',
+                        file: null
+                      }
+                    })}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
         
