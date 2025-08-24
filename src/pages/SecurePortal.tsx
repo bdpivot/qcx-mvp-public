@@ -13,13 +13,18 @@ import { DocumentPreview } from '@/components/DocumentPreview';
 
 interface NDAData {
   id: string;
-  
   client_company: string;
   content: string;
   status: string;
+  esign_status: string;
+  esign_url: string;
+  signed_at: string;
   created_at: string;
-  esign_url?: string;
-  profiles?: {
+  expires_at: string;
+  legal_templates: {
+    name: string;
+  };
+  profiles: {
     full_name: string;
     company_name: string;
   };
@@ -27,37 +32,71 @@ interface NDAData {
 
 interface TokenData {
   id: string;
+  nda_id: string;
   token: string;
   expires_at: string;
   access_count: number;
-  ndas: NDAData;
 }
 
 export default function SecurePortal() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [loading, setLoading] = useState(true);
+  const [nda, setNda] = useState<NDAData | null>(null);
   const [tokenData, setTokenData] = useState<TokenData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showDocumentViewer, setShowDocumentViewer] = useState(false);
 
   useEffect(() => {
     if (token) {
-      const url = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/secure-customer-nda-portal?token=${encodeURIComponent(token)}`;
-      // Redirect to secure Edge Function portal (no direct DB access from frontend)
-      window.location.replace(url);
+      fetchNDAByToken();
     } else {
       setError('No access token provided');
       setLoading(false);
     }
   }, [token]);
 
+  const fetchNDAByToken = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+
+      // Fetch NDA and validate token via Edge Function
+      const { data, error } = await supabase.functions.invoke('nda-portal-data', {
+        body: { token }
+      });
+
+      if (error) throw error;
+
+      if (!data || !(data as any).nda || !(data as any).token) {
+        setError("Invalid or expired access token");
+        return;
+      }
+
+      const payload = data as any;
+      setTokenData(payload.token);
+      setNda(payload.nda);
+
+    } catch (error: any) {
+      console.error('Error fetching NDA:', error);
+      setError("Failed to load NDA details");
+      toast.error("Failed to load NDA details");
+    } finally {
+      setLoading(false);
+    }
+  };
+
 
   const handleDownloadPDF = async () => {
-    if (!tokenData?.ndas) return;
+    if (!nda) return;
 
     try {
-      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${tokenData.ndas.id}&token=${token}`;
+      if (nda.status !== 'signed' || nda.esign_status !== 'signed') {
+        toast.error("The NDA must be signed before downloading the PDF.");
+        return;
+      }
+
+      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}&token=${token}`;
       
       const response = await fetch(downloadUrl);
       if (!response.ok) {
@@ -68,7 +107,7 @@ export default function SecurePortal() {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `NDA_${tokenData.ndas.client_company || 'Document'}_${new Date().toISOString().split('T')[0]}.pdf`;
+      link.download = `NDA_${nda.client_company || 'Document'}_${new Date().toISOString().split('T')[0]}.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -82,10 +121,10 @@ export default function SecurePortal() {
   };
 
   const handlePreviewPDF = async () => {
-    if (!tokenData?.ndas) return;
+    if (!nda) return;
 
     try {
-      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${tokenData.ndas.id}&token=${token}&inline=true`;
+      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}&token=${token}&inline=true`;
       
       const response = await fetch(downloadUrl);
       if (!response.ok) {
@@ -104,8 +143,8 @@ export default function SecurePortal() {
   };
 
   const handleSignDocument = () => {
-    if (tokenData?.ndas?.esign_url) {
-      window.open(tokenData.ndas.esign_url, '_blank', 'noopener,noreferrer');
+    if (nda?.esign_url) {
+      window.open(nda.esign_url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -131,7 +170,7 @@ export default function SecurePortal() {
     );
   }
 
-  if (error || !tokenData) {
+  if (error || !nda) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
@@ -146,7 +185,7 @@ export default function SecurePortal() {
     );
   }
 
-  const nda = tokenData.ndas;
+  const isTokenExpiring = tokenData && new Date(tokenData.expires_at) < new Date(Date.now() + 24 * 60 * 60 * 1000);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
@@ -167,6 +206,15 @@ export default function SecurePortal() {
           <Alert className="mb-6 border-green-200 bg-green-50">
             <AlertDescription className="text-green-800">
               ✅ This document has been successfully signed and is now legally binding.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Token Expiring Warning */}
+        {isTokenExpiring && (
+          <Alert className="mb-6 border-yellow-200 bg-yellow-50">
+            <AlertDescription className="text-yellow-800">
+              ⚠️ This secure link will expire soon. Please complete any necessary actions.
             </AlertDescription>
           </Alert>
         )}
@@ -253,10 +301,12 @@ export default function SecurePortal() {
                   <p className="mt-1">{new Date(nda.created_at).toLocaleDateString()}</p>
                 </div>
 
-                <div>
-                  <label className="text-sm font-medium text-gray-500">Access Expires</label>
-                  <p className="mt-1 text-sm">{new Date(tokenData.expires_at).toLocaleString()}</p>
-                </div>
+                {tokenData && (
+                  <div>
+                    <label className="text-sm font-medium text-gray-500">Access Expires</label>
+                    <p className="mt-1 text-sm">{new Date(tokenData.expires_at).toLocaleString()}</p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
