@@ -75,7 +75,7 @@ const navigationItems: NavigationItem[] = [
   },
 ];
 
-const adminItems: NavigationItem[] = [
+const userMenuItems: NavigationItem[] = [
   {
     title: 'Admin Panel',
     href: '/admin',
@@ -84,25 +84,25 @@ const adminItems: NavigationItem[] = [
     roles: ['admin'],
   },
   {
-    title: 'Legal Templates',
-    href: '/admin/templates',
-    icon: BookOpen,
-    description: 'Manage document templates',
-    roles: ['admin', 'manager'],
-  },
-  {
-    title: 'Quote Templates',
-    href: '/admin/quote-templates',
-    icon: Calculator,
-    description: 'Manage quote templates',
-    roles: ['admin', 'manager'],
-  },
-  {
     title: 'User Management',
     href: '/admin/users',
     icon: Users,
     description: 'Manage user accounts',
     roles: ['admin'],
+  },
+  {
+    title: 'Security Audit Logs',
+    href: '/admin/security-audit',
+    icon: Shield,
+    description: 'View security logs',
+    roles: ['admin'],
+  },
+  {
+    title: 'Legal Templates',
+    href: '/admin/templates',
+    icon: BookOpen,
+    description: 'Manage document templates',
+    roles: ['admin', 'manager'],
   },
 ];
 
@@ -124,7 +124,7 @@ export function Navigation() {
   };
 
   const filteredNavItems = navigationItems.filter(canAccess);
-  const filteredAdminItems = adminItems.filter(canAccess);
+  const filteredUserMenuItems = userMenuItems.filter(canAccess);
 
   const getUserInitials = () => {
     if (profile?.full_name) {
@@ -190,44 +190,6 @@ export function Navigation() {
               </NavigationMenuItem>
             ))}
 
-            {/* Admin Menu */}
-            {filteredAdminItems.length > 0 && (
-              <NavigationMenuItem>
-                <NavigationMenuTrigger className={cn(
-                  filteredAdminItems.some(item => isActive(item.href)) && "bg-accent text-accent-foreground"
-                )}>
-                  <Shield className="mr-2 h-4 w-4" />
-                  Admin
-                </NavigationMenuTrigger>
-                <NavigationMenuContent>
-                  <ul className="grid w-[400px] gap-3 p-4 md:w-[500px] md:grid-cols-2 lg:w-[600px]">
-                    {filteredAdminItems.map((item) => (
-                      <li key={item.href}>
-                        <NavigationMenuLink asChild>
-                          <Link
-                            to={item.href}
-                            className={cn(
-                              "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-                              isActive(item.href) && "bg-accent text-accent-foreground"
-                            )}
-                          >
-                            <div className="flex items-center space-x-2">
-                              <item.icon className="h-4 w-4" />
-                              <div className="text-sm font-medium leading-none">
-                                {item.title}
-                              </div>
-                            </div>
-                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-                              {item.description}
-                            </p>
-                          </Link>
-                        </NavigationMenuLink>
-                      </li>
-                    ))}
-                  </ul>
-                </NavigationMenuContent>
-              </NavigationMenuItem>
-            )}
           </NavigationMenuList>
         </NavigationMenu>
 
@@ -249,10 +211,10 @@ export function Navigation() {
                   </Link>
                 </DropdownMenuItem>
               ))}
-              {filteredAdminItems.length > 0 && (
+              {filteredUserMenuItems.length > 0 && (
                 <>
                   <DropdownMenuSeparator />
-                  {filteredAdminItems.map((item) => (
+                  {filteredUserMenuItems.map((item) => (
                     <DropdownMenuItem key={item.href} asChild>
                       <Link to={item.href} className="flex items-center">
                         <item.icon className="mr-2 h-4 w-4" />
@@ -293,6 +255,19 @@ export function Navigation() {
                 </div>
               </div>
               <DropdownMenuSeparator />
+              {filteredUserMenuItems.length > 0 && (
+                <>
+                  {filteredUserMenuItems.map((item) => (
+                    <DropdownMenuItem key={item.href} asChild>
+                      <Link to={item.href} className="flex items-center">
+                        <item.icon className="mr-2 h-4 w-4" />
+                        {item.title}
+                      </Link>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                </>
+              )}
               <DropdownMenuItem onClick={signOut}>
                 <LogOut className="mr-2 h-4 w-4" />
                 Sign out

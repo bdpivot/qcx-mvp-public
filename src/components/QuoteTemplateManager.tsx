@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -34,6 +35,7 @@ interface Product {
 }
 
 export function QuoteTemplateManager() {
+  const { profile } = useAuth();
   const [templates, setTemplates] = useState<QuoteTemplate[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
@@ -67,6 +69,16 @@ export function QuoteTemplateManager() {
     try {
       setError(null);
       console.log('Fetching quote templates...');
+      console.log('Current user profile:', profile);
+      
+      // First check if user has access
+      if (!profile) {
+        throw new Error('No user profile found - please sign in');
+      }
+      
+      if (!profile.role || !['admin', 'manager'].includes(profile.role)) {
+        throw new Error(`Access denied. Current role: ${profile.role}. Required: admin or manager`);
+      }
       
       const { data, error } = await supabase
         .from('quote_templates')
@@ -75,6 +87,12 @@ export function QuoteTemplateManager() {
 
       if (error) {
         console.error('Quote templates fetch error:', error);
+        console.error('Error details:', {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
         throw error;
       }
       
