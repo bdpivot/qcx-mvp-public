@@ -219,6 +219,14 @@ const Index = () => {
                       View All Quotes
                     </Link>
                   </Button>
+                  {(isRep || isAdmin) && (
+                    <Button asChild variant="ghost" className="w-full justify-start">
+                      <Link to="/admin/quote-templates">
+                        <Calculator className="h-4 w-4 mr-2" />
+                        Edit Quick Templates
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -281,35 +289,6 @@ const Index = () => {
               </CardContent>
             </Card>
 
-            {(isRep || isAdmin) && (
-              <Card className="border-2 hover:border-primary/20 transition-colors">
-                <CardHeader>
-                  <div className="h-12 w-12 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center mb-4">
-                    <Calculator className="h-6 w-6 text-primary-foreground" />
-                  </div>
-                  <CardTitle>Quick Templates</CardTitle>
-                  <CardDescription>
-                    Pre-configured quote templates for faster proposals
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <Button asChild variant="outline" className="w-full justify-start">
-                      <Link to="/admin/quote-templates">
-                        <Calculator className="h-4 w-4 mr-2" />
-                        Quote Templates
-                      </Link>
-                    </Button>
-                    <Button asChild variant="ghost" className="w-full justify-start">
-                      <Link to="/quotes">
-                        <Plus className="h-4 w-4 mr-2" />
-                        Create from Template
-                      </Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
 
             {isAdmin && (
               <Card className="border-2 hover:border-primary/20 transition-colors">
