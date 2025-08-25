@@ -497,7 +497,7 @@ const QuoteCalculator: React.FC = () => {
   const [products, setProducts] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const { toast } = useToast();
-  const { isAdmin } = useAuth();
+  const { isAdmin, isManager } = useAuth();
 
   // Initialize Signwell API when config changes
   useEffect(() => {
