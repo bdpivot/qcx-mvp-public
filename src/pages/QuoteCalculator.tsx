@@ -1608,7 +1608,7 @@ const QuoteCalculator: React.FC = () => {
         )}
         
         {/* Template Manager Panel */}
-        {showTemplateManager && isAdmin && (
+        {showTemplateManager && (isAdmin || isManager) && (
           <div className="mt-6">
             <QuoteTemplateManager />
           </div>

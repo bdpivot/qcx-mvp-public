@@ -88,7 +88,7 @@ const adminItems: NavigationItem[] = [
     href: '/admin/templates',
     icon: BookOpen,
     description: 'Manage document templates',
-    roles: ['admin'],
+    roles: ['admin', 'manager'],
   },
   {
     title: 'User Management',

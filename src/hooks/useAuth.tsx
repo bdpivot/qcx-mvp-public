@@ -21,6 +21,7 @@ interface AuthContextType {
   isAdmin: boolean;
   isRep: boolean;
   isCustomer: boolean;
+  isManager: boolean;
   signOut: () => Promise<void>;
 }
 
@@ -215,18 +216,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAdmin = profile?.role === 'admin';
   const isRep = profile?.role === 'rep';
   const isCustomer = profile?.role === 'customer';
+  const isManager = profile?.role === 'manager';
 
   return (
     <AuthContext.Provider
       value={{
-        user,
-        session,
-        profile,
-        loading,
-        isAdmin,
-        isRep,
-        isCustomer,
-        signOut,
+    user,
+    session,
+    profile,
+    loading,
+    isAdmin,
+    isRep,
+    isCustomer,
+    isManager,
+    signOut,
       }}
     >
       {children}
