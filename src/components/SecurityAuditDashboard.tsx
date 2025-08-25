@@ -31,7 +31,7 @@ interface SecurityStats {
 }
 
 export function SecurityAuditDashboard() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, profile, loading: authLoading } = useAuth();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [stats, setStats] = useState<SecurityStats>({
     totalEvents: 0,
@@ -40,16 +40,23 @@ export function SecurityAuditDashboard() {
     unauthorizedAccess: 0
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [eventTypeFilter, setEventTypeFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<string>('7d');
 
   useEffect(() => {
-    if (isAdmin) {
+    console.log('SecurityAuditDashboard useEffect triggered');
+    console.log('AuthLoading:', authLoading, 'IsAdmin:', isAdmin, 'Profile:', profile);
+    
+    if (!authLoading && isAdmin) {
       fetchAuditLogs();
       fetchStats();
+    } else if (!authLoading && !isAdmin) {
+      console.log('User is not admin, access denied');
+      setError('Access denied. Admin privileges required.');
     }
-  }, [isAdmin, eventTypeFilter, dateFilter]);
+  }, [authLoading, isAdmin, eventTypeFilter, dateFilter]);
 
   const fetchAuditLogs = async () => {
     try {

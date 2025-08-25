@@ -38,6 +38,7 @@ export function QuoteTemplateManager() {
   const [products, setProducts] = useState<Product[]>([]);
   const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<QuoteTemplate | null>(null);
   const [quoteFormatFilter, setQuoteFormatFilter] = useState<string>('');
@@ -64,17 +65,28 @@ export function QuoteTemplateManager() {
 
   const fetchTemplates = async () => {
     try {
+      setError(null);
+      console.log('Fetching quote templates...');
+      
       const { data, error } = await supabase
         .from('quote_templates')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Quote templates fetch error:', error);
+        throw error;
+      }
+      
+      console.log('Quote templates fetched successfully:', data?.length || 0, 'templates');
       setTemplates((data || []) as QuoteTemplate[]);
     } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch quote templates';
+      console.error('fetchTemplates error:', error);
+      setError(errorMessage);
       toast({
         title: "Error",
-        description: "Failed to fetch quote templates",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
@@ -286,7 +298,27 @@ export function QuoteTemplateManager() {
   };
 
   if (loading) {
-    return <div className="p-6 text-center">Loading templates...</div>;
+    return (
+      <div className="p-6 text-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+        <p>Loading templates...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 text-center">
+        <div className="text-destructive mb-4">
+          <Package className="h-16 w-16 mx-auto mb-2 opacity-50" />
+          <h3 className="text-lg font-semibold">Error Loading Templates</h3>
+          <p className="text-sm text-muted-foreground">{error}</p>
+        </div>
+        <Button onClick={() => { setError(null); fetchTemplates(); }}>
+          Try Again
+        </Button>
+      </div>
+    );
   }
 
   return (

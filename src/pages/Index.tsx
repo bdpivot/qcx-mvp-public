@@ -168,7 +168,7 @@ const Index = () => {
         {(isRep || isAdmin) && (
           <section className="mb-8">
             <h2 className="text-2xl font-bold mb-4">Quick Actions</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <Button asChild className="h-20 flex-col gap-2">
                 <Link to="/quotes">
                   <Calculator className="h-6 w-6" />
@@ -184,13 +184,7 @@ const Index = () => {
               <Button asChild variant="outline" className="h-20 flex-col gap-2">
                 <Link to="/managed-services">
                   <Settings className="h-6 w-6" />
-                  MSP Wizard
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="h-20 flex-col gap-2">
-                <Link to="/calendar">
-                  <Calendar className="h-6 w-6" />
-                  Schedule Meeting
+                  Service Builder
                 </Link>
               </Button>
             </div>
@@ -270,11 +264,11 @@ const Index = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-2">
+                  <div className="space-y-2">
                     <Button asChild variant="outline" className="w-full justify-start">
                       <Link to="/managed-services">
                         <Plus className="h-4 w-4 mr-2" />
-                        MSP Wizard
+                        Service Builder
                       </Link>
                     </Button>
                   <Button asChild variant="ghost" className="w-full justify-start">
