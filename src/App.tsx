@@ -24,6 +24,8 @@ import CustomerNDAPortal from "./pages/CustomerNDAPortal";
 import SecurePortal from "./pages/SecurePortal";
 import HelpDocumentation from "./pages/HelpDocumentation";
 import LegalTemplates from "./pages/LegalTemplates";
+import LegalAgreements from "./pages/LegalAgreements";
+import QuoteTemplates from "./pages/QuoteTemplates";
 import UserManagement from "./pages/UserManagement";
 import SecurityAuditLogs from "./pages/SecurityAuditLogs";
 import AdminPricing from "./pages/AdminPricing";
@@ -93,12 +95,13 @@ const App = () => (
               } />
               
               {/* Legal Document Routes */}
-              <Route path="/nda" element={<Navigate to="/nda/list" replace />} />
-              <Route path="/nda/list" element={
+              <Route path="/legal-agreements" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
-                  <NDAList />
+                  <LegalAgreements />
                 </ProtectedRoute>
               } />
+              <Route path="/nda" element={<Navigate to="/legal-agreements" replace />} />
+              <Route path="/nda/list" element={<Navigate to="/legal-agreements" replace />} />
               <Route path="/nda/new" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <NewNDA />
@@ -136,8 +139,13 @@ const App = () => (
                 </ProtectedRoute>
               } />
               <Route path="/admin/templates" element={
-                <ProtectedRoute requiredRole="admin">
+                <ProtectedRoute allowedRoles={['admin', 'manager']}>
                   <LegalTemplates />
+                </ProtectedRoute>
+              } />
+              <Route path="/admin/quote-templates" element={
+                <ProtectedRoute allowedRoles={['admin', 'manager']}>
+                  <QuoteTemplates />
                 </ProtectedRoute>
               } />
               <Route path="/admin/pricing" element={

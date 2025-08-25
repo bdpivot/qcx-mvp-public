@@ -55,9 +55,9 @@ const navigationItems: NavigationItem[] = [
   },
   {
     title: 'Legal Agreements',
-    href: '/nda/list',
+    href: '/legal-agreements',
     icon: FileText,
-    description: 'Manage NDAs and contracts',
+    description: 'Manage NDAs, quotes, and contracts',
     roles: ['admin', 'rep'],
   },
   {
@@ -88,6 +88,13 @@ const adminItems: NavigationItem[] = [
     href: '/admin/templates',
     icon: BookOpen,
     description: 'Manage document templates',
+    roles: ['admin', 'manager'],
+  },
+  {
+    title: 'Quote Templates',
+    href: '/admin/quote-templates',
+    icon: Calculator,
+    description: 'Manage quote templates',
     roles: ['admin', 'manager'],
   },
   {
