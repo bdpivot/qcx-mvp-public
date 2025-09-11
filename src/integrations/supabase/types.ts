@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3 (519615d)"
+    PostgrestVersion: "13.0.5"
   }
   public: {
     Tables: {
@@ -161,6 +161,36 @@ export type Database = {
           tax_rate?: number | null
           updated_at?: string
           website_url?: string | null
+        }
+        Relationships: []
+      }
+      failed_login_attempts: {
+        Row: {
+          attempt_count: number
+          created_at: string
+          email: string
+          id: string
+          ip_address: unknown | null
+          locked_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempt_count?: number
+          created_at?: string
+          email: string
+          id?: string
+          ip_address?: unknown | null
+          locked_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempt_count?: number
+          created_at?: string
+          email?: string
+          id?: string
+          ip_address?: unknown | null
+          locked_until?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -852,6 +882,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_account_lockout: {
+        Args: { user_email: string; user_ip?: unknown }
+        Returns: Json
+      }
+      clear_failed_login_attempts: {
+        Args: { user_email: string }
+        Returns: undefined
+      }
       generate_nda_access_token: {
         Args: { expiry_hours?: number; nda_uuid: string }
         Returns: string
@@ -862,6 +900,14 @@ export type Database = {
       }
       has_permission: {
         Args: { _permission: string; _user_id: string }
+        Returns: boolean
+      }
+      record_failed_login: {
+        Args: { user_email: string; user_ip?: unknown }
+        Returns: Json
+      }
+      validate_password_complexity: {
+        Args: { password: string }
         Returns: boolean
       }
     }

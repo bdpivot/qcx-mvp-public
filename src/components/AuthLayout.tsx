@@ -7,6 +7,8 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Layout } from "./Layout";
+import { validatePasswordComplexity, checkAuthRateLimit, clearAuthRateLimit, getRemainingAuthAttempts } from '@/lib/security';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -20,6 +22,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
   const [fullName, setFullName] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
   const [creatingUsers, setCreatingUsers] = useState(false);
+  const [passwordErrors, setPasswordErrors] = useState<string[]>([]);
+  const [isLocked, setIsLocked] = useState(false);
+  const [lockoutMessage, setLockoutMessage] = useState('');
   const { toast } = useToast();
 
 
@@ -28,12 +33,48 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     setAuthLoading(true);
 
     try {
+      // Check client-side rate limiting
+      if (!checkAuthRateLimit(email)) {
+        const remaining = getRemainingAuthAttempts(email);
+        setIsLocked(true);
+        setLockoutMessage(`Too many failed attempts. Please wait 15 minutes before trying again.`);
+        toast({
+          title: "Account Locked",
+          description: "Too many failed login attempts. Please try again later.",
+          variant: "destructive",
+        });
+        setAuthLoading(false);
+        return;
+      }
+
+      // Check server-side account lockout
+      const { data: lockoutData } = await supabase.rpc('check_account_lockout', { 
+        user_email: email 
+      });
+      
+      if (lockoutData && typeof lockoutData === 'object' && 'is_locked' in lockoutData && lockoutData.is_locked) {
+        setIsLocked(true);
+        setLockoutMessage(lockoutData.message as string || 'Account is temporarily locked');
+        toast({
+          title: "Account Locked",
+          description: lockoutData.message as string || 'Account is temporarily locked',
+          variant: "destructive",
+        });
+        setAuthLoading(false);
+        return;
+      }
+
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
       if (error) {
+        // Record failed login attempt
+        await supabase.rpc('record_failed_login', { 
+          user_email: email 
+        });
+        
         let errorMessage = error.message;
         
         // Provide more user-friendly error messages
@@ -51,6 +92,14 @@ export function AuthLayout({ children }: AuthLayoutProps) {
           variant: "destructive",
         });
       } else {
+        // Clear failed login attempts on successful login
+        clearAuthRateLimit(email);
+        await supabase.rpc('clear_failed_login_attempts', { 
+          user_email: email 
+        });
+        
+        setIsLocked(false);
+        setLockoutMessage('');
         toast({
           title: "Welcome back!",
           description: "Successfully signed in to your account.",
@@ -72,6 +121,21 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     setAuthLoading(true);
 
     try {
+      // Validate password complexity
+      const passwordValidation = validatePasswordComplexity(password);
+      if (!passwordValidation.isValid) {
+        setPasswordErrors(passwordValidation.errors);
+        toast({
+          title: "Password Requirements Not Met",
+          description: "Please review the password requirements below.",
+          variant: "destructive",
+        });
+        setAuthLoading(false);
+        return;
+      }
+      
+      setPasswordErrors([]);
+
       const redirectUrl = `${window.location.origin}/`;
 
       const { data, error } = await supabase.auth.signUp({
@@ -92,7 +156,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         if (error.message.includes('already registered')) {
           errorMessage = 'An account with this email already exists. Try signing in instead.';
         } else if (error.message.includes('Password should be at least')) {
-          errorMessage = 'Password must be at least 6 characters long.';
+          errorMessage = 'Password must be at least 8 characters long with mixed case, numbers, and special characters.';
         } else if (error.message.includes('Invalid email')) {
           errorMessage = 'Please enter a valid email address.';
         }
@@ -111,6 +175,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         setEmail("");
         setPassword("");
         setFullName("");
+        setPasswordErrors([]);
         setIsSignUp(false);
       } else if (data.user && data.user.email_confirmed_at) {
         toast({
@@ -127,6 +192,16 @@ export function AuthLayout({ children }: AuthLayoutProps) {
     }
 
     setAuthLoading(false);
+  };
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value);
+    if (isSignUp && value) {
+      const validation = validatePasswordComplexity(value);
+      setPasswordErrors(validation.errors);
+    } else {
+      setPasswordErrors([]);
+    }
   };
 
   const createSampleUsers = async () => {
@@ -202,6 +277,12 @@ export function AuthLayout({ children }: AuthLayoutProps) {
             </CardHeader>
             
             <CardContent className="space-y-6">
+              {isLocked && (
+                <Alert variant="destructive">
+                  <AlertDescription>{lockoutMessage}</AlertDescription>
+                </Alert>
+              )}
+              
               <form onSubmit={isSignUp ? handleSignUp : handleSignIn} className="space-y-5">
                 {isSignUp && (
                   <div className="space-y-2">
@@ -214,6 +295,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                       placeholder="Enter your full name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
+                      disabled={isLocked}
                       required
                       className="h-11"
                     />
@@ -230,6 +312,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                     placeholder="Enter your email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    disabled={isLocked}
                     required
                     className="h-11"
                   />
@@ -242,15 +325,29 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                   <Input
                     id="password"
                     type="password"
-                    placeholder={isSignUp ? "Create a password" : "Enter your password"}
+                    placeholder={isSignUp ? "Create a strong password" : "Enter your password"}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => handlePasswordChange(e.target.value)}
+                    disabled={isLocked}
                     required
                     className="h-11"
                   />
-                  {isSignUp && (
-                    <p className="text-xs text-muted-foreground">
-                      Minimum 6 characters required
+                  {isSignUp && passwordErrors.length > 0 && (
+                    <div className="space-y-1 p-3 bg-destructive/10 rounded-md border border-destructive/20">
+                      <p className="text-sm font-medium text-destructive">Password requirements:</p>
+                      <ul className="text-xs space-y-1">
+                        {passwordErrors.map((error, index) => (
+                          <li key={index} className="text-destructive flex items-center gap-2">
+                            <span className="h-1 w-1 bg-destructive rounded-full"></span>
+                            {error}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {isSignUp && passwordErrors.length === 0 && password && (
+                    <p className="text-xs text-green-600">
+                      ✓ Password meets all requirements
                     </p>
                   )}
                 </div>
@@ -258,7 +355,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                 <Button 
                   type="submit" 
                   className="w-full h-11 bg-gradient-to-r from-primary to-primary-glow hover:from-primary-glow hover:to-primary shadow-lg hover:shadow-xl transition-all duration-200" 
-                  disabled={authLoading}
+                  disabled={authLoading || isLocked || (isSignUp && passwordErrors.length > 0)}
                 >
                   {authLoading ? (
                     <div className="flex items-center gap-2">
@@ -289,7 +386,9 @@ export function AuthLayout({ children }: AuthLayoutProps) {
                   setEmail("");
                   setPassword("");
                   setFullName("");
+                  setPasswordErrors([]);
                 }}
+                disabled={isLocked}
                 className="w-full h-11 text-primary hover:text-primary-glow hover:bg-primary/5"
               >
                 {isSignUp 

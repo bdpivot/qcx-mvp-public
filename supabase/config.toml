@@ -58,3 +58,6 @@ verify_jwt = false
 
 [functions.nda-portal-data]
 verify_jwt = false
+
+[functions.security-check]
+verify_jwt = false

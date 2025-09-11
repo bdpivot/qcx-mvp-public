@@ -175,3 +175,98 @@ export function validateCompanyName(name: string): boolean {
   const validPattern = /^[a-zA-Z0-9\s\-'.,&()]+$/;
   return validPattern.test(name) && name.length >= 2 && name.length <= 100;
 }
+
+// Enhanced password validation with complexity requirements
+export function validatePasswordComplexity(password: string): { isValid: boolean; errors: string[] } {
+  const errors: string[] = [];
+  
+  if (!password || typeof password !== 'string') {
+    errors.push('Password is required');
+    return { isValid: false, errors };
+  }
+  
+  // Check minimum length (8 characters)
+  if (password.length < 8) {
+    errors.push('Password must be at least 8 characters long');
+  }
+  
+  // Check for at least one lowercase letter
+  if (!/[a-z]/.test(password)) {
+    errors.push('Password must contain at least one lowercase letter');
+  }
+  
+  // Check for at least one uppercase letter
+  if (!/[A-Z]/.test(password)) {
+    errors.push('Password must contain at least one uppercase letter');
+  }
+  
+  // Check for at least one digit
+  if (!/[0-9]/.test(password)) {
+    errors.push('Password must contain at least one number');
+  }
+  
+  // Check for at least one special character
+  if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+    errors.push('Password must contain at least one special character (!@#$%^&*(),.?":{}|<>)');
+  }
+  
+  // Check for common weak patterns
+  const weakPatterns = [
+    /(.)\1{2,}/, // Repeated characters (3 or more)
+    /123|abc|qwe|asd/i, // Sequential patterns
+    /password|admin|user|login/i // Common weak words
+  ];
+  
+  if (weakPatterns.some(pattern => pattern.test(password))) {
+    errors.push('Password contains weak patterns (avoid repeated characters, sequences, or common words)');
+  }
+  
+  return {
+    isValid: errors.length === 0,
+    errors
+  };
+}
+
+// Rate limiting for authentication attempts
+const authAttempts = new Map<string, { count: number; lastAttempt: number }>();
+
+export function checkAuthRateLimit(identifier: string, maxAttempts: number = 5, windowMs: number = 15 * 60 * 1000): boolean {
+  const now = Date.now();
+  const attempts = authAttempts.get(identifier);
+  
+  if (!attempts) {
+    authAttempts.set(identifier, { count: 1, lastAttempt: now });
+    return true;
+  }
+  
+  // Reset if window has passed
+  if (now - attempts.lastAttempt > windowMs) {
+    authAttempts.set(identifier, { count: 1, lastAttempt: now });
+    return true;
+  }
+  
+  // Check if exceeded
+  if (attempts.count >= maxAttempts) {
+    return false;
+  }
+  
+  // Increment attempts
+  attempts.count++;
+  attempts.lastAttempt = now;
+  authAttempts.set(identifier, attempts);
+  
+  return true;
+}
+
+// Clear rate limit on successful authentication
+export function clearAuthRateLimit(identifier: string): void {
+  authAttempts.delete(identifier);
+}
+
+// Get remaining attempts for rate limiting
+export function getRemainingAuthAttempts(identifier: string, maxAttempts: number = 5): number {
+  const attempts = authAttempts.get(identifier);
+  if (!attempts) return maxAttempts;
+  
+  return Math.max(0, maxAttempts - attempts.count);
+}
