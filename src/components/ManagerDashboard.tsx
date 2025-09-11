@@ -53,6 +53,7 @@ export function ManagerDashboard() {
 
   const fetchPendingQuotes = async () => {
     try {
+      // Use secure query with audit logging for manager access to customer data
       const { data, error } = await supabase
         .from('quotes')
         .select('*')
@@ -60,6 +61,19 @@ export function ManagerDashboard() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
+      
+      // Log access to customer data for security audit
+      if (data && data.length > 0) {
+        try {
+          await supabase.rpc('log_customer_data_access', {
+            quote_uuid: data[0].id,
+            access_method: 'manager_dashboard_bulk_access'
+          });
+        } catch (auditError) {
+          console.error('Error logging audit:', auditError);
+        }
+      }
+      
       setQuotes(data || []);
     } catch (error) {
       console.error('Error fetching quotes:', error);
@@ -75,6 +89,16 @@ export function ManagerDashboard() {
 
   const handleApprovalAction = async (quoteId: string, action: 'approved' | 'rejected') => {
     try {
+      // Log the approval action for security audit
+      try {
+        await supabase.rpc('log_customer_data_access', {
+          quote_uuid: quoteId,
+          access_method: `manager_approval_${action}`
+        });
+      } catch (auditError) {
+        console.error('Error logging audit:', auditError);
+      }
+      
       const { error } = await supabase
         .from('quotes')
         .update({
@@ -106,7 +130,17 @@ export function ManagerDashboard() {
     }
   };
 
-  const openApprovalDialog = (quote: Quote) => {
+  const openApprovalDialog = async (quote: Quote) => {
+    // Log access to specific quote customer data
+    try {
+      await supabase.rpc('log_customer_data_access', {
+        quote_uuid: quote.id,
+        access_method: 'manager_approval_dialog'
+      });
+    } catch (error) {
+      console.error('Error logging customer data access:', error);
+    }
+    
     setSelectedQuote(quote);
     setApprovalNotes('');
     setIsApprovalDialogOpen(true);

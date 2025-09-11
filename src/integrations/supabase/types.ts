@@ -952,8 +952,58 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
       }
+      get_quote_with_customer_data: {
+        Args: { quote_uuid: string }
+        Returns: {
+          approval_notes: string
+          approval_required: boolean
+          approval_status: string
+          approved_at: string
+          approved_by: string
+          company_name: string
+          contact_email: string
+          contact_name: string
+          created_at: string
+          customer_id: string
+          esign_status: string
+          esign_url: string
+          expires_at: string
+          id: string
+          quote_data: Json
+          quote_number: string
+          rep_id: string
+          status: string
+          total_amount: number
+          updated_at: string
+        }[]
+      }
+      get_quotes_anonymized_report: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          approval_required: boolean
+          approval_status: string
+          company_name_masked: string
+          contact_email_domain: string
+          contact_name_masked: string
+          created_at: string
+          esign_status: string
+          id: string
+          quote_number: string
+          rep_id: string
+          status: string
+          total_amount: number
+        }[]
+      }
       has_permission: {
         Args: { _permission: string; _user_id: string }
+        Returns: boolean
+      }
+      log_customer_data_access: {
+        Args: { access_method?: string; quote_uuid: string }
+        Returns: undefined
+      }
+      manager_can_access_quote: {
+        Args: { quote_id: string }
         Returns: boolean
       }
       record_failed_login: {

@@ -69,12 +69,15 @@ export default function AdminDashboard() {
         .order('created_at', { ascending: false })
         .limit(5);
 
-      // Fetch recent quotes for activity
-      const { data: recentQuotes } = await supabase
-        .from('quotes')
-        .select('id, quote_number, company_name, status, created_at')
+      // Fetch recent quotes for activity using anonymized data
+      const { data: recentQuotes, error: quotesError } = await supabase
+        .rpc('get_quotes_anonymized_report')
         .order('created_at', { ascending: false })
         .limit(3);
+        
+      if (quotesError) {
+        console.warn('Could not fetch anonymized quotes, falling back to count only:', quotesError);
+      }
 
       // Combine activity data
       const activity = [
@@ -88,7 +91,7 @@ export default function AdminDashboard() {
         ...(recentQuotes || []).map(quote => ({
           id: quote.id,
           type: 'quote',
-          message: `Quote ${quote.quote_number} created for ${quote.company_name}`,
+          message: `Quote ${quote.quote_number} created for ${quote.company_name_masked || 'Customer'}`,
           timestamp: quote.created_at,
           status: quote.status
         }))
