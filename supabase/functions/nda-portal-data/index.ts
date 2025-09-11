@@ -4,6 +4,7 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.53.1";
+import { getClientIP } from "../_shared/ipUtils.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -96,7 +97,7 @@ serve(async (req) => {
       resource_id: nda.id,
       details: { token_id: tokenRow.id, access_count: (tokenRow.access_count || 0) + 1 },
       user_agent: req.headers.get("user-agent") || null,
-      ip_address: (req.headers.get("x-forwarded-for") || "") as unknown as any,
+      ip_address: getClientIP(req),
     });
 
     // Redact potential emails in content for public portal

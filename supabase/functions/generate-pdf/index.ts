@@ -498,7 +498,7 @@ serve(async (req) => {
     doc.setFont('helvetica', 'normal')
     
     // Process content with enhanced formatting for ORDER FORM
-    let yPosition = 75
+    yPosition = 75
     const lineHeight = 5
     
     if (isOrderForm) {

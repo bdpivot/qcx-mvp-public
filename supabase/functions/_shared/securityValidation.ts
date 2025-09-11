@@ -2,6 +2,8 @@
  * Shared security validation utilities for Edge Functions
  */
 
+import { getClientIP } from "./ipUtils.ts";
+
 export interface ValidationResult {
   isValid: boolean;
   errors: string[];
@@ -100,7 +102,7 @@ export function logSecurityEvent(supabase: any, eventType: string, details: any,
       resource_type: 'security',
       details,
       user_agent: req.headers.get('user-agent'),
-      ip_address: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown'
+      ip_address: getClientIP(req)
     }).then(() => {}).catch(() => {});
   } catch {
     // Fail silently

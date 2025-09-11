@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getClientIP } from "../_shared/ipUtils.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -96,9 +97,7 @@ serve(async (req) => {
           signature_request_status: webhookData.signature_request?.status,
           verified: true
         },
-        ip_address: req.headers.get('x-forwarded-for') || 
-                   req.headers.get('x-real-ip') || 
-                   'unknown',
+        ip_address: getClientIP(req),
         user_agent: req.headers.get('user-agent')
       });
 
