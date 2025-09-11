@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
 import { useSearchParams } from 'react-router-dom';
 import { PackageDesigner } from '@/components/PackageDesigner';
+import { ManagementReport } from '@/components/ManagementReport';
 
 export default function AdminPricing() {
   const [searchParams] = useSearchParams();
@@ -14,7 +15,7 @@ export default function AdminPricing() {
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab && ['calculator', 'pricing', 'templates', 'scenarios', 'quotes'].includes(tab)) {
+    if (tab && ['calculator', 'pricing', 'templates', 'scenarios', 'quotes', 'management-report'].includes(tab)) {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -34,6 +35,7 @@ export default function AdminPricing() {
   <TabsTrigger value="templates">Quote Templates</TabsTrigger>
   <TabsTrigger value="scenarios">What-If Scenarios</TabsTrigger>
   <TabsTrigger value="quotes">Quote Management</TabsTrigger>
+  <TabsTrigger value="management-report">Management Report</TabsTrigger>
 </TabsList>
         
         <TabsContent value="calculator">
@@ -58,6 +60,10 @@ export default function AdminPricing() {
 
 <TabsContent value="packages">
   <PackageDesigner />
+</TabsContent>
+
+<TabsContent value="management-report">
+  <ManagementReport />
 </TabsContent>
       </Tabs>
     </div>

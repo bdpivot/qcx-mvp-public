@@ -831,6 +831,60 @@ export type Database = {
         }
         Relationships: []
       }
+      service_time_tracking: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          hours_spent: number
+          id: string
+          labor_cost_per_hour: number
+          month_year: string
+          notes: string | null
+          product_id: string
+          total_labor_cost: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          hours_spent?: number
+          id?: string
+          labor_cost_per_hour?: number
+          month_year: string
+          notes?: string | null
+          product_id: string
+          total_labor_cost?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          hours_spent?: number
+          id?: string
+          labor_cost_per_hour?: number
+          month_year?: string
+          notes?: string | null
+          product_id?: string
+          total_labor_cost?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_time_tracking_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_time_tracking_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           assigned_at: string
