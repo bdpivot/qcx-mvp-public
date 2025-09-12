@@ -205,262 +205,152 @@ function createQuoteReducer(adminConfig: AdminConfig) {
 
 // Templates are now loaded from Supabase database
 
-// PDF Generator Class
-class PDFGenerator {
-  private static instance: PDFGenerator;
+// Simple PDF generation utilities
+import { downloadHTMLDocument, escapeHtml, formatCurrency, formatNumber, validateNumericInput } from '@/lib/pdfUtils';
+
+/**
+ * Generate HTML content for quotes
+ */
+function generateQuoteHTML(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): string {
+  // Sanitize all user inputs to prevent XSS
+  const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
+  const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
+  const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
+  const safeNotes = escapeHtml(quote.notes || '');
   
-  static getInstance(): PDFGenerator {
-    if (!PDFGenerator.instance) {
-      PDFGenerator.instance = new PDFGenerator();
-    }
-    return PDFGenerator.instance;
-  }
+  // Separate items based on document type
+  const { mspItems, microsoftItems } = separateMicrosoftProducts(quote.items);
+  const itemsToShow = documentType === 'order' ? mspItems : microsoftItems;
+  const documentTitle = documentType === 'order' ? 'Order Form' : 'Microsoft Products Addendum';
+  
+  const itemsSubtotal = itemsToShow.reduce((sum, item) => sum + item.total, 0);
+  const itemsTax = calculateTax(itemsToShow, adminConfig.taxRate, adminConfig.nonTaxableCategories);
+  const itemsTotal = itemsSubtotal + itemsTax;
+  
+  // Get term language based on contract term
+  const getTermLanguage = (contractTerm: string) => {
+    switch (contractTerm) {
+      case '12':
+        return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of one (1) year from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive one (1) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+      case '24':
+        return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of two (2) years from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive two (2) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+      case '36':
+        return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of three (3) years from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive three (3) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewa
 
-  async generateQuotePDF(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): Promise<void> {
-    const content = this.generateQuoteHTML(quote, documentType, adminConfig);
-    const filename = documentType === 'order' ? 
-      `Order-Form-${quote.customerName || 'Draft'}` : 
-      `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
-    await this.generatePDF(content, filename);
-  }
-
-  generateQuoteHTML(quote: Quote, documentType: 'order' | 'addendum', adminConfig: AdminConfig): string {
-    // Sanitize all user inputs to prevent XSS
-    const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
-    const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
-    const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
-    const safeNotes = escapeHtml(quote.notes || '');
-    
-    // Separate items based on document type
-    const { mspItems, microsoftItems } = separateMicrosoftProducts(quote.items);
-    const itemsToShow = documentType === 'order' ? mspItems : microsoftItems;
-    const documentTitle = documentType === 'order' ? 'Order Form' : 'Microsoft Products Addendum';
-    
-    const itemsSubtotal = itemsToShow.reduce((sum, item) => sum + item.total, 0);
-    const itemsTax = calculateTax(itemsToShow, adminConfig.taxRate, adminConfig.nonTaxableCategories);
-    const itemsTotal = itemsSubtotal + itemsTax;
-    
-    // Get term language based on contract term
-    const getTermLanguage = (contractTerm: string) => {
-      switch (contractTerm) {
-        case '12':
-          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of one (1) year from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive one (1) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
-        case '24':
-          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of two (2) years from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive two (2) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
-        case '36':
-          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions. This Agreement is effective beginning on the Effective Date as set forth above and shall continue in effect, unless sooner terminated under Section 2.2 of Managed Services Terms and Conditions, for an initial period of three (3) years from the Commencement Date (the 'Initial Term'). Upon expiration of the Initial Term, this Agreement shall automatically renew for additional successive three (3) year terms (each a 'Renewal Term') from the expiration date of the Initial Term or the prior Renewal Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
-        case '39':
-          return `A Trial Period will exist for the first 90 days of this Agreement. The "Trial Period" shall mean the initial ninety (90) day period commencing on the Commencement Date. Either party may terminate this Agreement at the end of the Trial Period by providing not less than thirty (30) days' prior written notice to the other party. Unless so terminated, upon expiration of the Trial Period, this Order Form shall automatically renew for an initial three (3) year term (the "Initial Term"). Upon expiration of the Initial Term, this Order Form shall automatically renew for successive three (3) year renewal terms (each, a "Renewal Term"), unless either party provides written notice of non-renewal at least thirty (30) days prior to the expiration of the then-current term. The Trial Period, Initial Term, and any Renewal Terms are collectively referred to as the "Term."
+l Term on the terms and conditions set forth in this Agreement unless either Party notifies the other in writing in accordance with Section 14.5 of the Managed Services Terms and Conditions not less than thirty (30) calendar days prior to the expiration of the Initial Term or any Renewal Term of its intent to terminate this Agreement upon the expiration of the Term or any Renewal Term.`;
+      case '39':
+        return `A Trial Period will exist for the first 90 days of this Agreement. The "Trial Period" shall mean the initial ninety (90) day period commencing on the Commencement Date. Either party may terminate this Agreement at the end of the Trial Period by providing not less than thirty (30) days' prior written notice to the other party. Unless so terminated, upon expiration of the Trial Period, this Order Form shall automatically renew for an initial three (3) year term (the "Initial Term"). Upon expiration of the Initial Term, this Order Form shall automatically renew for successive three (3) year renewal terms (each, a "Renewal Term"), unless either party provides written notice of non-renewal at least thirty (30) days prior to the expiration of the then-current term. The Trial Period, Initial Term, and any Renewal Terms are collectively referred to as the "Term."
 
 For the avoidance of doubt, the defined Term in this Order Form shall supersede and replace the term and renewal provisions set forth in Section 2.1 of the Managed Services Terms and Conditions, but the remainder of Section 2 (including Sections 2.2 through 2.4) shall remain in effect.`;
-        default:
-          return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions.`;
-      }
-    };
+      default:
+        return `The Term of this Agreement is set forth in the Managed Services Terms and Conditions.`;
+    }
+  };
+  
+  return `
+    <div class="intro-text">
+      This Order Form ("Order Form") between Cooperative Systems, LLC ("Cooperative Systems") and the undersigned client ("Client") governs Client's access to and use of the Noah Managed Services (as defined herein). This Order Form is subject to the Managed Services Terms and Conditions, which are accessible at: https://coopsys.com/ms-terms-and-conditions. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span>
+    </div>
     
-    return `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>${documentTitle} - ${safeCustomerName}</title>
-        <style>
-          body { font-family: Arial, sans-serif; margin: 20px; line-height: 1.6; font-size: 12px; }
-          .header { margin-bottom: 20px; }
-          .intro-text { margin-bottom: 20px; }
-          .customer-info { margin: 20px 0; }
-          table { width: 100%; border-collapse: collapse; margin: 20px 0; }
-          th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-          th { background-color: #f5f5f5; font-weight: bold; }
-          .total-section { margin: 20px 0; text-align: right; }
-          .notes { margin: 20px 0; }
-          .legal-section { margin: 20px 0; }
-          .signature-section { margin: 30px 0; page-break-inside: avoid; }
-          .signature-box { border-bottom: 1px solid #333; height: 50px; margin: 10px 0; position: relative; width: 300px; display: inline-block; }
-          .signature-label { position: absolute; bottom: -20px; font-size: 10px; }
-          .initial-box { border-bottom: 1px solid #333; height: 30px; width: 50px; display: inline-block; margin: 0 10px 0 0; }
-          .flex-signature { display: flex; justify-content: space-between; align-items: end; margin: 20px 0; }
-          .section-header { font-weight: bold; margin: 20px 0 10px 0; }
-          .initial-placeholder { background-color: #f0f0f0; padding: 2px 4px; border: 1px solid #ccc; font-size: 10px; }
-          p { margin: 10px 0; }
-          .address-section { margin: 10px 0; }
-        </style>
-      </head>
-      <body>
-        <div class="intro-text">
-          This Order Form ("Order Form") between Cooperative Systems, LLC ("Cooperative Systems") and the undersigned client ("Client") governs Client's access to and use of the Noah Managed Services (as defined herein). This Order Form is subject to the Managed Services Terms and Conditions, which are accessible at: https://coopsys.com/ms-terms-and-conditions. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span>
-        </div>
-        
-        <p>This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the "Agreement." All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions.</p>
-        
-        <div class="section-header">1. PRODUCTS AND SERVICES:</div>
-        <p>Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below.</p>
+    <p>This Order Form, the Managed Services Terms and Conditions, and any attachments, addendums and/or schedules thereto, are collectively defined as the "Agreement." All capitalized terms used herein and not defined shall have the meaning as ascribed in the Managed Services Terms and Conditions.</p>
+    
+    <div class="section-header">1. PRODUCTS AND SERVICES:</div>
+    <p>Pursuant to and in accordance with the terms of the Agreement, Client agrees to purchase, and Cooperative Systems agrees to provide, the Deliverables listed below.</p>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Product/Service</th>
-              <th>Quantity</th>
-              <th>Unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${itemsToShow.map(item => `
-              <tr>
-                <td>${escapeHtml(item.productName)}</td>
-                <td>${formatNumber(validateNumericInput(item.quantity, 1))}</td>
-                <td>${escapeHtml(item.category || 'each')}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
+    <table>
+      <thead>
+        <tr>
+          <th>Product/Service</th>
+          <th>Quantity</th>
+          <th>Unit</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemsToShow.map(item => `
+          <tr>
+            <td>${escapeHtml(item.productName)}</td>
+            <td>${formatNumber(validateNumericInput(item.quantity, 1))}</td>
+            <td>${escapeHtml(item.category || 'each')}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
 
-        
-        <p><strong>Total Project Value: ${formatCurrency(itemsTotal)}</strong></p>
+    
+    <p><strong>Total Project Value: ${formatCurrency(itemsTotal)}</strong></p>
 
-        <div class="section-header">2. TERM:</div>
-        <p>${getTermLanguage(quote.contractTerm?.toString() || '36')}</p>
+    <div class="section-header">2. TERM:</div>
+    <p>${getTermLanguage(quote.contractTerm?.toString() || '36')}</p>
 
-        <div class="section-header">3. CLIENT INFORMATION</div>
-        <p>Cooperative Systems shall send all <strong>notices</strong> under the Agreement to Client at:</p>
-        <div class="address-section">
-          <p>_________________________________</p>
-          <p>_________________________________</p>
-          <p>_________________________________</p>
-          <p>ATTN: _________________________</p>
-          <p>Email: _________________________</p>
-        </div>
+    <div class="section-header">3. CLIENT INFORMATION</div>
+    <p>Cooperative Systems shall send all <strong>notices</strong> under the Agreement to Client at:</p>
+    <div class="address-section">
+      <p>_________________________________</p>
+      <p>_________________________________</p>
+      <p>_________________________________</p>
+      <p>ATTN: _________________________</p>
+      <p>Email: _________________________</p>
+    </div>
 
-        <p>Cooperative Systems shall send all <strong>invoices</strong> under the Agreement to Client at:</p>
-        <div class="address-section">
-          <p>_________________________________</p>
-          <p>_________________________________</p>
-          <p>_________________________________</p>
-          <p>ATTN: _________________________</p>
-          <p>Email: _________________________</p>
-        </div>
+    <p>Cooperative Systems shall send all <strong>invoices</strong> under the Agreement to Client at:</p>
+    <div class="address-section">
+      <p>_________________________________</p>
+      <p>_________________________________</p>
+      <p>_________________________________</p>
+      <p>ATTN: _________________________</p>
+      <p>Email: _________________________</p>
+    </div>
 
-        <div class="section-header">4. ADDITIONAL TERMS AND CONDITIONS</div>
-        
-        <p><strong>(a)</strong> To the extent Client has purchased Cooperative Systems' hosting platform and services "Managed Windows Virtual Private Server," Client agrees that:</p>
-        <p style="margin-left: 20px;"><strong>(i)</strong> The provision of Managed Windows Virtual Private Server is subject to and contingent upon on Client's compliance with Cooperative Systems' Acceptable Use Policy (accessible at: https://coopsys.com/aup). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
-        <p style="margin-left: 20px;"><strong>(ii)</strong> Managed Windows Virtual Private Server will be provided pursuant to Cooperative Systems' Datacenter Hosting Service Level Agreement (accessible at: https://coopsys.com/datacenter-sla). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
-        
-        <p><strong>(b)</strong> Cooperative Systems will provide Support for the Services as set forth in the Managed Services Terms and Conditions and in accordance with the fees and procedure described in the Support Response Guidelines (accessible at: https://coopsys.com/support-response-guidelines), which is hereby incorporated into this Agreement by reference. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
-        
-        <p><strong>(c)</strong> If Client has not elected to purchase Cooperative Systems' premium level of cyber security protections and support, Client hereby acknowledges it has opted-out of and shall not be entitled to such premium level cyber security protections and support, and Client shall only be entitled to the lower level of cyber security protections Client has chosen to purchase as set out in the Order Form (if any). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
-        
-        <p><strong>(d)</strong> Client shall make regular payments of Service Fees and other amounts due to Cooperative Systems under this Agreement by automatic debit entries to Client's bank account. Client hereby authorizes Cooperative Systems to initiate such automatic debit entries in accordance with the terms of this Agreement and instructions listed and attached hereto as "Attachment 1."</p>
-        
-        <p><strong>(e)</strong> By executing this Order Form, Client and Cooperative Systems each agree to, and confirm their intent to be bound by the terms of the Agreement, the Managed Services Terms and Conditions, the Acceptable Use Policy (if applicable, as described above), the Service Level Agreement (if applicable, as described above), and the Support Response Guidelines. In the event of a conflict between the terms of this Order Form and the Managed Services Terms and Conditions, this Order Form shall govern.</p>
-        
-        <p><strong>(f)</strong> This Order Form may not be amended unless mutually agreed upon by the parties in writing which expressly references this Order Form. Each party represents and warrants that they have all necessary right, title, and interest to bind the applicable entity on whose behalf they are signing. Each party agrees that digitally scanned or other electronic copies of signatures shall be valid and binding as originals.</p>
-        
-        <p><strong>(g)</strong> If Client elects to purchase any Microsoft products, such Microsoft products shall be provided subject to and in accordance with the Microsoft Products Addendum executed by the Parties and incorporating this Order Form by reference. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+    <div class="section-header">4. ADDITIONAL TERMS AND CONDITIONS</div>
+    
+    <p><strong>(a)</strong> To the extent Client has purchased Cooperative Systems' hosting platform and services "Managed Windows Virtual Private Server," Client agrees that:</p>
+    <p style="margin-left: 20px;"><strong>(i)</strong> The provision of Managed Windows Virtual Private Server is subject to and contingent upon on Client's compliance with Cooperative Systems' Acceptable Use Policy (accessible at: https://coopsys.com/aup). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+    <p style="margin-left: 20px;"><strong>(ii)</strong> Managed Windows Virtual Private Server will be provided pursuant to Cooperative Systems' Datacenter Hosting Service Level Agreement (accessible at: https://coopsys.com/datacenter-sla). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+    
+    <p><strong>(b)</strong> Cooperative Systems will provide Support for the Services as set forth in the Managed Services Terms and Conditions and in accordance with the fees and procedure described in the Support Response Guidelines (accessible at: https://coopsys.com/support-response-guidelines), which is hereby incorporated into this Agreement by reference. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+    
+    <p><strong>(c)</strong> If Client has not elected to purchase Cooperative Systems' premium level of cyber security protections and support, Client hereby acknowledges it has opted-out of and shall not be entitled to such premium level cyber security protections and support, and Client shall only be entitled to the lower level of cyber security protections Client has chosen to purchase as set out in the Order Form (if any). <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
+    
+    <p><strong>(d)</strong> Client shall make regular payments of Service Fees and other amounts due to Cooperative Systems under this Agreement by automatic debit entries to Client's bank account. Client hereby authorizes Cooperative Systems to initiate such automatic debit entries in accordance with the terms of this Agreement and instructions listed and attached hereto as "Attachment 1."</p>
+    
+    <p><strong>(e)</strong> By executing this Order Form, Client and Cooperative Systems each agree to, and confirm their intent to be bound by the terms of the Agreement, the Managed Services Terms and Conditions, the Acceptable Use Policy (if applicable, as described above), the Service Level Agreement (if applicable, as described above), and the Support Response Guidelines. In the event of a conflict between the terms of this Order Form and the Managed Services Terms and Conditions, this Order Form shall govern.</p>
+    
+    <p><strong>(f)</strong> This Order Form may not be amended unless mutually agreed upon by the parties in writing which expressly references this Order Form. Each party represents and warrants that they have all necessary right, title, and interest to bind the applicable entity on whose behalf they are signing. Each party agrees that digitally scanned or other electronic copies of signatures shall be valid and binding as originals.</p>
+    
+    <p><strong>(g)</strong> If Client elects to purchase any Microsoft products, such Microsoft products shall be provided subject to and in accordance with the Microsoft Products Addendum executed by the Parties and incorporating this Order Form by reference. <span class="initial-placeholder">[[t|1|r:1|n:Initial Here]]</span></p>
 
-        ${safeNotes ? `
-          <div class="notes">
-            <div class="section-header">Additional Notes:</div>
-            <p>${safeNotes}</p>
+    ${safeNotes ? `
+      <div class="notes">
+        <div class="section-header">Additional Notes:</div>
+        <p>${safeNotes}</p>
+      </div>
+    ` : ''}
+
+    <div class="signature-section">
+      <p><strong>IN WITNESS WHEREOF, the parties hereto have caused this Order Form to be signed by their duly authorized representatives as of the Effective Date.</strong></p>
+      
+      <div class="flex-signature">
+        <div style="flex: 1;">
+          <p><strong>CLIENT:</strong></p>
+          <div class="signature-box">
+            <div class="signature-label">Signature</div>
           </div>
-        ` : ''}
-
-        <div class="signature-section">
-          <p><strong>IN WITNESS WHEREOF, the parties hereto have caused this Order Form to be signed by their duly authorized representatives as of the Effective Date.</strong></p>
-          
-          <div class="flex-signature">
-            <div style="flex: 1;">
-              <p><strong>CLIENT:</strong></p>
-              <div class="signature-box">
-                <div class="signature-label">Signature</div>
-              </div>
-              <p>Print Name: _______________________</p>
-              <p>Title: _____________________________</p>
-              <p>Date: _____________________________</p>
-            </div>
-            <div style="flex: 1; margin-left: 40px;">
-              <p><strong>COOPERATIVE SYSTEMS, LLC:</strong></p>
-              <div class="signature-box">
-                <div class="signature-label">Signature</div>
-              </div>
-              <p>Print Name: _______________________</p>
-              <p>Title: _____________________________</p>
-              <p>Date: _____________________________</p>
-            </div>
-          </div>
+          <p>Print Name: _______________________</p>
+          <p>Title: _____________________________</p>
+          <p>Date: _____________________________</p>
         </div>
-      </body>
-      </html>
-    `;
-  }
-
-  private async generatePDF(content: string, filename: string): Promise<void> {
-    try {
-      console.log('Generating PDF:', filename);
-      
-      const response = await supabase.functions.invoke('generate-pdf', {
-        body: {
-          htmlContent: content,
-          filename: filename.replace(/[^a-z0-9]/gi, '_')
-        }
-      });
-
-      if (response.error) {
-        throw new Error(response.error.message || 'PDF generation failed');
-      }
-
-      // Get the PDF blob from the response
-      const pdfBlob = new Blob([response.data], { type: 'application/pdf' });
-      
-      // Create download link
-      const url = window.URL.createObjectURL(pdfBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${filename}.pdf`;
-      
-      // Trigger download
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      
-      // Clean up
-      window.URL.revokeObjectURL(url);
-      
-      console.log('PDF downloaded successfully');
-    } catch (error) {
-      console.error('PDF generation error:', error);
-      
-      // Fallback to print window if PDF generation fails
-      this.openPrintWindowFallback(content, filename);
-    }
-  }
-
-  private openPrintWindowFallback(content: string, filename: string): void {
-    try {
-      const printWindow = window.open('', '_blank', 'noopener,noreferrer');
-      if (!printWindow) {
-        throw new Error('Popup blocked');
-      }
-      
-      printWindow.document.write(content);
-      printWindow.document.close();
-      printWindow.focus();
-      
-      setTimeout(() => {
-        printWindow.print();
-      }, 250);
-    } catch (error) {
-      // Fallback: create downloadable HTML file
-      const blob = new Blob([content], { type: 'text/html' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${filename}.html`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-  }
+        <div style="flex: 1; margin-left: 40px;">
+          <p><strong>COOPERATIVE SYSTEMS, LLC:</strong></p>
+          <div class="signature-box">
+            <div class="signature-label">Signature</div>
+          </div>
+          <p>Print Name: _______________________</p>
+          <p>Title: _____________________________</p>
+          <p>Date: _____________________________</p>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 const QuoteCalculator: React.FC = () => {
@@ -612,9 +502,38 @@ const QuoteCalculator: React.FC = () => {
     }
   };
 
-  const pdfGenerator = PDFGenerator.getInstance();
+  const handleGeneratePDF = async (documentType: 'order' | 'addendum') => {
+    if (quote.items.length === 0) {
+      toast({
+        title: "No Items",
+        description: "Please add items to the quote before generating PDF.",
+        variant: "destructive"
+      });
+      return;
+    }
 
-  const handleLoadQuote = (savedQuote: any) => {
+    try {
+      const content = generateQuoteHTML(quote, documentType, adminConfig);
+      const filename = documentType === 'order' ? 
+        `Order-Form-${quote.customerName || 'Draft'}` : 
+        `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
+      
+      downloadHTMLDocument(content, filename);
+      
+      toast({
+        title: "Document Downloaded",
+        description: "Document has been downloaded. You can print it or save as PDF from your browser.",
+        variant: "default"
+      });
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      toast({
+        title: "PDF Generation Failed",
+        description: "There was an error generating the PDF. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
     dispatch({ type: 'SET_CUSTOMER_INFO', payload: { 
       name: savedQuote.contact_name, 
       email: savedQuote.contact_email 
@@ -824,7 +743,7 @@ const QuoteCalculator: React.FC = () => {
     }
 
     try {
-      await pdfGenerator.generateQuotePDF(quote, documentType, adminConfig);
+      await handleGeneratePDF(documentType);
     } catch (error) {
       console.error('PDF generation error:', error);
       toast({
@@ -855,52 +774,23 @@ const QuoteCalculator: React.FC = () => {
     }
 
     try {
-      // Generate PDF content as base64
-      const htmlContent = pdfGenerator['generateQuoteHTML'](quote, documentType, adminConfig);
-      
-      try {
-        // For e-signature, we need to generate content but sending is not implemented yet
-        // This functionality requires proper document signing integration
-        toast({
-          title: "E-Signature Feature",
-          description: "E-signature functionality requires additional setup. Use Print/PDF for now.",
-          variant: "default"
-        });
-        return;
-
-      } catch (error) {
-        console.error('E-signature setup failed:', error);
-        toast({
-          title: "E-Signature Failed",
-          description: "Unable to set up e-signature. Use Print/PDF instead.",
-          variant: "destructive"
-        });
-        return;
-      }
-      const blob = new Blob([htmlContent], { type: 'text/html' });
-      const reader = new FileReader();
-      
-      reader.onload = async () => {
-        const base64Content = reader.result as string;
-        
-        const signwellRequest: SignwellRequest = {
-          name: `${documentType === 'order' ? 'Service Order' : 'Microsoft Addendum'} - ${quote.customerName}`,
-          message: `Please review and sign this ${documentType === 'order' ? 'service order form' : 'Microsoft products addendum'}.`,
-          documents: [{
-            name: `${documentType}-${quote.customerName}.pdf`,
-            content: base64Content.split(',')[1], // Remove data:text/html;base64, prefix
-            fields: SignwellAPI.createQuoteSigningFields()
-          }],
-          recipients: [{
-            name: quote.customerName,
-            email: quote.customerEmail,
-            role: 'signer',
-            order: 1
-          }],
-          options: {
-            webhook_url: adminConfig.signwellConfig.webhookUrl || undefined,
-            test_mode: false
-          }
+      // For e-signature, we need to generate content but sending is not implemented yet
+      // This functionality requires proper document signing integration
+      toast({
+        title: "E-Signature Feature",
+        description: "E-signature functionality requires additional setup. Use Print/PDF for now.",
+        variant: "default"
+      });
+      return;
+    } catch (error) {
+      console.error('E-signature setup failed:', error);
+      toast({
+        title: "E-Signature Failed",
+        description: "Unable to set up e-signature. Use Print/PDF instead.",
+        variant: "destructive"
+      });
+      return;
+    }
   };
 
   const handlePreviewPDF = async (documentType: 'order' | 'addendum') => {
@@ -914,31 +804,27 @@ const QuoteCalculator: React.FC = () => {
     }
 
     try {
-      const content = pdfGenerator.generateQuoteHTML(quote, documentType, adminConfig);
+      const content = generateQuoteHTML(quote, documentType, adminConfig);
       const filename = documentType === 'order' ? 
         `Order-Form-${quote.customerName || 'Draft'}` : 
         `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
 
-      // Open print window with the content
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        throw new Error('Print window blocked by browser. Please allow popups and try again.');
-      }
-
-      printWindow.document.write(content);
-      printWindow.document.close();
-      
-      printWindow.onload = () => {
-        printWindow.focus();
-        setTimeout(() => {
-          printWindow.print();
-        }, 250);
-      };
+      downloadHTMLDocument(content, filename, { openPrintDialog: true });
 
       toast({
-        title: "Preview Opened",
-        description: "PDF preview opened in new tab",
+        title: "Preview Opened", 
+        description: "Document opened for printing. Use your browser's print function to save as PDF.",
+        variant: "default"
       });
+    } catch (error) {
+      console.error('PDF preview failed:', error);
+      toast({
+        title: "Preview Failed",
+        description: "Unable to preview document. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
     } catch (error) {
       console.error('PDF preview failed:', error);
       toast({
@@ -955,23 +841,6 @@ const QuoteCalculator: React.FC = () => {
           title: "Document Sent for Signature",
           description: `${quote.customerName} will receive an email with the signing link.`,
         });
-
-        // Optionally open the signing URL
-        if (response.signing_url) {
-          window.open(response.signing_url, '_blank', 'noopener,noreferrer');
-        }
-      };
-      
-      reader.readAsDataURL(blob);
-    } catch (error) {
-      toast({
-        title: "Error Sending Document",
-        description: "Failed to send document for signature. Please try again.",
-        variant: "destructive"
-      });
-      console.error('Signwell error:', error);
-    }
-  };
 
   const calculateAdjustedSupport = (basePrice: number) => {
     const reduction = (lightUserPercent / 100) * 0.2; // 20% max reduction
