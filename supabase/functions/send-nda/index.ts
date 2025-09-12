@@ -88,7 +88,8 @@ serve(async (req) => {
       });
     }
 
-    const signingUrl = `${supabaseUrl}/functions/v1/secure-customer-nda-portal?token=${tokenData}`;
+    const baseUrl = Deno.env.get('SITE_URL') || supabaseUrl.replace('/supabase', '');
+    const signingUrl = `${baseUrl}/secure-customer-nda-portal/${tokenData}`;
 
     await supabase
       .from('ndas')

@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { escapeHtml, sanitizeInput, validateNumericInput, validateEmail } from '@/lib/security';
 import { formatCurrency, formatNumber, calculateTax, separateMicrosoftProducts } from '@/lib/formatters';
-import { downloadHTMLDocument, generateQuoteHTML } from '@/lib/pdfUtils';
+import { downloadPDFDocument, downloadHTMLDocument, generateQuoteHTML } from '@/lib/pdfUtils';
 import { SignwellAPI, SignwellRequest, SignwellResponse } from '@/lib/signwell';
 import { AdminSettings, defaultConfig, AdminConfig } from '@/components/AdminSettings';
 import { ProductPricingManager } from '@/components/ProductPricingManager';
@@ -373,20 +373,37 @@ const QuoteCalculator: React.FC = () => {
         `Order-Form-${quote.customerName || 'Draft'}` : 
         `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
       
-      downloadHTMLDocument(content, filename);
+      await downloadPDFDocument(content, filename);
       
       toast({
-        title: "Document Downloaded",
-        description: "Document has been downloaded. You can print it or save as PDF from your browser.",
+        title: "PDF Downloaded",
+        description: "PDF has been generated and downloaded successfully.",
         variant: "default"
       });
     } catch (error) {
       console.error('PDF generation error:', error);
-      toast({
-        title: "PDF Generation Failed",
-        description: "There was an error generating the PDF. Please try again.",
-        variant: "destructive"
-      });
+      
+      // Fallback to HTML download if PDF fails
+      try {
+        const content = generateQuoteHTML(quote, documentType, adminConfig);
+        const filename = documentType === 'order' ? 
+          `Order-Form-${quote.customerName || 'Draft'}` : 
+          `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
+        
+        downloadHTMLDocument(content, filename, { openPrintDialog: true });
+        
+        toast({
+          title: "PDF Generation Failed - HTML Fallback",
+          description: "PDF generation failed, but document opened for printing. You can save as PDF from your browser.",
+          variant: "default"
+        });
+      } catch (fallbackError) {
+        toast({
+          title: "Document Generation Failed",
+          description: "There was an error generating the document. Please try again.",
+          variant: "destructive"
+        });
+      }
     }
   };
 

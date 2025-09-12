@@ -51,33 +51,33 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySe
     saveDetailLevelPreference(newDetailLevel);
   };
 
-  const handlePrint = () => {
-    // Give the DOM a moment to update, then print
-    setTimeout(() => {
-      window.print();
-    }, 100);
+  const handlePrint = async () => {
+    try {
+      const { generateQuoteHTML, downloadHTMLDocument } = await import('@/lib/pdfUtils');
+      const htmlContent = generateQuoteHTML(quote, 'order', adminConfig);
+      const filename = `Quote-${quote.customerName || quote.id}`;
+      
+      downloadHTMLDocument(htmlContent, filename, { openPrintDialog: true });
+    } catch (error) {
+      console.error('Error preparing print document:', error);
+    }
   };
 
   const handleGenerateQuotePDF = async () => {
     try {
-      const { supabase } = await import('@/integrations/supabase/client');
+      const { generateQuoteHTML, generatePDFFromHTML } = await import('@/lib/pdfUtils');
       
-      const response = await supabase.functions.invoke('generate-quote-pdf', {
-        body: {
-          quote,
-          companySettings,
-          adminConfig,
-          type: 'quote'
-        }
-      });
-
-      if (response.error) {
-        console.error('PDF generation error:', response.error);
-        return;
+      const htmlContent = generateQuoteHTML(quote, 'order', adminConfig);
+      const base64PDF = await generatePDFFromHTML(htmlContent);
+      
+      // Convert base64 to blob and download
+      const binaryString = window.atob(base64PDF);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        bytes[i] = binaryString.charCodeAt(i);
       }
-
-      // Create blob URL and download
-      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.style.display = 'none';
