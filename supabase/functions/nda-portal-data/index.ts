@@ -1,15 +1,44 @@
-// Supabase Edge Function: nda-portal-data
-// Validates a token and returns NDA details as JSON for the secure portal and token-based viewers
-// Public (no JWT) but validates token server-side and logs access
-
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.53.1";
-import { getClientIP } from "../_shared/ipUtils.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+function getClientIP(request: Request): string | null {
+  // Get IP from headers in order of preference
+  const xForwardedFor = request.headers.get('x-forwarded-for');
+  const xRealIp = request.headers.get('x-real-ip');
+  
+  // x-forwarded-for can contain multiple IPs separated by commas
+  // Take the first one (original client IP)
+  if (xForwardedFor) {
+    const firstIP = xForwardedFor.split(',')[0].trim();
+    if (isValidIP(firstIP)) {
+      return firstIP;
+    }
+  }
+  
+  // Fallback to x-real-ip
+  if (xRealIp && isValidIP(xRealIp)) {
+    return xRealIp;
+  }
+  
+  return null;
+}
+
+function isValidIP(ip: string): boolean {
+  if (!ip || typeof ip !== 'string') return false;
+  
+  // IPv4 regex
+  const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+  
+  // IPv6 regex (simplified)
+  const ipv6Regex = /^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::1$|^::$/;
+  
+  return ipv4Regex.test(ip) || ipv6Regex.test(ip);
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
