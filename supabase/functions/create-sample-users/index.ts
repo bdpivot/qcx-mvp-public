@@ -1,5 +1,6 @@
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -10,35 +11,42 @@ interface SampleUser {
   email: string;
   password: string;
   full_name: string;
-  role: 'admin' | 'rep' | 'customer';
+  role: 'admin' | 'manager' | 'rep' | 'customer';
   company_name: string;
 }
 
 const sampleUsers: SampleUser[] = [
   {
     email: 'admin.test@company.com',
-    password: 'password123',
+    password: 'SecurePassword123!',
     full_name: 'System Administrator',
     role: 'admin',
     company_name: 'IT Services Company'
   },
   {
+    email: 'manager.test@company.com',
+    password: 'SecurePassword123!',
+    full_name: 'Sales Manager',
+    role: 'manager',
+    company_name: 'IT Services Company'
+  },
+  {
     email: 'rep.test@company.com',
-    password: 'password123',
+    password: 'SecurePassword123!',
     full_name: 'Sales Representative',
     role: 'rep',
     company_name: 'IT Services Company'
   },
   {
     email: 'customer.test@client.com',
-    password: 'password123',
+    password: 'SecurePassword123!',
     full_name: 'John Smith',
     role: 'customer',
     company_name: 'Client Corporation'
   }
 ];
 
-Deno.serve(async (req) => {
+serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
