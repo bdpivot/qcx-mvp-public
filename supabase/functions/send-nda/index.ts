@@ -1,68 +1,39 @@
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.53.1'
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.53.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+};
 
 interface SendNDARequest {
   ndaId: string;
 }
 
-// Rate limiting
-interface RateLimitStore {
-  [key: string]: {
-    count: number;
-    resetTime: number;
-  };
-}
+// Simple in-memory rate limiter
+const rateLimitStore: { [key: string]: { count: number; resetTime: number } } = {};
 
-const rateLimitStore: RateLimitStore = {};
-
-function rateLimit(identifier: string, maxRequests: number, windowMs: number) {
+function rateLimit(identifier: string, maxRequests: number, windowMs: number): boolean {
   const now = Date.now();
-  const key = identifier;
-  
-  // Clean up expired entries
-  for (const storeKey in rateLimitStore) {
-    if (rateLimitStore[storeKey].resetTime < now) {
-      delete rateLimitStore[storeKey];
-    }
-  }
-  
-  let entry = rateLimitStore[key];
+  const entry = rateLimitStore[identifier];
   
   if (!entry || entry.resetTime < now) {
-    entry = {
-      count: 0,
-      resetTime: now + windowMs
-    };
-    rateLimitStore[key] = entry;
+    rateLimitStore[identifier] = { count: 1, resetTime: now + windowMs };
+    return true;
   }
   
   if (entry.count >= maxRequests) {
-    return {
-      allowed: false,
-      remaining: 0,
-      resetTime: entry.resetTime
-    };
+    return false;
   }
   
   entry.count++;
-  
-  return {
-    allowed: true,
-    remaining: maxRequests - entry.count,
-    resetTime: entry.resetTime
-  };
+  return true;
 }
 
 function getClientIdentifier(req: Request): string {
   const ip = req.headers.get('x-forwarded-for') || 
             req.headers.get('x-real-ip') || 
             'unknown';
-  
   return ip.split(',')[0].trim();
 }
 
@@ -72,165 +43,124 @@ function validateUUID(uuid: string): boolean {
 }
 
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  // Rate limiting
-  const clientId = getClientIdentifier(req);
-  const rateLimitResult = rateLimit(clientId, 2, 60 * 1000); // 2 emails per minute
-  
-  if (!rateLimitResult.allowed) {
-    return new Response(
-      JSON.stringify({ error: 'Rate limit exceeded' }),
-      { 
-        status: 429,
-        headers: { 
-          ...corsHeaders, 
-          'Content-Type': 'application/json',
-          'Retry-After': String(Math.ceil((rateLimitResult.resetTime - Date.now()) / 1000))
-        } 
-      }
-    );
+    return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    console.log('Starting send-nda function...');
-    
-    const supabaseClient = createClient(
+    // Rate limiting
+    const clientId = getClientIdentifier(req);
+    if (!rateLimit(clientId, 10, 60000)) { // 10 requests per minute
+      return new Response(
+        JSON.stringify({ error: 'Rate limit exceeded' }),
+        { 
+          status: 429, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      );
+    }
+
+    const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       {
         global: {
-          headers: { Authorization: req.headers.get('Authorization')! },
+          headers: { Authorization: req.headers.get('Authorization') ?? '' },
         },
       }
-    )
+    );
 
-    const rawBody = await req.json().catch(() => ({}));
-    
-    if (!rawBody || !rawBody.ndaId) {
+    const { ndaId }: SendNDARequest = await req.json();
+
+    if (!ndaId || !validateUUID(ndaId)) {
       return new Response(
-        JSON.stringify({ error: 'Missing ndaId in request' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'Valid NDA ID is required' }),
+        { 
+          status: 400, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
       );
     }
-    
-    const { ndaId } = rawBody;
-    
-    // Validate UUID format
-    if (!validateUUID(ndaId)) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid NDA ID format' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-    
-    console.log('NDA ID received:', ndaId);
 
-    // Get NDA details
-    console.log('Fetching NDA details from database...');
-    const { data: nda, error: ndaError } = await supabaseClient
+    // Fetch NDA details
+    const { data: nda, error: ndaError } = await supabase
       .from('ndas')
       .select(`
         *,
-        profiles!rep_id(full_name, company_name)
+        profiles!ndas_customer_id_fkey(full_name, company_name)
       `)
       .eq('id', ndaId)
       .single();
 
-    console.log('NDA fetch result:', { nda: !!nda, error: ndaError });
-
     if (ndaError || !nda) {
-      console.error('NDA not found error:', ndaError);
+      console.error('Error fetching NDA:', ndaError);
       return new Response(
         JSON.stringify({ error: 'NDA not found' }),
-        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        { 
+          status: 404, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
       );
     }
 
-    // Generate secure access token for customer portal
-    console.log('Generating access token...');
-    const { data: tokenData, error: tokenError } = await supabaseClient
-      .rpc('generate_nda_access_token', {
-        nda_uuid: ndaId,
-        expiry_hours: 168 // 7 days
-      });
+    // Generate access token
+    const { data: tokenData, error: tokenError } = await supabase
+      .rpc('generate_nda_access_token', { nda_id_param: ndaId });
 
-    if (tokenError) {
-      console.error('Error generating access token:', tokenError);
+    if (tokenError || !tokenData) {
+      console.error('Error generating token:', tokenError);
       return new Response(
-        JSON.stringify({ error: 'Failed to generate secure access token' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'Failed to generate access token' }),
+        { 
+          status: 500, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
       );
     }
-    console.log('Access token result:', { tokenData, tokenError });
 
-    // Generate secure download URL with token
-    const downloadUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/download-nda?nda_id=${ndaId}&token=${tokenData}`;
-    
-    console.log('Generated secure download URL:', downloadUrl);
+    // Create secure download URL
+    const baseUrl = Deno.env.get('SUPABASE_URL');
+    const signingUrl = `${baseUrl}/functions/v1/secure-customer-nda-portal?token=${tokenData}`;
 
-    // Send email notification using basic fetch (avoiding additional dependencies)
-    const customerPortalUrl = tokenData 
-      ? `https://xckbpzgkkbjoutgvtpjr.lovableproject.com/secure-portal?token=${tokenData}`
-      : downloadUrl;
-
-    // Update NDA status to sent with download URL
-    const { error: updateError } = await supabaseClient
+    // Update NDA status
+    await supabase
       .from('ndas')
       .update({
-        esign_url: downloadUrl,
+        esign_url: signingUrl,
         esign_status: 'sent',
-        status: 'sent',
-        updated_at: new Date().toISOString()
+        status: 'sent'
       })
       .eq('id', ndaId);
 
-    if (updateError) {
-      console.error('Failed to update NDA:', updateError);
-      return new Response(
-        JSON.stringify({ error: 'Failed to update NDA' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Log the send event for security audit
-    await supabaseClient
+    // Log the event
+    await supabase
       .from('security_audit_log')
       .insert({
         event_type: 'nda_sent',
-        resource_type: 'nda',
-        resource_id: ndaId,
-        details: {
-          download_url: downloadUrl,
-          access_token_generated: !!tokenData,
-          client_ip: clientId
-        }
+        details: { nda_id: ndaId, customer_name: nda.profiles?.full_name },
+        ip_address: clientId
       });
 
-    console.log(`NDA ${ndaId} sent with download URL:`, downloadUrl);
-
     return new Response(
-      JSON.stringify({ 
-        success: true, 
-        signingUrl: downloadUrl,
-        requestId: ndaId,
-        customerPortalToken: tokenData
+      JSON.stringify({
+        success: true,
+        signing_url: signingUrl,
+        request_id: tokenData,
+        customer_portal_token: tokenData
       }),
-      { 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200,
       }
     );
 
   } catch (error) {
-    console.error('Error sending NDA:', error);
+    console.error('Edge function error:', error);
     return new Response(
       JSON.stringify({ error: error.message }),
-      { 
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
       }
     );
   }

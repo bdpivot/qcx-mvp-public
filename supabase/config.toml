@@ -35,10 +35,16 @@ port = 54327
 [functions.create-sample-users]
 verify_jwt = false
 
-[functions.invite-user]
+[functions.send-nda]
 verify_jwt = true
 
-[functions.send-nda]
+[functions.nda-portal-data]
+verify_jwt = false
+
+[functions.security-check]
+verify_jwt = false
+
+[functions.invite-user]
 verify_jwt = true
 
 [functions.signwell-webhook]
@@ -57,10 +63,4 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.secure-customer-nda-portal]
-verify_jwt = false
-
-[functions.nda-portal-data]
-verify_jwt = false
-
-[functions.security-check]
 verify_jwt = false

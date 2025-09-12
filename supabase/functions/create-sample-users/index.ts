@@ -1,11 +1,10 @@
-
-import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.52.0'
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.53.1';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+};
 
 interface SampleUser {
   email: string;
@@ -48,11 +47,10 @@ const sampleUsers: SampleUser[] = [
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    // Security check: Verify authorization header
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
       return new Response(
@@ -64,7 +62,6 @@ serve(async (req) => {
       );
     }
 
-    // Additional security: Only allow in development environments
     const isDevelopment = Deno.env.get('ENVIRONMENT') === 'development' || 
                          Deno.env.get('SUPABASE_URL')?.includes('localhost');
     
@@ -88,19 +85,14 @@ serve(async (req) => {
           persistSession: false
         }
       }
-    )
+    );
 
     console.log('Creating sample users...');
     const results = [];
 
-    // SECURITY: Removed dangerous "delete all users" functionality
-    // Only create sample users if they don't already exist
-    console.log('Checking for existing sample users...');
-
     for (const user of sampleUsers) {
       console.log(`Creating user: ${user.email}`);
 
-      // Create the user
       const { data: authUser, error: authError } = await supabaseClient.auth.admin.createUser({
         email: user.email,
         password: user.password,
@@ -118,7 +110,6 @@ serve(async (req) => {
 
       console.log(`Created auth user: ${user.email}`);
 
-      // Update the profile with role and company
       const { error: profileError } = await supabaseClient
         .from('profiles')
         .update({
@@ -145,7 +136,7 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200,
       },
-    )
+    );
   } catch (error) {
     console.error('Edge function error:', error);
     return new Response(
@@ -154,6 +145,6 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400,
       },
-    )
+    );
   }
-})
+});
