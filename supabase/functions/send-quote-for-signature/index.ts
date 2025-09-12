@@ -170,20 +170,20 @@ async function generateQuotePDF(quote: any): Promise<string> {
             </tr>
           </thead>
           <tbody>
-            ${quoteData.items.map((item: any) => `
+            ${quoteData.items?.map((item: any) => `
               <tr>
-                <td>${item.service}</td>
-                <td>${item.description}</td>
-                <td>${item.quantity}</td>
-                <td>$${item.unitPrice.toFixed(2)}</td>
-                <td>$${item.total.toFixed(2)}</td>
+                <td>${item.service || item.productName || ''}</td>
+                <td>${item.description || ''}</td>
+                <td>${item.quantity || 0}</td>
+                <td>$${(item.unitPrice || 0).toFixed(2)}</td>
+                <td>$${(item.total || 0).toFixed(2)}</td>
               </tr>
-            `).join('')}
+            `).join('') || ''}
           </tbody>
         </table>
         
         <div class="total">
-          <p>Total Monthly Amount: $${quote.total_amount.toFixed(2)}</p>
+          <p>Total Monthly Amount: $${(quote.total_amount || 0).toFixed(2)}</p>
         </div>
         
         <div class="signature-section">
@@ -197,11 +197,43 @@ async function generateQuotePDF(quote: any): Promise<string> {
     </html>
   `;
   
-  // Convert HTML to base64 encoded string (simplified for now)
-  // In a real implementation, you'd use a PDF generation library
-  const encoder = new TextEncoder();
-  const data = encoder.encode(htmlContent);
-  return btoa(String.fromCharCode(...data));
+  try {
+    // Use the Puppeteer PDF generation service
+    const pdfResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/generate-pdf-from-html`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${Deno.env.get('SUPABASE_ANON_KEY')}`
+      },
+      body: JSON.stringify({
+        html: htmlContent,
+        options: {
+          format: 'A4',
+          printBackground: true,
+          margin: {
+            top: '0.5in',
+            bottom: '0.5in', 
+            left: '0.5in',
+            right: '0.5in'
+          }
+        }
+      })
+    });
+    
+    const result = await pdfResponse.json();
+    
+    if (!pdfResponse.ok || !result.success) {
+      throw new Error(result.error || 'PDF generation failed');
+    }
+    
+    return result.pdf; // Base64 encoded PDF
+  } catch (error) {
+    console.error('PDF generation failed, falling back to HTML:', error);
+    // Fallback to base64 HTML if PDF generation fails
+    const encoder = new TextEncoder();
+    const data = encoder.encode(htmlContent);
+    return btoa(String.fromCharCode(...data));
+  }
 }
 
 serve(handler);

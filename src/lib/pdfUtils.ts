@@ -210,6 +210,84 @@ export function validateNumericInput(value: any, defaultValue: number = 0): numb
 /**
  * Generate HTML content for quotes
  */
+/**
+ * Generate PDF from HTML using Supabase edge function
+ */
+export async function generatePDFFromHTML(htmlContent: string, options: any = {}): Promise<string> {
+  try {
+    const supabaseUrl = 'https://xckbpzgkkbjoutgvtpjr.supabase.co';
+    const response = await fetch(`${supabaseUrl}/functions/v1/generate-pdf-from-html`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhja2Jwemdra2Jqb3V0Z3Z0cGpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI2OTMwNzEsImV4cCI6MjA2ODI2OTA3MX0.SwcbshHgrFYulWOWA923DC1fyYX_gUiPrMintYW15Ac`
+      },
+      body: JSON.stringify({
+        html: htmlContent,
+        options
+      })
+    });
+
+    const result = await response.json();
+    
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || 'Failed to generate PDF');
+    }
+
+    return result.pdf; // Base64 encoded PDF
+  } catch (error) {
+    console.error('PDF generation failed:', error);
+    throw error;
+  }
+}
+
+/**
+ * Download PDF document
+ */
+export async function downloadPDFDocument(
+  htmlContent: string,
+  filename: string
+): Promise<void> {
+  try {
+    const base64Pdf = await generatePDFFromHTML(htmlContent);
+    
+    // Convert base64 to blob and download
+    const pdfBlob = base64ToBlob(base64Pdf, 'application/pdf');
+    const url = URL.createObjectURL(pdfBlob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${filename}.pdf`;
+    link.style.display = 'none';
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    // Clean up
+    setTimeout(() => URL.revokeObjectURL(url), 100);
+  } catch (error) {
+    console.error('PDF download failed:', error);
+    // Fallback to HTML download
+    downloadHTMLDocument(htmlContent, filename);
+  }
+}
+
+/**
+ * Convert base64 to blob
+ */
+function base64ToBlob(base64: string, contentType: string): Blob {
+  const byteCharacters = atob(base64);
+  const byteNumbers = new Array(byteCharacters.length);
+  
+  for (let i = 0; i < byteCharacters.length; i++) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  
+  const byteArray = new Uint8Array(byteNumbers);
+  return new Blob([byteArray], { type: contentType });
+}
+
 export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum', adminConfig: any): string {
   // Sanitize all user inputs to prevent XSS
   const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');

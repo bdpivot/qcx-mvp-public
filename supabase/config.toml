@@ -40,3 +40,6 @@ verify_jwt = true
 
 [functions.nda-portal-data]
 verify_jwt = false
+
+[functions.generate-pdf-from-html]
+verify_jwt = false
