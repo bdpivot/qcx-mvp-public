@@ -127,4 +127,86 @@ All colors MUST be HSL.
     font-size: 10pt;
     line-height: 1.2;
   }
+
+  /* Print styles for quote preview */
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    
+    .print-area, .print-area * {
+      visibility: visible;
+    }
+    
+    .print-area {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      font-family: 'Calibri', Arial, sans-serif;
+      font-size: 11pt;
+      line-height: 1.4;
+      color: black;
+      background: white;
+    }
+    
+    .print-area table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-bottom: 1rem;
+    }
+    
+    .print-area th, .print-area td {
+      border: 1px solid #000;
+      padding: 8px;
+      text-align: left;
+    }
+    
+    .print-area th {
+      background-color: #f5f5f5;
+      font-weight: bold;
+    }
+    
+    .print-area .text-right {
+      text-align: right;
+    }
+    
+    .print-area .text-center {
+      text-align: center;
+    }
+    
+    .print-area .font-bold {
+      font-weight: bold;
+    }
+    
+    .print-area .text-primary {
+      color: #1e40af;
+    }
+    
+    .print-area .bg-muted {
+      background-color: #f5f5f5;
+    }
+    
+    .print-area .border-t {
+      border-top: 1px solid #000;
+    }
+    
+    .print-area .border-b {
+      border-bottom: 1px solid #000;
+    }
+    
+    /* Hide non-print elements */
+    .no-print {
+      display: none !important;
+    }
+    
+    /* Page breaks */
+    .page-break {
+      page-break-before: always;
+    }
+    
+    .avoid-break {
+      page-break-inside: avoid;
+    }
+  }
 }
