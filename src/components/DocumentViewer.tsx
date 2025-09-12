@@ -291,15 +291,6 @@ export function DocumentViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }:
                 Print as PDF
               </Button>
               <Button
-                variant="outline"
-                size="sm"
-                onClick={handleDownloadHTML}
-                className="flex items-center gap-2"
-              >
-                <Download className="w-4 h-4" />
-                Download HTML
-              </Button>
-              <Button
                 variant="ghost"
                 size="sm"
                 onClick={onClose}

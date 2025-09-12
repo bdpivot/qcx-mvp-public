@@ -859,24 +859,23 @@ const QuoteCalculator: React.FC = () => {
       const htmlContent = pdfGenerator['generateQuoteHTML'](quote, documentType, adminConfig);
       
       try {
-        const response = await supabase.functions.invoke('generate-pdf', {
-          body: {
-            htmlContent: htmlContent,
-            filename: documentType === 'order' ? 
-              `Order-Form-${quote.customerName || 'Draft'}` : 
-              `Microsoft-Addendum-${quote.customerName || 'Draft'}`
-          }
+        // For e-signature, we need to generate content but sending is not implemented yet
+        // This functionality requires proper document signing integration
+        toast({
+          title: "E-Signature Feature",
+          description: "E-signature functionality requires additional setup. Use Print/PDF for now.",
+          variant: "default"
         });
+        return;
 
-        if (response.error) {
-          throw new Error(response.error.message || 'PDF generation failed');
-        }
-
-        // Return the PDF blob for further processing
-        return new Blob([response.data], { type: 'application/pdf' });
       } catch (error) {
-        console.error('PDF generation failed:', error);
-        throw error;
+        console.error('E-signature setup failed:', error);
+        toast({
+          title: "E-Signature Failed",
+          description: "Unable to set up e-signature. Use Print/PDF instead.",
+          variant: "destructive"
+        });
+        return;
       }
       const blob = new Blob([htmlContent], { type: 'text/html' });
       const reader = new FileReader();
@@ -920,21 +919,21 @@ const QuoteCalculator: React.FC = () => {
         `Order-Form-${quote.customerName || 'Draft'}` : 
         `Microsoft-Addendum-${quote.customerName || 'Draft'}`;
 
-      const response = await supabase.functions.invoke('generate-pdf', {
-        body: {
-          htmlContent: content,
-          filename: filename
-        }
-      });
-
-      if (response.error) {
-        throw new Error(response.error.message);
+      // Open print window with the content
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        throw new Error('Print window blocked by browser. Please allow popups and try again.');
       }
 
-      // Convert response to blob and open in new tab
-      const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      window.open(url, '_blank');
+      printWindow.document.write(content);
+      printWindow.document.close();
+      
+      printWindow.onload = () => {
+        printWindow.focus();
+        setTimeout(() => {
+          printWindow.print();
+        }, 250);
+      };
 
       toast({
         title: "Preview Opened",
