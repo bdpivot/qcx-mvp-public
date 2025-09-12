@@ -1,8 +1,6 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.53.1'
 import { Resend } from 'npm:resend@2.0.0'
-import { rateLimit, getClientIdentifier, rateLimitConfigs } from '../_shared/rateLimitEdge.ts'
-import { validateRequestPayload, validateUUID, sanitizeInput, logSecurityEvent } from '../_shared/securityValidation.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,6 +9,129 @@ const corsHeaders = {
 
 interface SendNDARequest {
   ndaId: string;
+}
+
+// Rate limiting configuration
+interface RateLimitStore {
+  [key: string]: {
+    count: number;
+    resetTime: number;
+  };
+}
+
+const rateLimitStore: RateLimitStore = {};
+
+interface RateLimitConfig {
+  windowMs: number;
+  maxRequests: number;
+}
+
+interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetTime: number;
+}
+
+function rateLimit(identifier: string, config: RateLimitConfig): RateLimitResult {
+  const now = Date.now();
+  const key = identifier;
+  
+  // Clean up expired entries
+  for (const storeKey in rateLimitStore) {
+    if (rateLimitStore[storeKey].resetTime < now) {
+      delete rateLimitStore[storeKey];
+    }
+  }
+  
+  let entry = rateLimitStore[key];
+  
+  if (!entry || entry.resetTime < now) {
+    entry = {
+      count: 0,
+      resetTime: now + config.windowMs
+    };
+    rateLimitStore[key] = entry;
+  }
+  
+  if (entry.count >= config.maxRequests) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetTime: entry.resetTime
+    };
+  }
+  
+  entry.count++;
+  
+  return {
+    allowed: true,
+    remaining: config.maxRequests - entry.count,
+    resetTime: entry.resetTime
+  };
+}
+
+function getClientIdentifier(req: Request): string {
+  const ip = req.headers.get('x-forwarded-for') || 
+            req.headers.get('x-real-ip') || 
+            'unknown';
+  
+  return ip.split(',')[0].trim();
+}
+
+// Security validation functions
+interface ValidationResult {
+  isValid: boolean;
+  errors: string[];
+}
+
+function validateRequestPayload(payload: any, requiredFields: string[] = []): ValidationResult {
+  const errors: string[] = [];
+  
+  if (!payload || typeof payload !== 'object') {
+    errors.push('Invalid payload format');
+    return { isValid: false, errors };
+  }
+  
+  for (const field of requiredFields) {
+    if (!(field in payload) || payload[field] === undefined || payload[field] === null) {
+      errors.push(`Missing required field: ${field}`);
+    }
+  }
+  
+  const payloadSize = JSON.stringify(payload).length;
+  if (payloadSize > 1000000) { // 1MB limit
+    errors.push('Payload too large');
+  }
+  
+  return {
+    isValid: errors.length === 0,
+    errors
+  };
+}
+
+function validateUUID(uuid: string): boolean {
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(uuid);
+}
+
+async function logSecurityEvent(supabase: any, eventType: string, details: any, req: Request) {
+  try {
+    if (supabase) {
+      await supabase
+        .from('security_audit_log')
+        .insert({
+          event_type: eventType,
+          resource_type: 'api',
+          details: {
+            ...details,
+            user_agent: req.headers.get('user-agent'),
+            timestamp: new Date().toISOString()
+          }
+        });
+    }
+  } catch (error) {
+    console.error('Failed to log security event:', error);
+  }
 }
 
 const resend = new Resend(Deno.env.get('RESEND_API_KEY'))
@@ -23,10 +144,10 @@ serve(async (req) => {
 
   // Rate limiting
   const clientId = getClientIdentifier(req);
-  const rateLimitResult = rateLimit(clientId, rateLimitConfigs.email);
+  const rateLimitResult = rateLimit(clientId, { windowMs: 60 * 1000, maxRequests: 2 }); // 2 emails per minute
   
   if (!rateLimitResult.allowed) {
-    logSecurityEvent(null, 'rate_limit_exceeded', { 
+    await logSecurityEvent(null, 'rate_limit_exceeded', { 
       endpoint: 'send-nda',
       ip: clientId,
       resetTime: rateLimitResult.resetTime 
