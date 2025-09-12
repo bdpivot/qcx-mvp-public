@@ -12,13 +12,19 @@ import { formatDateForDisplay } from "@/lib/dateUtils";
 
 interface Quote {
   id: string;
-  company_name: string;
-  contact_name: string;
-  contact_email: string;
+  company_name_masked: string;
+  contact_name_masked: string;
   created_at: string;
-  updated_at: string;
   status: string;
   quote_data: any;
+  quote_number: string;
+  total_amount: number;
+  approval_required: boolean;
+  approval_status: string;
+  esign_status: string;
+  rep_id: string;
+  // Optional fields
+  updated_at?: string;
   notes?: string;
 }
 
@@ -37,10 +43,7 @@ export default function QuoteList() {
   const fetchQuotes = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('quotes')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data, error } = await supabase.rpc('get_quotes_list');
 
       if (error) {
         console.error('Error fetching quotes:', error);
@@ -131,24 +134,24 @@ export default function QuoteList() {
             <Card key={quote.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
-                  <div className="space-y-2">
-                    <div className="flex items-center space-x-2">
-                      <h3 className="font-semibold text-lg">{quote.company_name || 'Draft Quote'}</h3>
-                      <Badge className={getStatusColor(quote.status)}>
-                        {quote.status || 'draft'}
-                      </Badge>
+                    <div className="space-y-2">
+                      <div className="flex items-center space-x-2">
+                        <h3 className="font-semibold text-lg">{quote.company_name_masked || 'Draft Quote'}</h3>
+                        <Badge className={getStatusColor(quote.status)}>
+                          {quote.status || 'draft'}
+                        </Badge>
+                      </div>
+                      <p className="text-muted-foreground">Protected</p>
+                      <p className="text-sm text-muted-foreground">Contact: {quote.contact_name_masked}</p>
+                      <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                        <span>Created: {formatDateForDisplay(new Date(quote.created_at))}</span>
+                      </div>
+                      {quote.notes && (
+                        <p className="text-sm text-muted-foreground max-w-md truncate">
+                          {quote.notes}
+                        </p>
+                      )}
                     </div>
-                    <p className="text-muted-foreground">{quote.contact_email}</p>
-                    <p className="text-sm text-muted-foreground">Contact: {quote.contact_name}</p>
-                    <div className="flex items-center space-x-4 text-sm text-muted-foreground">
-                      <span>Created: {formatDateForDisplay(new Date(quote.created_at))}</span>
-                    </div>
-                    {quote.notes && (
-                      <p className="text-sm text-muted-foreground max-w-md truncate">
-                        {quote.notes}
-                      </p>
-                    )}
-                  </div>
                   <div className="flex items-center space-x-2">
                     <Button variant="outline" size="sm" asChild>
                       <Link to={`/quotes/${quote.id}`}>

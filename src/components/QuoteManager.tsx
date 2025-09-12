@@ -24,13 +24,16 @@ import { useAuth } from '@/hooks/useAuth';
 interface Quote {
   id: string;
   quote_number: string;
-  company_name: string;
-  contact_name: string;
-  contact_email: string;
+  company_name_masked: string;
+  contact_name_masked: string;
   total_amount: number;
   status: string;
   created_at: string;
   quote_data: any;
+  rep_id: string;
+  approval_required: boolean;
+  approval_status: string;
+  esign_status: string;
 }
 
 export function QuoteManager() {
@@ -52,10 +55,7 @@ export function QuoteManager() {
 
   const fetchQuotes = async () => {
     try {
-      const { data, error } = await supabase
-        .from('quotes')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const { data, error } = await supabase.rpc('get_quotes_list');
 
       if (error) throw error;
       setQuotes(data || []);
@@ -76,8 +76,8 @@ export function QuoteManager() {
 
     if (searchTerm) {
       filtered = filtered.filter(quote => 
-        quote.company_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        quote.contact_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        quote.company_name_masked.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        quote.contact_name_masked.toLowerCase().includes(searchTerm.toLowerCase()) ||
         quote.quote_number.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
@@ -248,12 +248,12 @@ export function QuoteManager() {
                     <TableCell className="font-medium">
                       {quote.quote_number}
                     </TableCell>
-                    <TableCell>{quote.company_name}</TableCell>
+                    <TableCell>{quote.company_name_masked}</TableCell>
                     <TableCell>
                       <div>
-                        <div className="font-medium">{quote.contact_name}</div>
+                        <div className="font-medium">{quote.contact_name_masked}</div>
                         <div className="text-sm text-muted-foreground">
-                          {quote.contact_email}
+                          Protected
                         </div>
                       </div>
                     </TableCell>

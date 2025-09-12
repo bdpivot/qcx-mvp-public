@@ -555,11 +555,7 @@ const QuoteCalculator: React.FC = () => {
 
   const fetchRecentQuotes = async () => {
     try {
-      const { data, error } = await supabase
-        .from('quotes')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(5);
+      const { data, error } = await supabase.rpc('get_recent_quotes_summary', { limit_count: 5 });
 
       if (error) throw error;
       setRecentQuotes(data || []);

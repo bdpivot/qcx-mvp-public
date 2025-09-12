@@ -994,6 +994,35 @@ export type Database = {
           total_amount: number
         }[]
       }
+      get_quotes_list: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          approval_required: boolean
+          approval_status: string
+          company_name_masked: string
+          contact_name_masked: string
+          created_at: string
+          esign_status: string
+          id: string
+          quote_data: Json
+          quote_number: string
+          rep_id: string
+          status: string
+          total_amount: number
+        }[]
+      }
+      get_recent_quotes_summary: {
+        Args: { limit_count?: number }
+        Returns: {
+          company_name_masked: string
+          created_at: string
+          id: string
+          quote_data: Json
+          quote_number: string
+          status: string
+          total_amount: number
+        }[]
+      }
       has_permission: {
         Args: { _permission: string; _user_id: string }
         Returns: boolean

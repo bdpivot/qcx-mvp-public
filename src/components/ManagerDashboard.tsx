@@ -24,18 +24,20 @@ import { useAuth } from '@/hooks/useAuth';
 interface Quote {
   id: string;
   quote_number: string;
-  company_name: string;
-  contact_name: string;
-  contact_email: string;
+  company_name_masked: string;
+  contact_name_masked: string;
   total_amount: number;
   status: string;
   created_at: string;
   approval_required: boolean;
   approval_status: string;
-  approved_by: string | null;
-  approved_at: string | null;
-  approval_notes: string | null;
+  esign_status: string;
   quote_data: any;
+  rep_id: string;
+  // Additional fields for approval tracking
+  approved_by?: string | null;
+  approved_at?: string | null;
+  approval_notes?: string | null;
 }
 
 export function ManagerDashboard() {
@@ -53,28 +55,17 @@ export function ManagerDashboard() {
 
   const fetchPendingQuotes = async () => {
     try {
-      // Use secure query with audit logging for manager access to customer data
-      const { data, error } = await supabase
-        .from('quotes')
-        .select('*')
-        .eq('approval_required', true)
-        .order('created_at', { ascending: false });
+      // Use secure function with audit logging for manager access to customer data
+      const { data, error } = await supabase.rpc('get_quotes_list');
 
       if (error) throw error;
       
-      // Log access to customer data for security audit
-      if (data && data.length > 0) {
-        try {
-          await supabase.rpc('log_customer_data_access', {
-            quote_uuid: data[0].id,
-            access_method: 'manager_dashboard_bulk_access'
-          });
-        } catch (auditError) {
-          console.error('Error logging audit:', auditError);
-        }
-      }
+      // Filter for approval-required quotes on the client side
+      const approvalQuotes = (data || []).filter((quote: Quote) => 
+        quote.approval_required
+      );
       
-      setQuotes(data || []);
+      setQuotes(approvalQuotes);
     } catch (error) {
       console.error('Error fetching quotes:', error);
       toast({
@@ -273,12 +264,12 @@ export function ManagerDashboard() {
                       <TableCell className="font-medium">
                         {quote.quote_number}
                       </TableCell>
-                      <TableCell>{quote.company_name}</TableCell>
+                      <TableCell>{quote.company_name_masked}</TableCell>
                       <TableCell>
                         <div>
-                          <div className="font-medium">{quote.contact_name}</div>
+                          <div className="font-medium">{quote.contact_name_masked}</div>
                           <div className="text-sm text-muted-foreground">
-                            {quote.contact_email}
+                            Protected
                           </div>
                         </div>
                       </TableCell>
@@ -351,11 +342,11 @@ export function ManagerDashboard() {
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <Label className="font-medium">Company:</Label>
-                  <p>{selectedQuote.company_name}</p>
+                  <p>{selectedQuote.company_name_masked}</p>
                 </div>
                 <div>
                   <Label className="font-medium">Contact:</Label>
-                  <p>{selectedQuote.contact_name}</p>
+                  <p>{selectedQuote.contact_name_masked}</p>
                 </div>
                 <div>
                   <Label className="font-medium">Amount:</Label>
