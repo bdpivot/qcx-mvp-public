@@ -1,11 +1,10 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getClientIP } from "../_shared/ipUtils.ts"
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.53.1";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+};
 
 interface SignwellWebhookPayload {
   signature_request: {
@@ -13,6 +12,23 @@ interface SignwellWebhookPayload {
     status: string;
     signing_url?: string;
   };
+}
+
+// IP utility function
+function getClientIP(request: Request): string | null {
+  const xForwardedFor = request.headers.get('x-forwarded-for');
+  const xRealIp = request.headers.get('x-real-ip');
+  
+  if (xForwardedFor) {
+    const firstIP = xForwardedFor.split(',')[0].trim();
+    return firstIP;
+  }
+  
+  if (xRealIp) {
+    return xRealIp;
+  }
+  
+  return null;
 }
 
 async function verifySignwellSignature(
@@ -57,7 +73,7 @@ serve(async (req) => {
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    );
 
     // Get the raw payload for signature verification
     const rawPayload = await req.text();

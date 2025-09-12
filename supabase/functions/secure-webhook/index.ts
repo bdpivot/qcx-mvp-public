@@ -1,5 +1,5 @@
-import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.53.1";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,7 +14,45 @@ interface SignwellWebhookPayload {
   };
 }
 
-// Simple HMAC verification function
+// IP utility functions
+function extractSingleIP(request: Request): string | null {
+  const xForwardedFor = request.headers.get('x-forwarded-for');
+  const xRealIp = request.headers.get('x-real-ip');
+  
+  if (xForwardedFor) {
+    const firstIP = xForwardedFor.split(',')[0].trim();
+    if (isValidIP(firstIP)) {
+      return firstIP;
+    }
+  }
+  
+  if (xRealIp && isValidIP(xRealIp)) {
+    return xRealIp;
+  }
+  
+  return null;
+}
+
+function isValidIP(ip: string): boolean {
+  if (!ip || typeof ip !== 'string') return false;
+  
+  const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+  const ipv6Regex = /^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::1$|^::$/;
+  
+  return ipv4Regex.test(ip) || ipv6Regex.test(ip);
+}
+
+function getClientIP(request: Request): string | null {
+  const ip = extractSingleIP(request);
+  
+  if (!ip || ip === 'unknown' || ip === '') {
+    return null;
+  }
+  
+  return ip;
+}
+
+// HMAC verification function
 async function verifySignwellSignature(
   payload: string,
   signature: string,
@@ -197,7 +235,9 @@ serve(async (req) => {
           signature_request_id: signature_request.id,
           status: signature_request.status,
           signed_at: signature_request.signed_at
-        }
+        },
+        ip_address: getClientIP(req),
+        user_agent: req.headers.get('user-agent')
       });
 
     console.log('NDA updated successfully:', nda.id, 'Status:', signature_request.status);
