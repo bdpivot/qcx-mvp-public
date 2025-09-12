@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.53.1';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.53.1";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -9,142 +9,106 @@ const corsHeaders = {
 interface SampleUser {
   email: string;
   password: string;
-  full_name: string;
-  role: 'admin' | 'manager' | 'rep' | 'customer';
-  company_name: string;
+  fullName: string;
+  role: string;
+  companyName: string;
 }
 
 const sampleUsers: SampleUser[] = [
   {
-    email: 'admin.test@company.com',
-    password: 'SecurePassword123!',
-    full_name: 'System Administrator',
-    role: 'admin',
-    company_name: 'IT Services Company'
+    email: "admin@company.com",
+    password: "SecurePass123!",
+    fullName: "Admin User",
+    role: "admin",
+    companyName: "Tech Solutions Inc"
   },
   {
-    email: 'manager.test@company.com',
-    password: 'SecurePassword123!',
-    full_name: 'Sales Manager',
-    role: 'manager',
-    company_name: 'IT Services Company'
+    email: "manager@company.com", 
+    password: "SecurePass123!",
+    fullName: "Manager User",
+    role: "manager",
+    companyName: "Tech Solutions Inc"
   },
   {
-    email: 'rep.test@company.com',
-    password: 'SecurePassword123!',
-    full_name: 'Sales Representative',
-    role: 'rep',
-    company_name: 'IT Services Company'
+    email: "rep@company.com",
+    password: "SecurePass123!",
+    fullName: "Sales Rep",
+    role: "rep", 
+    companyName: "Tech Solutions Inc"
   },
   {
-    email: 'customer.test@client.com',
-    password: 'SecurePassword123!',
-    full_name: 'John Smith',
-    role: 'customer',
-    company_name: 'Client Corporation'
+    email: "customer@client.com",
+    password: "SecurePass123!",
+    fullName: "Customer User",
+    role: "customer",
+    companyName: "Client Corp"
   }
 ];
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: 'Authorization header required' }),
-        { 
-          status: 401, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
-    }
-
-    const isDevelopment = Deno.env.get('ENVIRONMENT') === 'development' || 
-                         Deno.env.get('SUPABASE_URL')?.includes('localhost');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     
-    if (!isDevelopment) {
-      console.log('Sample user creation blocked in production environment');
-      return new Response(
-        JSON.stringify({ error: 'Sample user creation is only allowed in development environments' }),
-        { 
-          status: 403, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        }
-      );
-    }
-
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false
-        }
-      }
-    );
-
-    console.log('Creating sample users...');
-    const results = [];
-
-    for (const user of sampleUsers) {
-      console.log(`Creating user: ${user.email}`);
-
-      const { data: authUser, error: authError } = await supabaseClient.auth.admin.createUser({
-        email: user.email,
-        password: user.password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: user.full_name
-        }
+    if (!supabaseUrl || !serviceRoleKey) {
+      return new Response(JSON.stringify({ error: 'Server configuration missing' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders }
       });
+    }
 
-      if (authError) {
-        console.error('Error creating user:', authError);
-        results.push({ email: user.email, status: 'error', error: authError.message });
-        continue;
-      }
+    const supabaseClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
 
-      console.log(`Created auth user: ${user.email}`);
+    const results = [];
+    
+    for (const user of sampleUsers) {
+      try {
+        const { data: authUser, error: authError } = await supabaseClient.auth.admin.createUser({
+          email: user.email,
+          password: user.password,
+          email_confirm: true
+        });
 
-      const { error: profileError } = await supabaseClient
-        .from('profiles')
-        .update({
-          role: user.role,
-          company_name: user.company_name,
-          full_name: user.full_name
-        })
-        .eq('user_id', authUser.user.id);
+        if (authError) {
+          results.push({ email: user.email, success: false, error: authError.message });
+          continue;
+        }
 
-      if (profileError) {
-        console.error('Error updating profile:', profileError);
-        results.push({ email: user.email, status: 'profile_error', error: profileError.message });
-      } else {
-        console.log(`Updated profile for: ${user.email}`);
-        results.push({ email: user.email, status: 'created', role: user.role });
+        const { error: profileError } = await supabaseClient
+          .from('profiles')
+          .update({
+            role: user.role,
+            company_name: user.companyName,
+            full_name: user.fullName
+          })
+          .eq('id', authUser.user?.id);
+
+        if (profileError) {
+          results.push({ email: user.email, success: false, error: profileError.message });
+        } else {
+          results.push({ email: user.email, success: true, userId: authUser.user?.id });
+        }
+        
+      } catch (error) {
+        results.push({ email: user.email, success: false, error: error.message });
       }
     }
 
-    console.log('Sample users creation completed:', results);
+    return new Response(JSON.stringify({ results }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders }
+    });
 
-    return new Response(
-      JSON.stringify({ results }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 200,
-      },
-    );
   } catch (error) {
-    console.error('Edge function error:', error);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 400,
-      },
-    );
+    return new Response(JSON.stringify({ error: 'Internal server error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders }
+    });
   }
 });

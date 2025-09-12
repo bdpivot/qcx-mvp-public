@@ -7,12 +7,9 @@ const corsHeaders = {
 };
 
 function getClientIP(request: Request): string | null {
-  // Get IP from headers in order of preference
   const xForwardedFor = request.headers.get('x-forwarded-for');
   const xRealIp = request.headers.get('x-real-ip');
   
-  // x-forwarded-for can contain multiple IPs separated by commas
-  // Take the first one (original client IP)
   if (xForwardedFor) {
     const firstIP = xForwardedFor.split(',')[0].trim();
     if (isValidIP(firstIP)) {
@@ -20,7 +17,6 @@ function getClientIP(request: Request): string | null {
     }
   }
   
-  // Fallback to x-real-ip
   if (xRealIp && isValidIP(xRealIp)) {
     return xRealIp;
   }
@@ -31,10 +27,7 @@ function getClientIP(request: Request): string | null {
 function isValidIP(ip: string): boolean {
   if (!ip || typeof ip !== 'string') return false;
   
-  // IPv4 regex
   const ipv4Regex = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-  
-  // IPv6 regex (simplified)
   const ipv6Regex = /^(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}$|^::1$|^::$/;
   
   return ipv4Regex.test(ip) || ipv6Regex.test(ip);
@@ -93,7 +86,7 @@ serve(async (req) => {
       });
     }
 
-    // Update access tracking (best-effort)
+    // Update access tracking
     await supabase
       .from("nda_access_tokens")
       .update({ accessed_at: new Date().toISOString(), access_count: (tokenRow.access_count || 0) + 1 })
@@ -119,7 +112,7 @@ serve(async (req) => {
       });
     }
 
-    // Log access in audit (best-effort)
+    // Log access
     await supabase.from("security_audit_log").insert({
       event_type: "nda_portal_view",
       resource_type: "nda",
@@ -129,7 +122,7 @@ serve(async (req) => {
       ip_address: getClientIP(req),
     });
 
-    // Redact potential emails in content for public portal
+    // Sanitize content
     const sanitizedContent = (nda.content || '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
     const safeNda = {
       id: nda.id,
@@ -145,7 +138,7 @@ serve(async (req) => {
       profiles: nda.profiles,
     };
 
-    const responseBody = {
+    return new Response(JSON.stringify({
       nda: safeNda,
       token: {
         id: tokenRow.id,
@@ -153,9 +146,7 @@ serve(async (req) => {
         expires_at: tokenRow.expires_at,
         access_count: (tokenRow.access_count || 0) + 1,
       },
-    };
-
-    return new Response(JSON.stringify(responseBody), {
+    }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });
