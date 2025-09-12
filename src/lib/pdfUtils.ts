@@ -206,3 +206,105 @@ export function validateNumericInput(value: any, defaultValue: number = 0): numb
   const parsed = parseFloat(value);
   return isNaN(parsed) ? defaultValue : Math.max(0, parsed);
 }
+
+/**
+ * Generate HTML content for quotes
+ */
+export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum', adminConfig: any): string {
+  // Sanitize all user inputs to prevent XSS
+  const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
+  const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
+  const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
+  const safeNotes = escapeHtml(quote.notes || '');
+
+  // Filter items based on document type
+  const itemsToShow = documentType === 'addendum' 
+    ? quote.items.filter((item: any) => item.category === 'Microsoft Products')
+    : quote.items;
+
+  const itemsSubtotal = itemsToShow.reduce((sum: number, item: any) => sum + item.total, 0);
+  const tax = itemsSubtotal * (quote.taxRate / 100);
+  const total = itemsSubtotal + tax;
+
+  const getTermLanguage = (contractTerm: string) => {
+    switch (contractTerm) {
+      case 'monthly': return 'month-to-month';
+      case 'annual': return '12-month';
+      case '3year': return '36-month';
+      default: return contractTerm;
+    }
+  };
+
+  return `
+    <div class="document">
+      <div class="header">
+        <h1>${documentType === 'order' ? 'Service Order Form' : 'Microsoft Products Addendum'}</h1>
+        <p><strong>Date:</strong> ${safeCreatedDate}</p>
+        ${quote.orderNumber ? `<p><strong>Order #:</strong> ${escapeHtml(quote.orderNumber)}</p>` : ''}
+      </div>
+
+      <div class="customer-info">
+        <h2>Customer Information</h2>
+        <p><strong>Company:</strong> ${safeCustomerName}</p>
+        <p><strong>Contact Email:</strong> ${safeCustomerEmail}</p>
+      </div>
+
+      ${itemsToShow.length > 0 ? `
+        <table>
+          <thead>
+            <tr>
+              <th>Product/Service</th>
+              <th>Quantity</th>
+              <th>Unit Price</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsToShow.map((item: any) => `
+              <tr>
+                <td>${escapeHtml(item.productName)}</td>
+                <td>${formatNumber(item.quantity)}</td>
+                <td>${formatCurrency(item.unitPrice)}</td>
+                <td>${formatCurrency(item.total)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div class="total-section">
+          <p><strong>Subtotal: ${formatCurrency(itemsSubtotal)}</strong></p>
+          ${quote.taxRate > 0 ? `<p><strong>Tax (${formatNumber(quote.taxRate)}%): ${formatCurrency(tax)}</strong></p>` : ''}
+          <p><strong>Total: ${formatCurrency(total)}</strong></p>
+        </div>
+      ` : '<p>No items to display.</p>'}
+
+      ${safeNotes ? `
+        <div class="notes">
+          <h2>Notes</h2>
+          <p>${safeNotes}</p>
+        </div>
+      ` : ''}
+
+      <div class="signature-section">
+        <h2>Customer Approval</h2>
+        <div class="flex-signature">
+          <div>
+            <div class="signature-box">
+              <span class="signature-label">Customer Signature</span>
+            </div>
+          </div>
+          <div>
+            <div class="signature-box">
+              <span class="signature-label">Date</span>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top: 40px;">
+          <p>Print Name: _______________________</p>
+          <p>Title: _____________________________</p>
+          <p>Date: _____________________________</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
