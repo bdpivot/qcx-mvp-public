@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "./ui/badge";
 import { CompanySettingsForm } from "./CompanySettingsForm";
+import { PDFFormatSettings } from "./PDFFormatSettings";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 
 export function AdminPanel() {
   const { isAdmin, profile } = useAuth();
@@ -58,23 +60,38 @@ export function AdminPanel() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <CompanySettingsForm />
-      
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Current User Info</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <div><strong>Name:</strong> {profile?.full_name}</div>
-            <div><strong>Email:</strong> {profile?.email}</div>
-            <div><strong>Role:</strong> <Badge>{profile?.role}</Badge></div>
-            <div><strong>Company:</strong> {profile?.company_name}</div>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="p-6">
+      <Tabs defaultValue="company" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="company">Company Settings</TabsTrigger>
+          <TabsTrigger value="pdf">PDF Format</TabsTrigger>
+          <TabsTrigger value="user">User Info</TabsTrigger>
+        </TabsList>
+        
+        <TabsContent value="company">
+          <CompanySettingsForm />
+        </TabsContent>
+        
+        <TabsContent value="pdf">
+          <PDFFormatSettings />
+        </TabsContent>
+        
+        <TabsContent value="user">
+          <Card>
+            <CardHeader>
+              <CardTitle>Current User Info</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <div><strong>Name:</strong> {profile?.full_name}</div>
+                <div><strong>Email:</strong> {profile?.email}</div>
+                <div><strong>Role:</strong> <Badge>{profile?.role}</Badge></div>
+                <div><strong>Company:</strong> {profile?.company_name}</div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

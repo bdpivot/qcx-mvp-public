@@ -5,6 +5,7 @@
 
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import type { PDFFormatConfig } from '@/components/PDFFormatSettings';
 
 interface PDFOptions {
   margin?: number;
@@ -156,25 +157,80 @@ export function downloadPDFBlob(blob: Blob, filename: string): void {
 }
 
 /**
- * Generate NDA PDF from content
+ * Generate NDA PDF from content with configurable formatting
  */
 export async function generateNDAPDF(
   nda: any,
-  filename?: string
+  filename?: string,
+  formatConfig?: PDFFormatConfig
 ): Promise<GeneratePDFResult> {
   const ndaFilename = filename || `NDA_${nda.client_company || nda.client_name || 'Document'}`;
   
-  // Create formatted HTML for NDA
+  // Use default config if none provided
+  const config: PDFFormatConfig = formatConfig || {
+    format: 'a4',
+    orientation: 'portrait',
+    margin: 0.5,
+    fontFamily: 'Arial, sans-serif',
+    fontSize: 12,
+    lineHeight: 1.6,
+    primaryColor: '#333333',
+    textColor: '#000000',
+    backgroundColor: '#ffffff',
+    showLogo: true,
+    logoSize: 60,
+    showHeader: true,
+    headerText: 'Non-Disclosure Agreement',
+    showFooter: true,
+    footerText: 'Confidential and Proprietary',
+    showPageNumbers: true,
+    showBorder: false,
+    contentSpacing: 20,
+    sectionSpacing: 30
+  };
+  
+  // Create formatted HTML for NDA using configuration
   const htmlContent = `
-    <div style="max-width: 800px; margin: 0 auto; padding: 40px 20px; font-family: Arial, sans-serif; line-height: 1.6;">
-      <header style="text-align: center; margin-bottom: 40px; border-bottom: 2px solid #333; padding-bottom: 20px;">
-        <h1 style="margin: 0; font-size: 24px; font-weight: bold;">Non-Disclosure Agreement</h1>
-        <p style="margin: 10px 0 0 0; color: #666;">Confidential Document</p>
-      </header>
+    <div style="
+      max-width: 800px; 
+      margin: 0 auto; 
+      padding: ${config.contentSpacing}px; 
+      font-family: ${config.fontFamily}; 
+      font-size: ${config.fontSize}px;
+      line-height: ${config.lineHeight};
+      color: ${config.textColor};
+      background-color: ${config.backgroundColor};
+      ${config.showBorder ? `border: 1px solid ${config.primaryColor}; border-radius: 8px;` : ''}
+    ">
+      ${config.showHeader ? `
+        <header style="
+          text-align: center; 
+          margin-bottom: ${config.sectionSpacing}px; 
+          border-bottom: 2px solid ${config.primaryColor}; 
+          padding-bottom: ${config.contentSpacing}px;
+        ">
+          <h1 style="
+            margin: 0; 
+            font-size: ${config.fontSize * 2}px; 
+            font-weight: bold; 
+            color: ${config.primaryColor};
+          ">${config.headerText}</h1>
+          <p style="margin: 10px 0 0 0; color: ${config.primaryColor};">Confidential Document</p>
+        </header>
+      ` : ''}
 
-      <div style="margin-bottom: 30px;">
-        <h2 style="font-size: 18px; margin-bottom: 15px; color: #333;">Document Information</h2>
-        <div style="background: #f9f9f9; padding: 20px; border-radius: 8px;">
+      <div style="margin-bottom: ${config.sectionSpacing}px;">
+        <h2 style="
+          font-size: ${config.fontSize * 1.5}px; 
+          margin-bottom: 15px; 
+          color: ${config.primaryColor};
+        ">Document Information</h2>
+        <div style="
+          background: ${config.backgroundColor === '#ffffff' ? '#f9f9f9' : 'rgba(0,0,0,0.05)'}; 
+          padding: ${config.contentSpacing}px; 
+          border-radius: 8px;
+          border: 1px solid ${config.primaryColor}20;
+        ">
           ${nda.client_company ? `<p><strong>Client Company:</strong> ${nda.client_company}</p>` : ''}
           <p><strong>Created:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
           ${nda.signed_at ? `<p><strong>Signed:</strong> ${new Date(nda.signed_at).toLocaleDateString()}</p>` : ''}
@@ -183,29 +239,58 @@ export async function generateNDAPDF(
         </div>
       </div>
 
-      <div style="margin-bottom: 30px;">
-        <h2 style="font-size: 18px; margin-bottom: 15px; color: #333;">Agreement Content</h2>
-        <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.8; text-align: justify;">
+      <div style="margin-bottom: ${config.sectionSpacing}px;">
+        <h2 style="
+          font-size: ${config.fontSize * 1.5}px; 
+          margin-bottom: 15px; 
+          color: ${config.primaryColor};
+        ">Agreement Content</h2>
+        <div style="
+          white-space: pre-wrap; 
+          font-size: ${config.fontSize}px; 
+          line-height: ${config.lineHeight}; 
+          text-align: justify;
+        ">
           ${nda.content}
         </div>
       </div>
 
       ${nda.status === 'signed' ? `
-        <div style="margin-top: 50px; padding: 20px; border: 2px solid #333; background: #f0f8ff;">
-          <h3 style="margin-top: 0; color: #333;">Electronic Signature Confirmation</h3>
+        <div style="
+          margin-top: ${config.sectionSpacing * 1.5}px; 
+          padding: ${config.contentSpacing}px; 
+          border: 2px solid ${config.primaryColor}; 
+          background: ${config.backgroundColor === '#ffffff' ? '#f0f8ff' : 'rgba(0,100,200,0.1)'};
+          border-radius: 8px;
+        ">
+          <h3 style="margin-top: 0; color: ${config.primaryColor};">Electronic Signature Confirmation</h3>
           <p>This document has been electronically signed and is legally binding.</p>
           <p><strong>Signed Date:</strong> ${nda.signed_at ? new Date(nda.signed_at).toLocaleDateString() : 'N/A'}</p>
           <p><strong>Document ID:</strong> ${nda.id}</p>
         </div>
       ` : ''}
 
-      <footer style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc; text-align: center; color: #666; font-size: 12px;">
-        <p>This document was generated on ${new Date().toLocaleDateString()} • Confidential and Proprietary</p>
-      </footer>
+      ${config.showFooter ? `
+        <footer style="
+          margin-top: ${config.sectionSpacing}px; 
+          padding-top: ${config.contentSpacing}px; 
+          border-top: 1px solid ${config.primaryColor}40; 
+          text-align: center; 
+          color: ${config.primaryColor}; 
+          font-size: ${config.fontSize * 0.8}px;
+        ">
+          <p>${config.footerText} • Generated on ${new Date().toLocaleDateString()}</p>
+          ${config.showPageNumbers ? '<p style="margin-top: 5px;">Page 1</p>' : ''}
+        </footer>
+      ` : ''}
     </div>
   `;
 
-  return await generatePDFFromHTML(htmlContent, ndaFilename);
+  return await generatePDFFromHTML(htmlContent, ndaFilename, {
+    format: config.format,
+    orientation: config.orientation,
+    margin: config.margin
+  });
 }
 
 /**
