@@ -68,9 +68,10 @@ const defaultConfig: AdminConfig = {
 interface AdminSettingsProps {
   config: AdminConfig;
   onConfigChange: (config: AdminConfig) => void;
+  onClose?: () => void;
 }
 
-const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange }) => {
+const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange, onClose }) => {
   const [localConfig, setLocalConfig] = useState<AdminConfig>(config);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -553,6 +554,12 @@ const AdminSettings: React.FC<AdminSettingsProps> = ({ config, onConfigChange })
           <Save className="h-4 w-4 mr-2" />
           {isLoading ? 'Loading...' : 'Save Configuration'}
         </Button>
+        
+        {onClose && (
+          <Button onClick={onClose} variant="outline" className="w-full mt-2">
+            Close
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

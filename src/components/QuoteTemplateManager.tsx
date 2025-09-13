@@ -34,7 +34,12 @@ interface Product {
   new_quote_format: string | null;
 }
 
-export function QuoteTemplateManager() {
+interface QuoteTemplateManagerProps {
+  onClose?: () => void;
+  onTemplatesUpdated?: () => void;
+}
+
+export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTemplateManagerProps) {
   const { profile } = useAuth();
   const [templates, setTemplates] = useState<QuoteTemplate[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -201,6 +206,7 @@ export function QuoteTemplateManager() {
 
       resetForm();
       fetchTemplates();
+      onTemplatesUpdated?.();
     } catch (error) {
       toast({
         title: "Error",
@@ -246,6 +252,7 @@ export function QuoteTemplateManager() {
       });
       
       fetchTemplates();
+      onTemplatesUpdated?.();
     } catch (error) {
       toast({
         title: "Error",
@@ -342,13 +349,22 @@ export function QuoteTemplateManager() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Package className="h-5 w-5" />
-          Quote Template Manager
-        </CardTitle>
-        <CardDescription>
-          Create and manage reusable quote templates with predefined products and settings.
-        </CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Quote Template Manager
+            </CardTitle>
+            <CardDescription>
+              Create and manage reusable quote templates with predefined products and settings.
+            </CardDescription>
+          </div>
+          {onClose && (
+            <Button onClick={onClose} variant="outline" size="sm">
+              Close
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Product Filter */}

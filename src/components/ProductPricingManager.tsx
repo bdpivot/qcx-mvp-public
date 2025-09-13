@@ -26,9 +26,11 @@ interface ProductPricing {
 
 interface ProductPricingManagerProps {
   onMarginUpdate?: (productId: string, margin: number) => void;
+  onClose?: () => void;
+  onProductsUpdated?: () => void;
 }
 
-export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerProps) {
+export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdated }: ProductPricingManagerProps) {
   const [products, setProducts] = useState<ProductPricing[]>([]);
   const [categories, setCategories] = useState<Array<{id: string, name: string}>>([]);
   const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
@@ -104,6 +106,9 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
       // Notify parent component of margin update
       onMarginUpdate?.(product.id, calculateMargin(product.ourCost, product.customerPrice));
       
+      // Notify parent of products update
+      onProductsUpdated?.();
+      
       toast({
         title: "Product Updated",
         description: `${product.productName} pricing has been updated.`,
@@ -167,6 +172,9 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
 
       // Refresh products list
       await fetchProducts();
+      
+      // Notify parent component
+      onProductsUpdated?.();
       
       // Reset form
       setNewProduct({
@@ -303,13 +311,22 @@ export function ProductPricingManager({ onMarginUpdate }: ProductPricingManagerP
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Calculator className="h-5 w-5" />
-          Product Pricing Management
-        </CardTitle>
-        <CardDescription>
-          Manage product costs, pricing, and margins. Changes affect quote calculations.
-        </CardDescription>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <Calculator className="h-5 w-5" />
+              Product Pricing Management
+            </CardTitle>
+            <CardDescription>
+              Manage product costs, pricing, and margins. Changes affect quote calculations.
+            </CardDescription>
+          </div>
+          {onClose && (
+            <Button onClick={onClose} variant="outline" size="sm">
+              Close
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Summary */}

@@ -39,10 +39,10 @@ interface QuotePreviewProps {
   quote: Quote;
   adminConfig: any;
   companySettings?: any;
-  onPrintPDF: (type: 'order' | 'addendum') => void;
+  onPrint: (type: 'order' | 'addendum') => void;
 }
 
-export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySettings, onPrintPDF }: QuotePreviewProps) {
+export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySettings, onPrint }: QuotePreviewProps) {
   const [showDetailLevel, setShowDetailLevel] = React.useState(loadDetailLevelPreference());
 
   const toggleDetailLevel = () => {
@@ -131,7 +131,7 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySe
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => onPrintPDF('order')}
+                onClick={() => onPrint('order')}
                 className="flex items-center gap-2"
               >
                 <Download className="h-4 w-4" />
@@ -141,7 +141,7 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySe
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onPrintPDF('addendum')}
+                  onClick={() => onPrint('addendum')}
                   className="flex items-center gap-2"
                 >
                   <Download className="h-4 w-4" />
