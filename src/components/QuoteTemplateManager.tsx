@@ -78,11 +78,13 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       
       // First check if user has access
       if (!profile) {
-        throw new Error('No user profile found - please sign in');
+        throw new Error('Please sign in to access templates');
       }
       
-      if (!profile.role || !['admin', 'manager'].includes(profile.role)) {
-        throw new Error(`Access denied. Current role: ${profile.role}. Required: admin or manager`);
+      // Allow admin, manager, and rep roles to access templates
+      const allowedRoles = ['admin', 'manager', 'rep'];
+      if (!profile.role || !allowedRoles.includes(profile.role)) {
+        throw new Error(`Access denied. Your role (${profile.role}) does not have permission to access templates.`);
       }
       
       const { data, error } = await supabase

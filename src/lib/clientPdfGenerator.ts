@@ -42,12 +42,21 @@ export async function generatePDFFromElement(
     const canvas = await html2canvas(element, {
       scale,
       useCORS: true,
-      allowTaint: true,
+      allowTaint: false,
       backgroundColor: '#ffffff',
       scrollX: 0,
       scrollY: 0,
       width: element.scrollWidth,
-      height: element.scrollHeight
+      height: element.scrollHeight,
+      logging: false,
+      imageTimeout: 15000,
+      onclone: (clonedDoc) => {
+        // Ensure all images are loaded in the cloned document
+        const images = clonedDoc.querySelectorAll('img');
+        images.forEach(img => {
+          img.style.display = 'block';
+        });
+      }
     });
 
     // Calculate PDF dimensions (corrected Letter size)
@@ -235,7 +244,8 @@ export async function generateNDAPDF(
             max-width: ${config.logoSize}px; 
             max-height: ${config.logoSize}px; 
             object-fit: contain;
-          " />
+            display: block;
+          " crossorigin="anonymous" />
         </div>
       ` : ''}
       
@@ -252,7 +262,9 @@ export async function generateNDAPDF(
                 max-width: ${config.logoSize}px; 
                 max-height: ${config.logoSize}px; 
                 object-fit: contain;
-              " />
+                display: block;
+                margin: 0 auto;
+              " crossorigin="anonymous" />
             </div>
           ` : ''}
           <h1 style="
