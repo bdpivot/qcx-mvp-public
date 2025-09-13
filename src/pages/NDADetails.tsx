@@ -159,7 +159,7 @@ export default function NDADetails() {
               </Button>
               <Button variant="outline" onClick={async () => {
                 try {
-                  const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}`, {
+                  const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}&format=pdf`, {
                     headers: {
                       'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
                     }
@@ -171,7 +171,7 @@ export default function NDADetails() {
                   const url = window.URL.createObjectURL(blob);
                   const link = document.createElement('a');
                   link.href = url;
-                  link.download = `NDA_${nda.client_name}.pdf`;
+                  link.download = `NDA_${nda.client_company || nda.client_name}.pdf`;
                   document.body.appendChild(link);
                   link.click();
                   document.body.removeChild(link);

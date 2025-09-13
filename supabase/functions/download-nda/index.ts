@@ -21,6 +21,7 @@ serve(async (req) => {
     const url = new URL(req.url)
     const ndaId = url.searchParams.get('nda_id')
     const token = url.searchParams.get('token')
+    const format = url.searchParams.get('format') || 'html' // 'html' or 'pdf'
 
     if (!ndaId) {
       return new Response(
@@ -259,12 +260,72 @@ serve(async (req) => {
       </html>
     `
 
-    // Return HTML content
+    // Check if PDF format is requested
+    if (format === 'pdf') {
+      try {
+        // Call the generate-pdf-from-html function
+        const pdfResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/generate-pdf-from-html`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`
+          },
+          body: JSON.stringify({
+            html: htmlContent,
+            options: {
+              format: 'A4',
+              printBackground: true,
+              margin: {
+                top: '0.75in',
+                bottom: '0.75in', 
+                left: '0.75in',
+                right: '0.75in'
+              }
+            }
+          })
+        })
+
+        const pdfResult = await pdfResponse.json()
+        
+        if (!pdfResponse.ok || !pdfResult.success) {
+          throw new Error(pdfResult.error || 'PDF generation failed')
+        }
+
+        // Convert base64 to Uint8Array
+        const base64Data = pdfResult.pdf
+        const binaryString = atob(base64Data)
+        const bytes = new Uint8Array(binaryString.length)
+        for (let i = 0; i < binaryString.length; i++) {
+          bytes[i] = binaryString.charCodeAt(i)
+        }
+
+        return new Response(bytes, {
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename="NDA_${ndaData.client_company || ndaData.client_name}.pdf"`
+          }
+        })
+
+      } catch (pdfError) {
+        console.error('PDF generation failed:', pdfError)
+        // Fallback to HTML if PDF generation fails
+        return new Response(htmlContent, {
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'text/html',
+            'Content-Disposition': `attachment; filename="NDA_${ndaData.client_company || ndaData.client_name}.html"`
+          }
+        })
+      }
+    }
+
+    // Return HTML content (default)
     return new Response(htmlContent, {
       headers: {
         ...corsHeaders,
         'Content-Type': 'text/html',
-        'Content-Disposition': `attachment; filename="NDA_${ndaData.client_name}.html"`
+        'Content-Disposition': `attachment; filename="NDA_${ndaData.client_company || ndaData.client_name}.html"`
       }
     })
 
