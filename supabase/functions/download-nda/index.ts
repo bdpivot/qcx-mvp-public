@@ -263,6 +263,8 @@ serve(async (req) => {
     // Check if PDF format is requested
     if (format === 'pdf') {
       try {
+        console.log('Attempting PDF generation for NDA:', ndaId)
+        
         // Call the generate-pdf-from-html function
         const pdfResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/generate-pdf-from-html`, {
           method: 'POST',
@@ -285,12 +287,22 @@ serve(async (req) => {
           })
         })
 
+        if (!pdfResponse.ok) {
+          throw new Error(`PDF service returned ${pdfResponse.status}: ${pdfResponse.statusText}`)
+        }
+
         const pdfResult = await pdfResponse.json()
+        console.log('PDF generation response:', { success: pdfResult.success, hasContent: !!pdfResult.pdf })
         
-        if (!pdfResponse.ok || !pdfResult.success) {
+        if (!pdfResult.success) {
           throw new Error(pdfResult.error || 'PDF generation failed')
         }
 
+        if (!pdfResult.pdf) {
+          throw new Error('PDF content not returned from generation service')
+        }
+
+        console.log('Converting base64 to binary for download')
         // Convert base64 to Uint8Array
         const base64Data = pdfResult.pdf
         const binaryString = atob(base64Data)
@@ -299,6 +311,7 @@ serve(async (req) => {
           bytes[i] = binaryString.charCodeAt(i)
         }
 
+        console.log('PDF download ready, size:', bytes.length, 'bytes')
         return new Response(bytes, {
           headers: {
             ...corsHeaders,
@@ -308,7 +321,9 @@ serve(async (req) => {
         })
 
       } catch (pdfError) {
-        console.error('PDF generation failed:', pdfError)
+        console.error('PDF generation failed:', pdfError.message)
+        console.error('Falling back to HTML download')
+        
         // Fallback to HTML if PDF generation fails
         return new Response(htmlContent, {
           headers: {

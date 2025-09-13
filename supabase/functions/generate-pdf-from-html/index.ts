@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { launch } from "https://deno.land/x/puppeteer@16.2.0/mod.ts";
+import puppeteer from "https://deno.land/x/puppeteer@16.2.0/mod.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -27,7 +27,7 @@ serve(async (req) => {
     console.log('Launching Puppeteer browser...');
     
     // Launch Puppeteer browser
-    const browser = await launch({
+    const browser = await puppeteer.launch({
       headless: true,
       args: [
         '--no-sandbox',
