@@ -50,9 +50,9 @@ export async function generatePDFFromElement(
       height: element.scrollHeight
     });
 
-    // Calculate PDF dimensions
-    const imgWidth = format === 'a4' ? 210 : 216; // mm
-    const imgHeight = format === 'a4' ? 297 : 279; // mm
+    // Calculate PDF dimensions (corrected Letter size)
+    const imgWidth = format === 'a4' ? 210 : 215.9; // mm (Letter = 8.5")
+    const imgHeight = format === 'a4' ? 297 : 279.4; // mm (Letter = 11")
     const marginMm = margin * 25.4; // Convert inches to mm
     
     const pageWidth = imgWidth - (2 * marginMm);
@@ -111,12 +111,12 @@ export async function generatePDFFromHTML(
     container.style.position = 'absolute';
     container.style.left = '-9999px';
     container.style.top = '0';
-    container.style.width = '794px'; // A4 width in pixels at 96 DPI
-    container.style.backgroundColor = '#ffffff';
+    container.style.width = options.format === 'letter' ? '816px' : '794px'; // Letter: 8.5" = 816px, A4: 210mm = 794px
+    container.style.backgroundColor = '#ffffff !important';
     container.style.fontFamily = 'Arial, sans-serif';
     container.style.fontSize = '12px';
     container.style.lineHeight = '1.6';
-    container.style.color = '#000000';
+    container.style.color = '#000000 !important';
     container.style.padding = '20px';
     container.innerHTML = htmlContent;
 
@@ -179,6 +179,7 @@ export async function generateNDAPDF(
     backgroundColor: '#ffffff',
     showLogo: true,
     logoSize: 60,
+    logoPosition: 'center-top',
     showHeader: true,
     headerText: 'Non-Disclosure Agreement',
     showFooter: true,
@@ -189,6 +190,19 @@ export async function generateNDAPDF(
     sectionSpacing: 30
   };
   
+  // Get logo positioning styles
+  const getLogoPositionStyle = (position: string) => {
+    const positions = {
+      'left-top': 'position: absolute; top: 20px; left: 20px;',
+      'center-top': 'text-align: center; margin-bottom: 20px;',
+      'right-top': 'position: absolute; top: 20px; right: 20px;',
+      'left-bottom': 'position: absolute; bottom: 60px; left: 20px;',
+      'center-bottom': 'position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);',
+      'right-bottom': 'position: absolute; bottom: 60px; right: 20px;'
+    };
+    return positions[position as keyof typeof positions] || positions['center-top'];
+  };
+
   // Create formatted HTML for NDA using configuration
   const htmlContent = `
     <div style="
@@ -198,18 +212,29 @@ export async function generateNDAPDF(
       font-family: ${config.fontFamily}; 
       font-size: ${config.fontSize}px;
       line-height: ${config.lineHeight};
-      color: ${config.textColor};
-      background-color: ${config.backgroundColor};
+      color: ${config.textColor} !important;
+      background-color: #ffffff !important;
+      position: relative;
       ${config.showBorder ? `border: 1px solid ${config.primaryColor}; border-radius: 8px;` : ''}
     ">
+      ${config.logoUrl && config.showLogo && config.logoPosition !== 'center-top' ? `
+        <div style="${getLogoPositionStyle(config.logoPosition)}">
+          <img src="${config.logoUrl}" alt="Company Logo" style="
+            max-width: ${config.logoSize}px; 
+            max-height: ${config.logoSize}px; 
+            object-fit: contain;
+          " />
+        </div>
+      ` : ''}
+      
       ${config.showHeader ? `
         <header style="
           text-align: center; 
           margin-bottom: ${config.sectionSpacing}px; 
-          border-bottom: 2px solid hsl(${config.primaryColor}); 
+          border-bottom: 2px solid ${config.primaryColor}; 
           padding-bottom: ${config.contentSpacing}px;
         ">
-          ${config.logoUrl && config.showLogo ? `
+          ${config.logoUrl && config.showLogo && config.logoPosition === 'center-top' ? `
             <div style="margin-bottom: 20px;">
               <img src="${config.logoUrl}" alt="Company Logo" style="
                 max-width: ${config.logoSize}px; 
@@ -222,9 +247,9 @@ export async function generateNDAPDF(
             margin: 0; 
             font-size: ${config.fontSize * 2}px; 
             font-weight: bold; 
-            color: hsl(${config.primaryColor});
+            color: ${config.primaryColor} !important;
           ">${config.headerText}</h1>
-          <p style="margin: 10px 0 0 0; color: hsl(${config.primaryColor});">Confidential Document</p>
+          <p style="margin: 10px 0 0 0; color: ${config.primaryColor} !important;">Confidential Document</p>
         </header>
       ` : ''}
 
@@ -232,13 +257,13 @@ export async function generateNDAPDF(
         <h2 style="
           font-size: ${config.fontSize * 1.5}px; 
           margin-bottom: 15px; 
-          color: hsl(${config.primaryColor});
+          color: ${config.primaryColor} !important;
         ">Document Information</h2>
         <div style="
-          background: ${config.backgroundColor === '#ffffff' ? '#f9f9f9' : 'rgba(0,0,0,0.05)'}; 
+          background: #f9f9f9; 
           padding: ${config.contentSpacing}px; 
           border-radius: 8px;
-          border: 1px solid hsl(${config.primaryColor} / 0.2);
+          border: 1px solid #e0e0e0;
         ">
           ${nda.client_company ? `<p><strong>Client Company:</strong> ${nda.client_company}</p>` : ''}
           <p><strong>Created:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
@@ -252,13 +277,14 @@ export async function generateNDAPDF(
         <h2 style="
           font-size: ${config.fontSize * 1.5}px; 
           margin-bottom: 15px; 
-          color: hsl(${config.primaryColor});
+          color: ${config.primaryColor} !important;
         ">Agreement Content</h2>
         <div style="
           white-space: pre-wrap; 
           font-size: ${config.fontSize}px; 
           line-height: ${config.lineHeight}; 
           text-align: justify;
+          color: #000000 !important;
         ">
           ${nda.content}
         </div>
@@ -268,11 +294,11 @@ export async function generateNDAPDF(
         <div style="
           margin-top: ${config.sectionSpacing * 1.5}px; 
           padding: ${config.contentSpacing}px; 
-          border: 2px solid hsl(${config.primaryColor}); 
-          background: ${config.backgroundColor === '#ffffff' ? '#f0f8ff' : 'rgba(0,100,200,0.1)'};
+          border: 2px solid ${config.primaryColor}; 
+          background: #f0f8ff;
           border-radius: 8px;
         ">
-          <h3 style="margin-top: 0; color: hsl(${config.primaryColor});">Electronic Signature Confirmation</h3>
+          <h3 style="margin-top: 0; color: ${config.primaryColor} !important;">Electronic Signature Confirmation</h3>
           <p>This document has been electronically signed and is legally binding.</p>
           <p><strong>Signed Date:</strong> ${nda.signed_at ? new Date(nda.signed_at).toLocaleDateString() : 'N/A'}</p>
           <p><strong>Document ID:</strong> ${nda.id}</p>
@@ -283,9 +309,9 @@ export async function generateNDAPDF(
         <footer style="
           margin-top: ${config.sectionSpacing}px; 
           padding-top: ${config.contentSpacing}px; 
-          border-top: 1px solid hsl(${config.primaryColor} / 0.4); 
+          border-top: 1px solid #e0e0e0; 
           text-align: center; 
-          color: hsl(${config.primaryColor}); 
+          color: ${config.primaryColor} !important; 
           font-size: ${config.fontSize * 0.8}px;
         ">
           <p>${config.footerText} • Generated on ${new Date().toLocaleDateString()}</p>

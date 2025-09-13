@@ -91,9 +91,9 @@ export default function NDADetails() {
         if (companyData) {
           companySettings = companyData;
           
-          // Convert hex colors to HSL and merge with format config
+          // Keep hex colors as-is (no conversion needed)
           if (formatConfig && companySettings.primary_color) {
-            formatConfig.primaryColor = hexToHsl(companySettings.primary_color);
+            formatConfig.primaryColor = companySettings.primary_color;
           }
           
           // Add company logo if available
