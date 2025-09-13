@@ -65,30 +65,28 @@ export function QuotePreview({ open, onOpenChange, quote, adminConfig, companySe
 
   const handleGenerateQuotePDF = async () => {
     try {
-      const { generateQuoteHTML, generatePDFFromHTML } = await import('@/lib/pdfUtils');
+      // Import both traditional utils and new client-side generator
+      const { generateQuoteHTML } = await import('@/lib/pdfUtils');
+      const { generatePDFFromHTML: clientGeneratePDF, downloadPDFBlob, downloadHTMLFallback } = await import('@/lib/clientPdfGenerator');
       
       const htmlContent = generateQuoteHTML(quote, 'order', adminConfig);
-      const base64PDF = await generatePDFFromHTML(htmlContent);
+      const filename = `Quote-${quote.customerName || quote.id}`;
       
-      // Convert base64 to blob and download
-      const binaryString = window.atob(base64PDF);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
+      // Try client-side PDF generation first
+      const result = await clientGeneratePDF(htmlContent, filename);
+      
+      if (result.success && result.pdfBlob) {
+        downloadPDFBlob(result.pdfBlob, filename);
+      } else {
+        console.warn('Client-side PDF generation failed, using HTML fallback:', result.error);
+        downloadHTMLFallback(htmlContent, filename);
       }
-      const blob = new Blob([bytes], { type: 'application/pdf' });
-      
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.style.display = 'none';
-      a.href = url;
-      a.download = `quote-${quote.id}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
     } catch (error) {
-      console.error('Error generating quote PDF:', error);
+      console.error('Quote PDF generation failed:', error);
+      // Final fallback
+      const { generateQuoteHTML, downloadHTMLDocument } = await import('@/lib/pdfUtils');
+      const htmlContent = generateQuoteHTML(quote, 'order', adminConfig);
+      downloadHTMLDocument(htmlContent, `Quote-${quote.customerName || quote.id}`);
     }
   };
 

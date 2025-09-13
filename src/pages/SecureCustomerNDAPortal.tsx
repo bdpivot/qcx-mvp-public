@@ -100,9 +100,29 @@ export default function SecureCustomerNDAPortal() {
       }
 
       toast({
-        title: "Download Started",
-        description: "The signed NDA PDF is being prepared for download.",
+        title: "Generating PDF",
+        description: "Creating your signed NDA document...",
       });
+
+      // Import client-side PDF generator
+      const { generateNDAPDF, downloadPDFBlob, downloadHTMLFallback } = await import('@/lib/clientPdfGenerator');
+      
+      const result = await generateNDAPDF(nda);
+      
+      if (result.success && result.pdfBlob) {
+        downloadPDFBlob(result.pdfBlob, `NDA_${nda.client_company || 'Document'}`);
+        toast({ 
+          title: "Success", 
+          description: "Signed NDA PDF downloaded successfully" 
+        });
+      } else {
+        console.warn('PDF generation failed, using HTML fallback:', result.error);
+        downloadHTMLFallback(nda.content, `NDA_${nda.client_company || 'Document'}`);
+        toast({ 
+          title: "HTML Download", 
+          description: "PDF generation failed. Downloaded HTML file instead - use your browser's print function to save as PDF." 
+        });
+      }
 
       // Log download attempt
       await supabase
@@ -112,7 +132,8 @@ export default function SecureCustomerNDAPortal() {
           resource_type: 'nda',
           resource_id: nda.id,
           details: {
-            token_id: tokenData?.id
+            token_id: tokenData?.id,
+            method: 'client_side_pdf'
           }
         });
 
@@ -120,7 +141,7 @@ export default function SecureCustomerNDAPortal() {
       console.error('Error downloading PDF:', error);
       toast({
         title: "Download Error",
-        description: "Failed to download the PDF. Please try again.",
+        description: "Failed to generate document. Please try again.",
         variant: "destructive",
       });
     }
@@ -130,28 +151,35 @@ export default function SecureCustomerNDAPortal() {
     if (!nda) return;
 
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const downloadUrl = `https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}&inline=true&token=${token}`;
-      
-      const response = await fetch(downloadUrl);
-
-      if (!response.ok) {
-        throw new Error('Failed to preview document');
-      }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      window.open(url, '_blank');
-
       toast({
-        title: "Preview Opened",
-        description: "PDF preview opened in new tab",
+        title: "Generating Preview",
+        description: "Creating PDF preview...",
       });
+
+      // Import client-side PDF generator
+      const { generateNDAPDF } = await import('@/lib/clientPdfGenerator');
+      
+      const result = await generateNDAPDF(nda);
+      
+      if (result.success && result.pdfBlob) {
+        const url = URL.createObjectURL(result.pdfBlob);
+        window.open(url, '_blank');
+        
+        // Clean up after a delay
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        
+        toast({
+          title: "Preview Opened",
+          description: "PDF preview opened in new tab",
+        });
+      } else {
+        throw new Error(result.error || 'PDF preview generation failed');
+      }
     } catch (error) {
       console.error('Preview error:', error);
       toast({
         title: "Preview Failed",
-        description: "Failed to preview the PDF. Please try again.",
+        description: "Failed to generate PDF preview. The document may be viewed as text below.",
         variant: "destructive",
       });
     }

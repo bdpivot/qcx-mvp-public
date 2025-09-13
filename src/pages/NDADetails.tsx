@@ -159,28 +159,38 @@ export default function NDADetails() {
               </Button>
               <Button variant="outline" onClick={async () => {
                 try {
-                  const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}&format=pdf`, {
-                    headers: {
-                      'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
-                    }
+                  // Import client-side PDF generator
+                  const { generateNDAPDF, downloadPDFBlob, downloadHTMLFallback } = await import('@/lib/clientPdfGenerator');
+                  
+                  toast({
+                    title: "Generating PDF",
+                    description: "Creating your NDA document...",
                   });
                   
-                  if (!response.ok) throw new Error('Download failed');
+                  const result = await generateNDAPDF(nda);
                   
-                  const blob = await response.blob();
-                  const url = window.URL.createObjectURL(blob);
-                  const link = document.createElement('a');
-                  link.href = url;
-                  link.download = `NDA_${nda.client_company || nda.client_name}.pdf`;
-                  document.body.appendChild(link);
-                  link.click();
-                  document.body.removeChild(link);
-                  window.URL.revokeObjectURL(url);
-                  
-                  toast({ title: "Success", description: "PDF downloaded successfully" });
+                  if (result.success && result.pdfBlob) {
+                    downloadPDFBlob(result.pdfBlob, `NDA_${nda.client_company || nda.client_name}`);
+                    toast({ 
+                      title: "Success", 
+                      description: "PDF downloaded successfully" 
+                    });
+                  } else {
+                    // Fallback to HTML download with instructions
+                    console.warn('PDF generation failed, using HTML fallback:', result.error);
+                    downloadHTMLFallback(nda.content, `NDA_${nda.client_company || nda.client_name}`);
+                    toast({ 
+                      title: "HTML Download", 
+                      description: "PDF generation failed. Downloaded HTML file instead - use your browser's print function to save as PDF." 
+                    });
+                  }
                 } catch (error) {
                   console.error('Download error:', error);
-                  toast({ title: "Error", description: "Failed to download PDF", variant: "destructive" });
+                  toast({ 
+                    title: "Error", 
+                    description: "Failed to generate document. Please try again.", 
+                    variant: "destructive" 
+                  });
                 }
               }}>
                 <Download className="h-4 w-4 mr-2" />

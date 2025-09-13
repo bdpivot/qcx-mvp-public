@@ -211,65 +211,115 @@ export function validateNumericInput(value: any, defaultValue: number = 0): numb
  * Generate HTML content for quotes
  */
 /**
- * Generate PDF from HTML using Supabase edge function
+ * Generate PDF from HTML using client-side libraries (primary method)
+ * Falls back to server-side if client-side fails
  */
 export async function generatePDFFromHTML(htmlContent: string, options: any = {}): Promise<string> {
+  // Import client-side PDF generator
+  const { generatePDFFromHTML: clientGeneratePDF } = await import('./clientPdfGenerator');
+  
   try {
-    const supabaseUrl = 'https://xckbpzgkkbjoutgvtpjr.supabase.co';
-    const response = await fetch(`${supabaseUrl}/functions/v1/generate-pdf-from-html`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhja2Jwemdra2Jqb3V0Z3Z0cGpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI2OTMwNzEsImV4cCI6MjA2ODI2OTA3MX0.SwcbshHgrFYulWOWA923DC1fyYX_gUiPrMintYW15Ac`
-      },
-      body: JSON.stringify({
-        html: htmlContent,
-        options
-      })
-    });
-
-    const result = await response.json();
+    // Try client-side PDF generation first
+    const result = await clientGeneratePDF(htmlContent, 'document', options);
     
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || 'Failed to generate PDF');
+    if (result.success && result.pdfBlob) {
+      // Convert blob to base64 for compatibility with existing code
+      const base64 = await blobToBase64(result.pdfBlob);
+      return base64.split(',')[1]; // Remove data:application/pdf;base64, prefix
     }
+    
+    throw new Error(result.error || 'Client-side PDF generation failed');
+  } catch (clientError) {
+    console.warn('Client-side PDF generation failed, attempting server-side fallback:', clientError);
+    
+    try {
+      // Fallback to server-side generation
+      const supabaseUrl = 'https://xckbpzgkkbjoutgvtpjr.supabase.co';
+      const response = await fetch(`${supabaseUrl}/functions/v1/generate-pdf-from-html`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhja2Jwemdra2Jqb3V0Z3Z0cGpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI2OTMwNzEsImV4cCI6MjA2ODI2OTA3MX0.SwcbshHgrFYulWOWA923DC1fyYX_gUiPrMintYW15Ac`
+        },
+        body: JSON.stringify({
+          html: htmlContent,
+          options
+        })
+      });
 
-    return result.pdf; // Base64 encoded PDF
-  } catch (error) {
-    console.error('PDF generation failed:', error);
-    throw error;
+      const result = await response.json();
+      
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Server-side PDF generation failed');
+      }
+
+      return result.pdf; // Base64 encoded PDF
+    } catch (serverError) {
+      console.error('Both client-side and server-side PDF generation failed:', serverError);
+      throw new Error('PDF generation is currently unavailable. Please try HTML download instead.');
+    }
   }
 }
 
 /**
- * Download PDF document
+ * Convert blob to base64
+ */
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Download PDF document using client-side generation
  */
 export async function downloadPDFDocument(
   htmlContent: string,
   filename: string
 ): Promise<void> {
+  // Import client-side PDF generator
+  const { generatePDFFromHTML: clientGeneratePDF, downloadPDFBlob, downloadHTMLFallback } = await import('./clientPdfGenerator');
+  
   try {
-    const base64Pdf = await generatePDFFromHTML(htmlContent);
+    // Try client-side PDF generation first
+    const result = await clientGeneratePDF(htmlContent, filename);
     
-    // Convert base64 to blob and download
-    const pdfBlob = base64ToBlob(base64Pdf, 'application/pdf');
-    const url = URL.createObjectURL(pdfBlob);
+    if (result.success && result.pdfBlob) {
+      downloadPDFBlob(result.pdfBlob, filename);
+      return;
+    }
     
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${filename}.pdf`;
-    link.style.display = 'none';
+    throw new Error(result.error || 'Client-side PDF generation failed');
+  } catch (clientError) {
+    console.warn('Client-side PDF generation failed, trying server-side fallback:', clientError);
     
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    
-    // Clean up
-    setTimeout(() => URL.revokeObjectURL(url), 100);
-  } catch (error) {
-    console.error('PDF download failed:', error);
-    // Fallback to HTML download
-    downloadHTMLDocument(htmlContent, filename);
+    try {
+      // Try server-side generation as fallback
+      const base64Pdf = await generatePDFFromHTML(htmlContent);
+      
+      // Convert base64 to blob and download
+      const pdfBlob = base64ToBlob(base64Pdf, 'application/pdf');
+      const url = URL.createObjectURL(pdfBlob);
+      
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filename}.pdf`;
+      link.style.display = 'none';
+      
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      // Clean up
+      setTimeout(() => URL.revokeObjectURL(url), 100);
+    } catch (serverError) {
+      console.error('Both PDF generation methods failed, falling back to HTML:', serverError);
+      // Enhanced HTML fallback with better styling and print instructions
+      downloadHTMLFallback(htmlContent, filename);
+    }
   }
 }
 

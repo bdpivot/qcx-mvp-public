@@ -1,0 +1,275 @@
+/**
+ * Client-side PDF generation using jsPDF and html2canvas
+ * This replaces the unreliable server-side Puppeteer approach
+ */
+
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+
+interface PDFOptions {
+  margin?: number;
+  format?: 'a4' | 'letter';
+  orientation?: 'portrait' | 'landscape';
+  quality?: number;
+  scale?: number;
+}
+
+interface GeneratePDFResult {
+  success: boolean;
+  pdfBlob?: Blob;
+  error?: string;
+}
+
+/**
+ * Generate PDF from HTML element using client-side libraries
+ */
+export async function generatePDFFromElement(
+  element: HTMLElement,
+  filename: string,
+  options: PDFOptions = {}
+): Promise<GeneratePDFResult> {
+  try {
+    const {
+      margin = 0.5,
+      format = 'a4',
+      orientation = 'portrait',
+      quality = 0.98,
+      scale = 2
+    } = options;
+
+    // Convert HTML to canvas
+    const canvas = await html2canvas(element, {
+      scale,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: '#ffffff',
+      scrollX: 0,
+      scrollY: 0,
+      width: element.scrollWidth,
+      height: element.scrollHeight
+    });
+
+    // Calculate PDF dimensions
+    const imgWidth = format === 'a4' ? 210 : 216; // mm
+    const imgHeight = format === 'a4' ? 297 : 279; // mm
+    const marginMm = margin * 25.4; // Convert inches to mm
+    
+    const pageWidth = imgWidth - (2 * marginMm);
+    const pageHeight = imgHeight - (2 * marginMm);
+    
+    const canvasWidth = canvas.width;
+    const canvasHeight = canvas.height;
+    
+    // Calculate scaling to fit page
+    const ratio = Math.min(pageWidth / (canvasWidth * 0.264583), pageHeight / (canvasHeight * 0.264583));
+    const scaledWidth = canvasWidth * 0.264583 * ratio;
+    const scaledHeight = canvasHeight * 0.264583 * ratio;
+
+    // Create PDF
+    const pdf = new jsPDF({
+      orientation,
+      unit: 'mm',
+      format
+    });
+
+    const imgData = canvas.toDataURL('image/png', quality);
+    
+    // Add image to PDF with proper positioning
+    const xPos = marginMm + (pageWidth - scaledWidth) / 2;
+    const yPos = marginMm;
+    
+    pdf.addImage(imgData, 'PNG', xPos, yPos, scaledWidth, scaledHeight);
+
+    // Convert to blob
+    const blob = pdf.output('blob');
+    
+    return {
+      success: true,
+      pdfBlob: blob
+    };
+  } catch (error) {
+    console.error('Client-side PDF generation failed:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'PDF generation failed'
+    };
+  }
+}
+
+/**
+ * Generate PDF from HTML string by creating a temporary element
+ */
+export async function generatePDFFromHTML(
+  htmlContent: string,
+  filename: string,
+  options: PDFOptions = {}
+): Promise<GeneratePDFResult> {
+  try {
+    // Create temporary container
+    const container = document.createElement('div');
+    container.style.position = 'absolute';
+    container.style.left = '-9999px';
+    container.style.top = '0';
+    container.style.width = '794px'; // A4 width in pixels at 96 DPI
+    container.style.backgroundColor = '#ffffff';
+    container.style.fontFamily = 'Arial, sans-serif';
+    container.style.fontSize = '12px';
+    container.style.lineHeight = '1.6';
+    container.style.color = '#000000';
+    container.style.padding = '20px';
+    container.innerHTML = htmlContent;
+
+    document.body.appendChild(container);
+
+    try {
+      const result = await generatePDFFromElement(container, filename, options);
+      return result;
+    } finally {
+      // Clean up
+      document.body.removeChild(container);
+    }
+  } catch (error) {
+    console.error('HTML to PDF conversion failed:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'HTML to PDF conversion failed'
+    };
+  }
+}
+
+/**
+ * Download PDF blob as file
+ */
+export function downloadPDFBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${filename}.pdf`;
+  link.style.display = 'none';
+  
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  
+  // Clean up
+  setTimeout(() => URL.revokeObjectURL(url), 100);
+}
+
+/**
+ * Generate NDA PDF from content
+ */
+export async function generateNDAPDF(
+  nda: any,
+  filename?: string
+): Promise<GeneratePDFResult> {
+  const ndaFilename = filename || `NDA_${nda.client_company || nda.client_name || 'Document'}`;
+  
+  // Create formatted HTML for NDA
+  const htmlContent = `
+    <div style="max-width: 800px; margin: 0 auto; padding: 40px 20px; font-family: Arial, sans-serif; line-height: 1.6;">
+      <header style="text-align: center; margin-bottom: 40px; border-bottom: 2px solid #333; padding-bottom: 20px;">
+        <h1 style="margin: 0; font-size: 24px; font-weight: bold;">Non-Disclosure Agreement</h1>
+        <p style="margin: 10px 0 0 0; color: #666;">Confidential Document</p>
+      </header>
+
+      <div style="margin-bottom: 30px;">
+        <h2 style="font-size: 18px; margin-bottom: 15px; color: #333;">Document Information</h2>
+        <div style="background: #f9f9f9; padding: 20px; border-radius: 8px;">
+          ${nda.client_company ? `<p><strong>Client Company:</strong> ${nda.client_company}</p>` : ''}
+          <p><strong>Created:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
+          ${nda.signed_at ? `<p><strong>Signed:</strong> ${new Date(nda.signed_at).toLocaleDateString()}</p>` : ''}
+          <p><strong>Status:</strong> ${nda.status.charAt(0).toUpperCase() + nda.status.slice(1)}</p>
+          ${nda.profiles?.full_name ? `<p><strong>Representative:</strong> ${nda.profiles.full_name}</p>` : ''}
+        </div>
+      </div>
+
+      <div style="margin-bottom: 30px;">
+        <h2 style="font-size: 18px; margin-bottom: 15px; color: #333;">Agreement Content</h2>
+        <div style="white-space: pre-wrap; font-size: 14px; line-height: 1.8; text-align: justify;">
+          ${nda.content}
+        </div>
+      </div>
+
+      ${nda.status === 'signed' ? `
+        <div style="margin-top: 50px; padding: 20px; border: 2px solid #333; background: #f0f8ff;">
+          <h3 style="margin-top: 0; color: #333;">Electronic Signature Confirmation</h3>
+          <p>This document has been electronically signed and is legally binding.</p>
+          <p><strong>Signed Date:</strong> ${nda.signed_at ? new Date(nda.signed_at).toLocaleDateString() : 'N/A'}</p>
+          <p><strong>Document ID:</strong> ${nda.id}</p>
+        </div>
+      ` : ''}
+
+      <footer style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #ccc; text-align: center; color: #666; font-size: 12px;">
+        <p>This document was generated on ${new Date().toLocaleDateString()} • Confidential and Proprietary</p>
+      </footer>
+    </div>
+  `;
+
+  return await generatePDFFromHTML(htmlContent, ndaFilename);
+}
+
+/**
+ * Fallback HTML download with improved styling
+ */
+export function downloadHTMLFallback(content: string, filename: string): void {
+  const styledHTML = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>${filename}</title>
+      <style>
+        @media print {
+          body { margin: 0; }
+          @page { margin: 0.5in; }
+          .no-print { display: none; }
+        }
+        body { 
+          font-family: Arial, sans-serif; 
+          margin: 20px; 
+          line-height: 1.6; 
+          font-size: 14px; 
+          color: #000;
+          background: white;
+          max-width: 800px;
+          margin: 0 auto;
+          padding: 20px;
+        }
+        .print-instructions {
+          background: #e3f2fd;
+          border: 1px solid #2196f3;
+          border-radius: 4px;
+          padding: 15px;
+          margin-bottom: 20px;
+        }
+        h1, h2, h3 { color: #333; }
+        .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 20px; }
+        .content { white-space: pre-wrap; }
+      </style>
+    </head>
+    <body>
+      <div class="print-instructions no-print">
+        <h3>📄 How to Save as PDF</h3>
+        <p><strong>Chrome/Edge:</strong> Press Ctrl+P (Cmd+P on Mac) → Choose "Save as PDF" → Click Save</p>
+        <p><strong>Firefox:</strong> Press Ctrl+P (Cmd+P on Mac) → Choose "Microsoft Print to PDF" → Click Print</p>
+        <p><strong>Safari:</strong> Press Cmd+P → Click "PDF" dropdown → Choose "Save as PDF"</p>
+      </div>
+      ${content}
+    </body>
+    </html>
+  `;
+
+  const blob = new Blob([styledHTML], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${filename}.html`;
+  link.style.display = 'none';
+  
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  
+  setTimeout(() => URL.revokeObjectURL(url), 100);
+}
