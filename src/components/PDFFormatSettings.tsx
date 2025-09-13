@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 import { FileText, Palette, Layout, Download } from 'lucide-react';
 
 export interface PDFFormatConfig {
@@ -28,6 +29,7 @@ export interface PDFFormatConfig {
   backgroundColor: string;
   showLogo: boolean;
   logoSize: number;
+  logoUrl?: string;
   
   // Header and Footer
   showHeader: boolean;
@@ -70,15 +72,47 @@ export function PDFFormatSettings() {
 
   // Load saved configuration on mount
   useEffect(() => {
-    const savedConfig = localStorage.getItem('pdfFormatConfig');
-    if (savedConfig) {
-      try {
-        const parsedConfig = JSON.parse(savedConfig);
-        setConfig({ ...defaultConfig, ...parsedConfig });
-      } catch (error) {
-        console.warn('Failed to load PDF format config:', error);
+    const loadSettings = async () => {
+      // Load PDF format settings
+      const savedConfig = localStorage.getItem('pdfFormatConfig');
+      let currentConfig = defaultConfig;
+      
+      if (savedConfig) {
+        try {
+          const parsedConfig = JSON.parse(savedConfig);
+          currentConfig = { ...defaultConfig, ...parsedConfig };
+        } catch (error) {
+          console.warn('Failed to load PDF format config:', error);
+        }
       }
-    }
+      
+      // Load company settings for colors and logo
+      try {
+        const { data: companyData } = await supabase
+          .from('company_settings')
+          .select('primary_color, secondary_color, company_logo_url')
+          .limit(1)
+          .maybeSingle();
+        
+        if (companyData) {
+          // Convert hex colors to HSL for consistency
+          if (companyData.primary_color) {
+            currentConfig.primaryColor = hexToHsl(companyData.primary_color);
+          }
+          
+          // Add company logo if available
+          if (companyData.company_logo_url) {
+            currentConfig.logoUrl = companyData.company_logo_url;
+          }
+        }
+      } catch (error) {
+        console.error('Error loading company settings:', error);
+      }
+      
+      setConfig(currentConfig);
+    };
+    
+    loadSettings();
   }, []);
 
   const handleConfigChange = (key: keyof PDFFormatConfig, value: any) => {
@@ -90,10 +124,35 @@ export function PDFFormatSettings() {
     try {
       localStorage.setItem('pdfFormatConfig', JSON.stringify(config));
       setIsModified(false);
-      toast.success('PDF format settings saved successfully');
+      toast.success('PDF format settings saved successfully. Existing NDAs will use these settings when downloaded.');
     } catch (error) {
       toast.error('Failed to save PDF format settings');
     }
+  };
+
+  // Helper function to convert hex to HSL
+  const hexToHsl = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    let h = 0, s = 0, l = (max + min) / 2;
+    
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    
+    return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
   };
 
   const resetToDefaults = () => {

@@ -206,16 +206,25 @@ export async function generateNDAPDF(
         <header style="
           text-align: center; 
           margin-bottom: ${config.sectionSpacing}px; 
-          border-bottom: 2px solid ${config.primaryColor}; 
+          border-bottom: 2px solid hsl(${config.primaryColor}); 
           padding-bottom: ${config.contentSpacing}px;
         ">
+          ${config.logoUrl && config.showLogo ? `
+            <div style="margin-bottom: 20px;">
+              <img src="${config.logoUrl}" alt="Company Logo" style="
+                max-width: ${config.logoSize}px; 
+                max-height: ${config.logoSize}px; 
+                object-fit: contain;
+              " />
+            </div>
+          ` : ''}
           <h1 style="
             margin: 0; 
             font-size: ${config.fontSize * 2}px; 
             font-weight: bold; 
-            color: ${config.primaryColor};
+            color: hsl(${config.primaryColor});
           ">${config.headerText}</h1>
-          <p style="margin: 10px 0 0 0; color: ${config.primaryColor};">Confidential Document</p>
+          <p style="margin: 10px 0 0 0; color: hsl(${config.primaryColor});">Confidential Document</p>
         </header>
       ` : ''}
 
@@ -223,13 +232,13 @@ export async function generateNDAPDF(
         <h2 style="
           font-size: ${config.fontSize * 1.5}px; 
           margin-bottom: 15px; 
-          color: ${config.primaryColor};
+          color: hsl(${config.primaryColor});
         ">Document Information</h2>
         <div style="
           background: ${config.backgroundColor === '#ffffff' ? '#f9f9f9' : 'rgba(0,0,0,0.05)'}; 
           padding: ${config.contentSpacing}px; 
           border-radius: 8px;
-          border: 1px solid ${config.primaryColor}20;
+          border: 1px solid hsl(${config.primaryColor} / 0.2);
         ">
           ${nda.client_company ? `<p><strong>Client Company:</strong> ${nda.client_company}</p>` : ''}
           <p><strong>Created:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
@@ -243,7 +252,7 @@ export async function generateNDAPDF(
         <h2 style="
           font-size: ${config.fontSize * 1.5}px; 
           margin-bottom: 15px; 
-          color: ${config.primaryColor};
+          color: hsl(${config.primaryColor});
         ">Agreement Content</h2>
         <div style="
           white-space: pre-wrap; 
@@ -259,11 +268,11 @@ export async function generateNDAPDF(
         <div style="
           margin-top: ${config.sectionSpacing * 1.5}px; 
           padding: ${config.contentSpacing}px; 
-          border: 2px solid ${config.primaryColor}; 
+          border: 2px solid hsl(${config.primaryColor}); 
           background: ${config.backgroundColor === '#ffffff' ? '#f0f8ff' : 'rgba(0,100,200,0.1)'};
           border-radius: 8px;
         ">
-          <h3 style="margin-top: 0; color: ${config.primaryColor};">Electronic Signature Confirmation</h3>
+          <h3 style="margin-top: 0; color: hsl(${config.primaryColor});">Electronic Signature Confirmation</h3>
           <p>This document has been electronically signed and is legally binding.</p>
           <p><strong>Signed Date:</strong> ${nda.signed_at ? new Date(nda.signed_at).toLocaleDateString() : 'N/A'}</p>
           <p><strong>Document ID:</strong> ${nda.id}</p>
@@ -274,9 +283,9 @@ export async function generateNDAPDF(
         <footer style="
           margin-top: ${config.sectionSpacing}px; 
           padding-top: ${config.contentSpacing}px; 
-          border-top: 1px solid ${config.primaryColor}40; 
+          border-top: 1px solid hsl(${config.primaryColor} / 0.4); 
           text-align: center; 
-          color: ${config.primaryColor}; 
+          color: hsl(${config.primaryColor}); 
           font-size: ${config.fontSize * 0.8}px;
         ">
           <p>${config.footerText} • Generated on ${new Date().toLocaleDateString()}</p>

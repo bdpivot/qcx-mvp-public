@@ -70,14 +70,50 @@ export default function NDADetails() {
         description: "Creating your NDA document...",
       });
       
-      const result = await generateNDAPDF(nda);
+      // Load PDF format settings and company settings
+      let formatConfig = null;
+      let companySettings = null;
+      
+      try {
+        // Load PDF format settings from localStorage
+        const savedConfig = localStorage.getItem('pdfFormatConfig');
+        if (savedConfig) {
+          formatConfig = JSON.parse(savedConfig);
+        }
+        
+        // Load company settings for logo and colors
+        const { data: companyData } = await supabase
+          .from('company_settings')
+          .select('*')
+          .limit(1)
+          .maybeSingle();
+        
+        if (companyData) {
+          companySettings = companyData;
+          
+          // Convert hex colors to HSL and merge with format config
+          if (formatConfig && companySettings.primary_color) {
+            formatConfig.primaryColor = hexToHsl(companySettings.primary_color);
+          }
+          
+          // Add company logo if available
+          if (formatConfig && companySettings.company_logo_url) {
+            formatConfig.logoUrl = companySettings.company_logo_url;
+          }
+        }
+        
+      } catch (error) {
+        console.warn('Could not load format/company settings:', error);
+      }
+      
+      const result = await generateNDAPDF(nda, undefined, formatConfig);
       
       if (result.success && result.pdfBlob) {
         console.log('PDF generated successfully, downloading...');
         downloadPDFBlob(result.pdfBlob, `NDA_${nda.client_company || nda.client_name}`);
         toast({ 
           title: "Success", 
-          description: "PDF downloaded successfully" 
+          description: "PDF downloaded successfully with current format settings" 
         });
       } else {
         // Fallback to HTML download with instructions
@@ -96,6 +132,31 @@ export default function NDADetails() {
         variant: "destructive" 
       });
     }
+  };
+
+  // Helper function to convert hex to HSL
+  const hexToHsl = (hex: string) => {
+    const r = parseInt(hex.slice(1, 3), 16) / 255;
+    const g = parseInt(hex.slice(3, 5), 16) / 255;
+    const b = parseInt(hex.slice(5, 7), 16) / 255;
+    
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    let h = 0, s = 0, l = (max + min) / 2;
+    
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    
+    return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
   };
 
   const handleSendNDA = async () => {
