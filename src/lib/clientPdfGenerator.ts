@@ -201,15 +201,15 @@ export async function generateNDAPDF(
     sectionSpacing: 30
   };
   
-  // Get logo positioning styles
+  // Get logo positioning styles - optimized for PDF rendering
   const getLogoPositionStyle = (position: string) => {
     const positions = {
-      'left-top': 'position: absolute; top: 20px; left: 20px;',
+      'left-top': 'float: left; margin: 0 20px 20px 0;',
       'center-top': 'text-align: center; margin-bottom: 20px;',
-      'right-top': 'position: absolute; top: 20px; right: 20px;',
-      'left-bottom': 'position: absolute; bottom: 60px; left: 20px;',
-      'center-bottom': 'position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);',
-      'right-bottom': 'position: absolute; bottom: 60px; right: 20px;'
+      'right-top': 'float: right; margin: 0 0 20px 20px;',
+      'left-bottom': 'float: left; margin: 20px 20px 0 0; clear: both;',
+      'center-bottom': 'text-align: center; margin-top: 20px; clear: both;',
+      'right-bottom': 'float: right; margin: 20px 0 0 20px; clear: both;'
     };
     return positions[position as keyof typeof positions] || positions['center-top'];
   };
@@ -278,8 +278,16 @@ export async function generateNDAPDF(
           border: 1px solid #e0e0e0;
         ">
           ${nda.client_company ? `<p><strong>Client Company:</strong> ${nda.client_company}</p>` : ''}
-          <p><strong>Created:</strong> ${new Date(nda.created_at).toLocaleDateString()}</p>
-          ${nda.signed_at ? `<p><strong>Signed:</strong> ${new Date(nda.signed_at).toLocaleDateString()}</p>` : ''}
+          <p><strong>Created:</strong> ${new Date(nda.created_at).toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          })}</p>
+          ${nda.signed_at ? `<p><strong>Signed:</strong> ${new Date(nda.signed_at).toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          })}</p>` : ''}
           <p><strong>Status:</strong> ${nda.status.charAt(0).toUpperCase() + nda.status.slice(1)}</p>
           ${nda.profiles?.full_name ? `<p><strong>Representative:</strong> ${nda.profiles.full_name}</p>` : ''}
         </div>
@@ -312,7 +320,11 @@ export async function generateNDAPDF(
         ">
           <h3 style="margin-top: 0; color: ${config.primaryColor} !important;">Electronic Signature Confirmation</h3>
           <p>This document has been electronically signed and is legally binding.</p>
-          <p><strong>Signed Date:</strong> ${nda.signed_at ? new Date(nda.signed_at).toLocaleDateString() : 'N/A'}</p>
+          <p><strong>Signed Date:</strong> ${nda.signed_at ? new Date(nda.signed_at).toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          }) : 'N/A'}</p>
           <p><strong>Document ID:</strong> ${nda.id}</p>
         </div>
       ` : ''}
@@ -326,7 +338,11 @@ export async function generateNDAPDF(
           color: ${config.primaryColor} !important; 
           font-size: ${config.fontSize * 0.8}px;
         ">
-          <p>${config.footerText} • Generated on ${new Date().toLocaleDateString()}</p>
+          <p>${config.footerText} • Generated on ${new Date().toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          })}</p>
           ${config.showPageNumbers ? '<p style="margin-top: 5px;">Page 1</p>' : ''}
         </footer>
       ` : ''}
