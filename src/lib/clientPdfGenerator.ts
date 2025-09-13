@@ -53,7 +53,7 @@ export async function generatePDFFromElement(
     // Calculate PDF dimensions (corrected Letter size)
     const imgWidth = format === 'a4' ? 210 : 215.9; // mm (Letter = 8.5")
     const imgHeight = format === 'a4' ? 297 : 279.4; // mm (Letter = 11")
-    const marginMm = margin * 25.4; // Convert inches to mm - reduce default margin
+    const marginMm = margin * 25.4; // Convert inches to mm
     
     const pageWidth = imgWidth - (2 * marginMm);
     const pageHeight = imgHeight - (2 * marginMm);
@@ -113,7 +113,7 @@ export async function generatePDFFromHTML(
     container.style.position = 'absolute';
     container.style.left = '-9999px';
     container.style.top = '0';
-    container.style.width = options.format === 'letter' ? '816px' : '794px'; // Letter: 8.5" = 816px, A4: 210mm = 794px
+    container.style.width = options.format === 'letter' ? '1200px' : '1100px'; // Much wider for better page utilization
     container.style.backgroundColor = '#ffffff';
     container.style.fontFamily = 'Arial, sans-serif';
     container.style.fontSize = '12px';
@@ -181,7 +181,7 @@ export async function generateNDAPDF(
   const config: PDFFormatConfig = formatConfig || {
     format: 'a4',
     orientation: 'portrait',
-    margin: 0.25, // Reduced default margin from 0.5 to 0.25 inches
+    margin: 0.15, // Much smaller margins for better page utilization
     fontFamily: 'Arial, sans-serif',
     fontSize: 12,
     lineHeight: 1.6,
@@ -217,9 +217,10 @@ export async function generateNDAPDF(
   // Create formatted HTML for NDA using configuration
   const htmlContent = `
     <div style="
-      max-width: 800px; 
-      margin: 0 auto; 
-      padding: ${Math.max(config.contentSpacing - 10, 5)}px; 
+      width: 100%; 
+      max-width: none;
+      margin: 0;
+      padding: ${Math.max(config.contentSpacing - 15, 5)}px; 
       font-family: ${config.fontFamily}; 
       font-size: ${config.fontSize}px;
       line-height: ${config.lineHeight};

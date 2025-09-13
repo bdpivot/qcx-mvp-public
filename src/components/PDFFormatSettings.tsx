@@ -49,7 +49,7 @@ export interface PDFFormatConfig {
 const defaultConfig: PDFFormatConfig = {
   format: 'a4',
   orientation: 'portrait',
-  margin: 0.25, // Reduced from 0.5 to 0.25 inches
+  margin: 0.15, // Much smaller margins for better page utilization
   fontFamily: 'Arial, sans-serif',
   fontSize: 12,
   lineHeight: 1.6,
