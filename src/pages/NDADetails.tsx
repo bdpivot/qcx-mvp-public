@@ -53,6 +53,51 @@ export default function NDADetails() {
     }
   };
 
+  const handleDownloadPDF = async () => {
+    if (!nda) {
+      console.error('No NDA data available for download');
+      return;
+    }
+
+    try {
+      console.log('Starting PDF download for NDA:', nda.id);
+      
+      // Import client-side PDF generator
+      const { generateNDAPDF, downloadPDFBlob, downloadHTMLFallback } = await import('@/lib/clientPdfGenerator');
+      
+      toast({
+        title: "Generating PDF",
+        description: "Creating your NDA document...",
+      });
+      
+      const result = await generateNDAPDF(nda);
+      
+      if (result.success && result.pdfBlob) {
+        console.log('PDF generated successfully, downloading...');
+        downloadPDFBlob(result.pdfBlob, `NDA_${nda.client_company || nda.client_name}`);
+        toast({ 
+          title: "Success", 
+          description: "PDF downloaded successfully" 
+        });
+      } else {
+        // Fallback to HTML download with instructions
+        console.warn('PDF generation failed, using HTML fallback:', result.error);
+        downloadHTMLFallback(nda.content, `NDA_${nda.client_company || nda.client_name}`);
+        toast({ 
+          title: "HTML Download", 
+          description: "PDF generation failed. Downloaded HTML file instead - use your browser's print function to save as PDF." 
+        });
+      }
+    } catch (error) {
+      console.error('Download error:', error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to generate document. Please try again.", 
+        variant: "destructive" 
+      });
+    }
+  };
+
   const handleSendNDA = async () => {
     if (!nda) return;
     
@@ -157,42 +202,7 @@ export default function NDADetails() {
                 <Eye className="h-4 w-4 mr-2" />
                 View Document
               </Button>
-              <Button variant="outline" onClick={async () => {
-                try {
-                  // Import client-side PDF generator
-                  const { generateNDAPDF, downloadPDFBlob, downloadHTMLFallback } = await import('@/lib/clientPdfGenerator');
-                  
-                  toast({
-                    title: "Generating PDF",
-                    description: "Creating your NDA document...",
-                  });
-                  
-                  const result = await generateNDAPDF(nda);
-                  
-                  if (result.success && result.pdfBlob) {
-                    downloadPDFBlob(result.pdfBlob, `NDA_${nda.client_company || nda.client_name}`);
-                    toast({ 
-                      title: "Success", 
-                      description: "PDF downloaded successfully" 
-                    });
-                  } else {
-                    // Fallback to HTML download with instructions
-                    console.warn('PDF generation failed, using HTML fallback:', result.error);
-                    downloadHTMLFallback(nda.content, `NDA_${nda.client_company || nda.client_name}`);
-                    toast({ 
-                      title: "HTML Download", 
-                      description: "PDF generation failed. Downloaded HTML file instead - use your browser's print function to save as PDF." 
-                    });
-                  }
-                } catch (error) {
-                  console.error('Download error:', error);
-                  toast({ 
-                    title: "Error", 
-                    description: "Failed to generate document. Please try again.", 
-                    variant: "destructive" 
-                  });
-                }
-              }}>
+              <Button variant="outline" onClick={handleDownloadPDF}>
                 <Download className="h-4 w-4 mr-2" />
                 Download PDF
               </Button>

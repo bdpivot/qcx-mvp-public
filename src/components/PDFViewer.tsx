@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Download, ExternalLink, X, Shield } from 'lucide-react';
+import { Download, ExternalLink, X, Shield, Printer } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -141,6 +141,22 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }: PDFV
     }
   };
 
+  const handlePrint = () => {
+    if (pdfBlobUrl) {
+      // Create a new window with just the PDF for better printing
+      const printWindow = window.open(pdfBlobUrl, '_blank', 'width=800,height=600');
+      if (printWindow) {
+        printWindow.onload = () => {
+          printWindow.focus();
+          printWindow.print();
+        };
+      }
+    } else {
+      // Fallback to current window print
+      window.print();
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-6xl h-[90vh] flex flex-col">
@@ -167,6 +183,15 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, title, ndaId, token }: PDFV
               >
                 <ExternalLink className="w-4 h-4" />
                 Open in New Tab
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handlePrint}
+                className="flex items-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                Print
               </Button>
               <Button
                 variant="ghost"
