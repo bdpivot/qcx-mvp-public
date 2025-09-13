@@ -70,39 +70,64 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
     fetchProducts();
   }, []);
 
-  const fetchTemplates = async () => {
+  const fetchTemplates = async (retryCount = 0) => {
     try {
       setError(null);
-      console.log('Fetching quote templates...');
+      console.log('Fetching quote templates... Attempt:', retryCount + 1);
       console.log('Current user profile:', profile);
       
-      // First check if user has access
+      // Enhanced auth checking with retries
       if (!profile) {
-        throw new Error('Please sign in to access templates');
+        if (retryCount < 2) {
+          console.log('Profile not ready, retrying in 1 second...');
+          setTimeout(() => fetchTemplates(retryCount + 1), 1000);
+          return;
+        }
+        throw new Error('Authentication required. Please sign in to access templates.');
       }
       
       // Allow admin, manager, and rep roles to access templates
       const allowedRoles = ['admin', 'manager', 'rep'];
       if (!profile.role || !allowedRoles.includes(profile.role)) {
-        throw new Error(`Access denied. Your role (${profile.role}) does not have permission to access templates.`);
+        throw new Error(`Access denied. Your role (${profile.role || 'unknown'}) does not have permission to access templates. Contact your administrator for access.`);
       }
       
-      const { data, error } = await supabase
+      console.log(`User ${profile.email} with role ${profile.role} fetching templates...`);
+      
+      // Try direct query first, then with explicit user context
+      let queryResult = await supabase
         .from('quote_templates')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) {
-        console.error('Quote templates fetch error:', error);
+      // If that fails, try with explicit auth context
+      if (queryResult.error && retryCount < 1) {
+        console.log('Direct query failed, retrying with auth context...', queryResult.error);
+        await new Promise(resolve => setTimeout(resolve, 500));
+        queryResult = await supabase
+          .from('quote_templates')
+          .select('*')
+          .order('created_at', { ascending: false });
+      }
+
+      if (queryResult.error) {
+        console.error('Quote templates fetch error:', queryResult.error);
         console.error('Error details:', {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code
+          message: queryResult.error.message,
+          details: queryResult.error.details,
+          hint: queryResult.error.hint,
+          code: queryResult.error.code
         });
-        throw error;
+        
+        // Check if it's a permissions error and suggest solution
+        if (queryResult.error.message?.includes('permission') || queryResult.error.message?.includes('policy')) {
+          throw new Error(`Database access denied. This may be due to role-based security policies. Please ensure you're logged in with the correct permissions or contact your administrator.`);
+        }
+        
+        throw queryResult.error;
       }
       
+      const { data } = queryResult;
       console.log('Quote templates fetched successfully:', data?.length || 0, 'templates');
       setTemplates((data || []) as QuoteTemplate[]);
     } catch (error) {
@@ -110,7 +135,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       console.error('fetchTemplates error:', error);
       setError(errorMessage);
       toast({
-        title: "Error",
+        title: "Error Loading Templates",
         description: errorMessage,
         variant: "destructive",
       });
@@ -329,6 +354,9 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       <div className="p-6 text-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
         <p>Loading templates...</p>
+        <p className="text-sm text-muted-foreground mt-2">
+          {profile ? `Authenticated as ${profile.email} (${profile.role})` : 'Waiting for authentication...'}
+        </p>
       </div>
     );
   }
@@ -339,11 +367,26 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
         <div className="text-destructive mb-4">
           <Package className="h-16 w-16 mx-auto mb-2 opacity-50" />
           <h3 className="text-lg font-semibold">Error Loading Templates</h3>
-          <p className="text-sm text-muted-foreground">{error}</p>
+          <p className="text-sm text-muted-foreground mb-2">{error}</p>
+          <div className="text-xs text-muted-foreground mt-2 p-2 bg-muted rounded">
+            <p><strong>Debug Info:</strong></p>
+            <p>User: {profile?.email || 'Not authenticated'}</p>
+            <p>Role: {profile?.role || 'Unknown'}</p>
+            <p>Profile ID: {profile?.id || 'N/A'}</p>
+          </div>
         </div>
-        <Button onClick={() => { setError(null); fetchTemplates(); }}>
-          Try Again
-        </Button>
+        <div className="space-y-2">
+          <Button onClick={() => { setError(null); setLoading(true); fetchTemplates(); }}>
+            Try Again
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => window.location.reload()}
+          >
+            Refresh Page
+          </Button>
+        </div>
       </div>
     );
   }

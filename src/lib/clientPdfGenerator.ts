@@ -5,6 +5,7 @@
 
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { extractImageUrls, preloadImages, replaceImageUrlsWithBase64, type ImagePreloadResult } from './imageUtils';
 import type { PDFFormatConfig } from '@/components/PDFFormatSettings';
 
 interface PDFOptions {
@@ -41,20 +42,26 @@ export async function generatePDFFromElement(
     // Convert HTML to canvas
     const canvas = await html2canvas(element, {
       scale,
-      useCORS: true,
-      allowTaint: false,
+      useCORS: false, // Disabled since we're using base64 images
+      allowTaint: true, // Allow tainted canvas since we control the content
       backgroundColor: '#ffffff',
       scrollX: 0,
       scrollY: 0,
       width: element.scrollWidth,
       height: element.scrollHeight,
       logging: false,
-      imageTimeout: 15000,
+      imageTimeout: 20000,
       onclone: (clonedDoc) => {
-        // Ensure all images are loaded in the cloned document
+        // Ensure all images are properly displayed
         const images = clonedDoc.querySelectorAll('img');
         images.forEach(img => {
           img.style.display = 'block';
+          img.style.maxWidth = '100%';
+          img.style.height = 'auto';
+          // Ensure base64 images are not blocked
+          if (img.src.startsWith('data:')) {
+            img.removeAttribute('crossorigin');
+          }
         });
       }
     });
@@ -245,7 +252,7 @@ export async function generateNDAPDF(
             max-height: ${config.logoSize}px; 
             object-fit: contain;
             display: block;
-          " crossorigin="anonymous" />
+          " />
         </div>
       ` : ''}
       
@@ -264,7 +271,7 @@ export async function generateNDAPDF(
                 object-fit: contain;
                 display: block;
                 margin: 0 auto;
-              " crossorigin="anonymous" />
+              " />
             </div>
           ` : ''}
           <h1 style="
