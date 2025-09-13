@@ -106,19 +106,26 @@ export async function generatePDFFromHTML(
   options: PDFOptions = {}
 ): Promise<GeneratePDFResult> {
   try {
+    console.log('PDF Generation Options:', options);
+    
     // Create temporary container
     const container = document.createElement('div');
     container.style.position = 'absolute';
     container.style.left = '-9999px';
     container.style.top = '0';
     container.style.width = options.format === 'letter' ? '816px' : '794px'; // Letter: 8.5" = 816px, A4: 210mm = 794px
-    container.style.backgroundColor = '#ffffff !important';
+    container.style.backgroundColor = '#ffffff';
     container.style.fontFamily = 'Arial, sans-serif';
     container.style.fontSize = '12px';
     container.style.lineHeight = '1.6';
-    container.style.color = '#000000 !important';
+    container.style.color = '#000000';
     container.style.padding = '20px';
-    container.innerHTML = htmlContent;
+    
+    console.log('Container width:', container.style.width, 'for format:', options.format);
+    
+    // Clean HTML content and force black text
+    const cleanedHtml = htmlContent.replace(/color:\s*hsl\([^)]+\)/g, 'color: #000000');
+    container.innerHTML = cleanedHtml;
 
     document.body.appendChild(container);
 
@@ -321,6 +328,8 @@ export async function generateNDAPDF(
     </div>
   `;
 
+  console.log('Generating PDF with config:', { format: config.format, orientation: config.orientation, margin: config.margin });
+  
   return await generatePDFFromHTML(htmlContent, ndaFilename, {
     format: config.format,
     orientation: config.orientation,

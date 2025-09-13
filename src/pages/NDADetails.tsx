@@ -79,6 +79,9 @@ export default function NDADetails() {
         const savedConfig = localStorage.getItem('pdfFormatConfig');
         if (savedConfig) {
           formatConfig = JSON.parse(savedConfig);
+          console.log('Loaded PDF format config:', formatConfig);
+        } else {
+          console.log('No saved PDF format config found, using defaults');
         }
         
         // Load company settings for logo and colors
@@ -101,6 +104,8 @@ export default function NDADetails() {
             formatConfig.logoUrl = companySettings.company_logo_url;
           }
         }
+        
+        console.log('Final format config to be used:', formatConfig);
         
       } catch (error) {
         console.warn('Could not load format/company settings:', error);
