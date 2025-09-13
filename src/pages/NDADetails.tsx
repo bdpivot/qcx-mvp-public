@@ -153,12 +153,10 @@ export default function NDADetails() {
                   {sending ? "Resending..." : "Resend NDA"}
                 </Button>
               )}
-              {nda.esign_url && (
-                <Button variant="outline" onClick={() => setShowDocumentViewer(true)}>
-                  <Eye className="h-4 w-4 mr-2" />
-                  View Document
-                </Button>
-              )}
+              <Button variant="outline" onClick={() => setShowDocumentViewer(true)}>
+                <Eye className="h-4 w-4 mr-2" />
+                View Document
+              </Button>
               <Button variant="outline" onClick={async () => {
                 try {
                   const response = await fetch(`https://xckbpzgkkbjoutgvtpjr.supabase.co/functions/v1/download-nda?nda_id=${nda.id}`, {
@@ -285,15 +283,13 @@ export default function NDADetails() {
       </main>
 
       {/* Document Viewer Modal */}
-      {nda.esign_url && (
-        <DocumentViewer
-          isOpen={showDocumentViewer}
-          onClose={() => setShowDocumentViewer(false)}
-          pdfUrl={nda.esign_url}
-          title={`NDA - ${nda.client_name}`}
-          ndaId={nda.id}
-        />
-      )}
+      <DocumentViewer
+        isOpen={showDocumentViewer}
+        onClose={() => setShowDocumentViewer(false)}
+        pdfUrl={nda.esign_url || ''}
+        title={`NDA - ${nda.client_name}`}
+        ndaId={nda.id}
+      />
     </div>
   );
 }
