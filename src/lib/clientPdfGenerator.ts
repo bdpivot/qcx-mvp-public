@@ -53,7 +53,7 @@ export async function generatePDFFromElement(
     // Calculate PDF dimensions (corrected Letter size)
     const imgWidth = format === 'a4' ? 210 : 215.9; // mm (Letter = 8.5")
     const imgHeight = format === 'a4' ? 297 : 279.4; // mm (Letter = 11")
-    const marginMm = margin * 25.4; // Convert inches to mm
+    const marginMm = margin * 25.4; // Convert inches to mm - reduce default margin
     
     const pageWidth = imgWidth - (2 * marginMm);
     const pageHeight = imgHeight - (2 * marginMm);
@@ -119,12 +119,16 @@ export async function generatePDFFromHTML(
     container.style.fontSize = '12px';
     container.style.lineHeight = '1.6';
     container.style.color = '#000000';
-    container.style.padding = '20px';
+    container.style.padding = '10px'; // Reduced padding for smaller margins
     
     console.log('Container width:', container.style.width, 'for format:', options.format);
     
-    // Clean HTML content and force black text
-    const cleanedHtml = htmlContent.replace(/color:\s*hsl\([^)]+\)/g, 'color: #000000');
+    // Clean HTML content and force black text - more aggressive cleaning
+    const cleanedHtml = htmlContent
+      .replace(/color:\s*hsl\([^)]+\)/g, 'color: #000000 !important')
+      .replace(/color:\s*rgb\([^)]+\)/g, 'color: #000000 !important')
+      .replace(/color:\s*#[0-9a-fA-F]{3,6}/g, 'color: #000000 !important')
+      .replace(/color:\s*[a-zA-Z]+/g, 'color: #000000 !important');
     container.innerHTML = cleanedHtml;
 
     document.body.appendChild(container);
@@ -177,7 +181,7 @@ export async function generateNDAPDF(
   const config: PDFFormatConfig = formatConfig || {
     format: 'a4',
     orientation: 'portrait',
-    margin: 0.5,
+    margin: 0.25, // Reduced default margin from 0.5 to 0.25 inches
     fontFamily: 'Arial, sans-serif',
     fontSize: 12,
     lineHeight: 1.6,
@@ -215,11 +219,11 @@ export async function generateNDAPDF(
     <div style="
       max-width: 800px; 
       margin: 0 auto; 
-      padding: ${config.contentSpacing}px; 
+      padding: ${Math.max(config.contentSpacing - 10, 5)}px; 
       font-family: ${config.fontFamily}; 
       font-size: ${config.fontSize}px;
       line-height: ${config.lineHeight};
-      color: ${config.textColor} !important;
+      color: #000000 !important;
       background-color: #ffffff !important;
       position: relative;
       ${config.showBorder ? `border: 1px solid ${config.primaryColor}; border-radius: 8px;` : ''}

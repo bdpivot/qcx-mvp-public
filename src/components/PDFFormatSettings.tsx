@@ -49,7 +49,7 @@ export interface PDFFormatConfig {
 const defaultConfig: PDFFormatConfig = {
   format: 'a4',
   orientation: 'portrait',
-  margin: 0.5,
+  margin: 0.25, // Reduced from 0.5 to 0.25 inches
   fontFamily: 'Arial, sans-serif',
   fontSize: 12,
   lineHeight: 1.6,
@@ -369,14 +369,34 @@ export function PDFFormatSettings() {
               </div>
               
               {config.showLogo && (
-                <LogoPositionTool
-                  logoUrl={config.logoUrl}
-                  logoSize={config.logoSize}
-                  logoPosition={config.logoPosition}
-                  onLogoSizeChange={(size) => handleConfigChange('logoSize', size)}
-                  onLogoPositionChange={(position) => handleConfigChange('logoPosition', position)}
-                  onLogoUpload={handleLogoUpload}
-                />
+                <>
+                  <LogoPositionTool
+                    logoUrl={config.logoUrl}
+                    logoSize={config.logoSize}
+                    logoPosition={config.logoPosition}
+                    onLogoSizeChange={(size) => handleConfigChange('logoSize', size)}
+                    onLogoPositionChange={(position) => handleConfigChange('logoPosition', position)}
+                    onLogoUpload={handleLogoUpload}
+                  />
+                  
+                  {config.logoUrl && (
+                    <div className="mt-4 p-4 border rounded-lg bg-muted/20">
+                      <p className="text-sm font-medium mb-2">Logo Preview:</p>
+                      <div className="flex items-center space-x-4">
+                        <img 
+                          src={config.logoUrl} 
+                          alt="Logo preview" 
+                          className="max-w-24 max-h-24 object-contain border rounded bg-white p-2"
+                        />
+                        <div className="text-xs text-muted-foreground">
+                          <p>Size: {config.logoSize}px</p>
+                          <p>Position: {config.logoPosition.replace('-', ' ')}</p>
+                          <p>This is how your logo will appear in the PDF</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </TabsContent>
