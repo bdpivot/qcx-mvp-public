@@ -40,16 +40,17 @@ export async function getCompanyLogo(options: {
         : { success: false, error: error.message };
     }
     
-    if (!companySettings?.company_logo_url) {
-      console.log('⚠️ No logo URL found in company settings');
+    const logoUrl = companySettings?.company_logo_url;
+    
+    if (!logoUrl || typeof logoUrl !== 'string' || logoUrl.trim() === '') {
+      console.log('⚠️ No valid logo URL found in company settings');
       return useFallback 
         ? { success: true, logoUrl: FALLBACK_LOGO, fallbackUsed: true }
         : { success: false, error: 'No logo configured' };
     }
     
-    const logoUrl = companySettings.company_logo_url;
     console.log('🎯 Raw logo URL length:', logoUrl.length);
-    console.log('📝 Logo URL preview:', logoUrl.substring(0, 100) + '...');
+    console.log('📝 Logo URL preview:', logoUrl.substring(0, Math.min(100, logoUrl.length)) + (logoUrl.length > 100 ? '...' : ''));
     
     // Check if logo data is complete (should be much longer than 1000 chars for a real image)
     if (logoUrl.startsWith('data:') && logoUrl.length < 5000) {
