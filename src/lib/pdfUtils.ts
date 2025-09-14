@@ -341,6 +341,219 @@ function base64ToBlob(base64: string, contentType: string): Blob {
 export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum', adminConfig: any): string {
   // Sanitize all user inputs to prevent XSS
   const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
+  const safeCompanyName = escapeHtml(quote.companyName || '');
+  const safeContactName = escapeHtml(quote.contactName || '');
+  const safeEmail = escapeHtml(quote.contactEmail || '');
+  const safeAddress = escapeHtml(quote.address || '');
+  const safeNotes = escapeHtml(quote.notes || '');
+  
+  const subtotal = quote.subtotal || 0;
+  const tax = quote.tax || 0;
+  const total = quote.total || 0;
+  
+  // Use fallback logo if company logo is not available or appears truncated
+  const logoUrl = adminConfig?.companySettings?.company_logo_url;
+  const logoHTML = logoUrl && logoUrl.length > 5000 
+    ? `<img src="${logoUrl}" alt="Company Logo" style="max-height: 80px; max-width: 200px; object-fit: contain;" />`
+    : `<div style="width: 80px; height: 80px; background: #1976d2; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 24px;">${(adminConfig?.companySettings?.company_name || 'Company').charAt(0)}</div>`;
+
+  const documentTitle = documentType === 'order' ? 'Service Order' : 'Service Addendum';
+  const filename = documentType === 'order' ? 'Service-Order' : 'Service-Addendum';
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>${documentTitle} - ${safeCustomerName}</title>
+      <style>
+        body { 
+          font-family: Arial, sans-serif; 
+          margin: 0; 
+          padding: 20px; 
+          background: white;
+          color: black;
+          line-height: 1.4;
+        }
+        .header { 
+          display: flex; 
+          justify-content: space-between; 
+          align-items: center; 
+          margin-bottom: 30px; 
+          border-bottom: 2px solid #333;
+          padding-bottom: 20px;
+        }
+        .logo { text-align: left; }
+        .company-info { text-align: right; font-size: 14px; }
+        .document-title { 
+          text-align: center; 
+          font-size: 28px; 
+          font-weight: bold; 
+          margin: 20px 0; 
+          color: #333;
+        }
+        .customer-info { 
+          background: #f9f9f9; 
+          padding: 15px; 
+          margin: 20px 0; 
+          border-radius: 5px;
+          border: 1px solid #ddd;
+        }
+        .services-table { 
+          width: 100%; 
+          border-collapse: collapse; 
+          margin: 20px 0; 
+        }
+        .services-table th, .services-table td { 
+          border: 1px solid #333; 
+          padding: 10px; 
+          text-align: left; 
+        }
+        .services-table th { 
+          background: #f0f0f0; 
+          font-weight: bold; 
+        }
+        .totals { 
+          float: right; 
+          width: 300px; 
+          margin: 20px 0; 
+        }
+        .totals table { 
+          width: 100%; 
+          border-collapse: collapse; 
+        }
+        .totals td { 
+          padding: 8px; 
+          border-bottom: 1px solid #ccc; 
+        }
+        .totals .total-row { 
+          font-weight: bold; 
+          font-size: 16px; 
+          border-top: 2px solid #333; 
+        }
+        .signature-section { 
+          margin-top: 60px; 
+          clear: both; 
+        }
+        .signature-box { 
+          border: 1px solid #333; 
+          width: 300px; 
+          height: 80px; 
+          margin: 10px 0; 
+          display: inline-block; 
+        }
+        .notes { 
+          margin: 20px 0; 
+          padding: 15px; 
+          background: #fff8dc; 
+          border: 1px solid #ddd; 
+          border-radius: 5px;
+        }
+        @media print {
+          body { margin: 0; padding: 15px; }
+          .page-break { page-break-before: always; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <div class="logo">
+          ${logoHTML}
+        </div>
+        <div class="company-info">
+          <strong>${escapeHtml(adminConfig?.companySettings?.company_name || 'IT Services Company')}</strong><br>
+          ${escapeHtml(adminConfig?.companySettings?.physical_address || '123 Business St, City, State 12345')}<br>
+          Phone: ${escapeHtml(adminConfig?.companySettings?.phone_number || '(555) 123-4567')}<br>
+          Email: ${escapeHtml(adminConfig?.companySettings?.general_email || 'info@company.com')}
+        </div>
+      </div>
+
+      <div class="document-title">${documentTitle}</div>
+
+      <div class="customer-info">
+        <strong>Customer Information:</strong><br>
+        <strong>Name:</strong> ${safeCustomerName}<br>
+        ${safeCompanyName ? `<strong>Company:</strong> ${safeCompanyName}<br>` : ''}
+        ${safeContactName ? `<strong>Contact:</strong> ${safeContactName}<br>` : ''}
+        ${safeEmail ? `<strong>Email:</strong> ${safeEmail}<br>` : ''}
+        ${safeAddress ? `<strong>Address:</strong> ${safeAddress}<br>` : ''}
+        <strong>Date:</strong> ${new Date().toLocaleDateString()}<br>
+        <strong>Quote #:</strong> ${escapeHtml(quote.quoteNumber || 'DRAFT')}
+      </div>
+
+      <table class="services-table">
+        <thead>
+          <tr>
+            <th>Service/Product</th>
+            <th>Description</th>
+            <th>Quantity</th>
+            <th>Unit Price</th>
+            <th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${(quote.items || []).map((item: any) => `
+            <tr>
+              <td>${escapeHtml(item.name || '')}</td>
+              <td>${escapeHtml(item.description || '')}</td>
+              <td>${formatNumber(item.quantity || 0)}</td>
+              <td>${formatCurrency(item.unitPrice || 0)}</td>
+              <td>${formatCurrency((item.quantity || 0) * (item.unitPrice || 0))}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <div class="totals">
+        <table>
+          <tr>
+            <td>Subtotal:</td>
+            <td style="text-align: right;">${formatCurrency(subtotal)}</td>
+          </tr>
+          <tr>
+            <td>Tax:</td>
+            <td style="text-align: right;">${formatCurrency(tax)}</td>
+          </tr>
+          <tr class="total-row">
+            <td>Total:</td>
+            <td style="text-align: right;">${formatCurrency(total)}</td>
+          </tr>
+        </table>
+      </div>
+
+      ${safeNotes ? `
+        <div class="notes">
+          <strong>Notes:</strong><br>
+          ${safeNotes.replace(/\n/g, '<br>')}
+        </div>
+      ` : ''}
+
+      <div class="signature-section">
+        <h3>Authorization</h3>
+        <p>By signing below, you authorize the services listed above:</p>
+        
+        <div style="display: flex; justify-content: space-between; margin-top: 40px;">
+          <div>
+            <div class="signature-box"></div>
+            <p>Customer Signature: ________________________</p>
+            <p>Date: ________________________</p>
+          </div>
+          
+          <div>
+            <div class="signature-box"></div>
+            <p>Company Representative: ________________________</p>
+            <p>Date: ________________________</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top: 30px; text-align: center; font-size: 12px; color: #666;">
+        ${escapeHtml(adminConfig?.companySettings?.default_contract_terms || 'Standard terms and conditions apply')}
+      </div>
+    </body>
+    </html>
+  `;
+}
   const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
   const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
   const safeNotes = escapeHtml(quote.notes || '');

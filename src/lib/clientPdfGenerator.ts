@@ -193,24 +193,38 @@ export async function generateNDAPDF(
 ): Promise<GeneratePDFResult> {
   const ndaFilename = filename || `NDA_${nda.client_company || nda.client_name || 'Document'}`;
   
-  // Get company settings for logo
-  let companySettings: any = null;
+  // Get company logo using centralized utility
+  let logoUrl: string | undefined;
   try {
-    console.log('🔍 Fetching company settings for PDF generation...');
-    const { supabase } = await import('@/integrations/supabase/client');
-    const { data, error } = await supabase.from('company_settings').select('*').single();
-    if (error) {
-      console.error('❌ Error fetching company settings:', error);
+    console.log('🔍 Getting company logo for PDF...');
+    const { getCompanyLogo } = await import('./logoUtils');
+    const logoResult = await getCompanyLogo({ convertToBase64: true, useFallback: true });
+    
+    if (logoResult.success) {
+      logoUrl = logoResult.logoUrl;
+      if (logoResult.fallbackUsed) {
+        console.log('⚠️ Using fallback logo due to issues with company logo');
+      } else {
+        console.log('✅ Company logo loaded successfully');
+      }
     } else {
-      console.log('✅ Company settings fetched:', data);
-      console.log('🖼️ Logo URL from settings:', data?.company_logo_url);
+      console.warn('❌ Failed to get company logo:', logoResult.error);
     }
-    companySettings = data;
   } catch (error) {
-    console.error('❌ Exception while fetching company settings:', error);
+    console.error('❌ Exception while getting company logo:', error);
   }
   
-  // Use default config if none provided, including company logo
+  // Get company settings for other data
+  let companySettings: any = null;
+  try {
+    const { supabase } = await import('@/integrations/supabase/client');
+    const { data } = await supabase.from('company_settings').select('*').maybeSingle();
+    companySettings = data;
+  } catch (error) {
+    console.warn('Could not fetch company settings:', error);
+  }
+  
+  // Use default config if none provided
   const config: PDFFormatConfig = formatConfig || {
     format: 'a4',
     orientation: 'portrait',
@@ -222,7 +236,7 @@ export async function generateNDAPDF(
     textColor: '#000000',
     backgroundColor: '#ffffff',
     showLogo: true,
-    logoUrl: companySettings?.company_logo_url,
+    logoUrl: logoUrl,
     logoSize: 60,
     logoPosition: 'center-top',
     showHeader: true,
@@ -235,37 +249,11 @@ export async function generateNDAPDF(
     sectionSpacing: 30
   };
 
-  // Preload and convert logo to base64 if exists
-  let processedLogoUrl = config.logoUrl;
-  console.log('🎯 Logo processing debug:');
+  // Use centralized logo utility (logo is already processed in getCompanyLogo above)
+  const processedLogoUrl = config.logoUrl;
+  console.log('🎯 Using centralized logo system');
   console.log('  - config.logoUrl:', config.logoUrl);
   console.log('  - config.showLogo:', config.showLogo);
-  
-  if (config.logoUrl && config.showLogo) {
-    try {
-      console.log('🔄 Processing logo for PDF:', config.logoUrl);
-      const { imageUrlToBase64 } = await import('./imageUtils');
-      const result = await imageUrlToBase64(config.logoUrl);
-      console.log('🔍 Logo conversion result:', result);
-      
-      if (result.success && result.base64) {
-        processedLogoUrl = result.base64;
-        console.log('✅ Successfully processed logo for PDF');
-        console.log('📝 Base64 logo length:', result.base64.length);
-        console.log('🎯 Base64 starts with:', result.base64.substring(0, 50) + '...');
-      } else {
-        console.warn('⚠️ Logo conversion failed, using original URL as fallback:', result.error);
-        processedLogoUrl = config.logoUrl;
-      }
-    } catch (error) {
-      console.error('❌ Error processing logo, using original URL as fallback:', error);
-      processedLogoUrl = config.logoUrl;
-    }
-  } else {
-    console.log('⏭️ Skipping logo processing (no URL or showLogo is false)');
-  }
-  
-  console.log('🏁 Final processedLogoUrl:', processedLogoUrl ? processedLogoUrl.substring(0, 50) + '...' : 'null');
   
   // Get logo positioning styles - optimized for PDF rendering
   const getLogoPositionStyle = (position: string) => {
@@ -422,10 +410,8 @@ export async function generateNDAPDF(
     </div>
   `;
 
-  console.log('📄 Generating PDF with config:', { format: config.format, orientation: config.orientation, margin: config.margin });
-  console.log('🎨 HTML content preview (first 500 chars):', htmlContent.substring(0, 500));
-  console.log('🔍 HTML contains logo img tags:', htmlContent.includes('<img'));
-  console.log('🖼️ Logo URL in final HTML:', processedLogoUrl ? 'YES' : 'NO');
+  console.log('📄 Generating PDF with centralized logo system');
+  console.log('🎨 Logo URL available:', !!config.logoUrl);
   
   return await generatePDFFromHTML(htmlContent, ndaFilename, {
     format: config.format,
