@@ -196,11 +196,18 @@ export async function generateNDAPDF(
   // Get company settings for logo
   let companySettings: any = null;
   try {
+    console.log('🔍 Fetching company settings for PDF generation...');
     const { supabase } = await import('@/integrations/supabase/client');
-    const { data } = await supabase.from('company_settings').select('*').single();
+    const { data, error } = await supabase.from('company_settings').select('*').single();
+    if (error) {
+      console.error('❌ Error fetching company settings:', error);
+    } else {
+      console.log('✅ Company settings fetched:', data);
+      console.log('🖼️ Logo URL from settings:', data?.company_logo_url);
+    }
     companySettings = data;
   } catch (error) {
-    console.warn('Could not fetch company settings:', error);
+    console.error('❌ Exception while fetching company settings:', error);
   }
   
   // Use default config if none provided, including company logo
@@ -230,25 +237,35 @@ export async function generateNDAPDF(
 
   // Preload and convert logo to base64 if exists
   let processedLogoUrl = config.logoUrl;
+  console.log('🎯 Logo processing debug:');
+  console.log('  - config.logoUrl:', config.logoUrl);
+  console.log('  - config.showLogo:', config.showLogo);
+  
   if (config.logoUrl && config.showLogo) {
     try {
-      console.log('Processing logo for PDF:', config.logoUrl);
+      console.log('🔄 Processing logo for PDF:', config.logoUrl);
       const { imageUrlToBase64 } = await import('./imageUtils');
       const result = await imageUrlToBase64(config.logoUrl);
+      console.log('🔍 Logo conversion result:', result);
+      
       if (result.success && result.base64) {
         processedLogoUrl = result.base64;
-        console.log('Successfully processed logo for PDF');
+        console.log('✅ Successfully processed logo for PDF');
+        console.log('📝 Base64 logo length:', result.base64.length);
+        console.log('🎯 Base64 starts with:', result.base64.substring(0, 50) + '...');
       } else {
-        console.warn('Logo conversion failed, using original URL as fallback:', result.error);
-        // Keep original URL as fallback
+        console.warn('⚠️ Logo conversion failed, using original URL as fallback:', result.error);
         processedLogoUrl = config.logoUrl;
       }
     } catch (error) {
-      console.error('Error processing logo, using original URL as fallback:', error);
-      // Continue with original URL
+      console.error('❌ Error processing logo, using original URL as fallback:', error);
       processedLogoUrl = config.logoUrl;
     }
+  } else {
+    console.log('⏭️ Skipping logo processing (no URL or showLogo is false)');
   }
+  
+  console.log('🏁 Final processedLogoUrl:', processedLogoUrl ? processedLogoUrl.substring(0, 50) + '...' : 'null');
   
   // Get logo positioning styles - optimized for PDF rendering
   const getLogoPositionStyle = (position: string) => {
@@ -285,6 +302,7 @@ export async function generateNDAPDF(
             max-height: ${config.logoSize}px; 
             object-fit: contain;
             display: block;
+            border: 1px solid red;
           " />
         </div>
       ` : ''}
@@ -304,6 +322,7 @@ export async function generateNDAPDF(
                 object-fit: contain;
                 display: block;
                 margin: 0 auto;
+                border: 1px solid red;
               " />
             </div>
           ` : ''}
@@ -401,7 +420,10 @@ export async function generateNDAPDF(
     </div>
   `;
 
-  console.log('Generating PDF with config:', { format: config.format, orientation: config.orientation, margin: config.margin });
+  console.log('📄 Generating PDF with config:', { format: config.format, orientation: config.orientation, margin: config.margin });
+  console.log('🎨 HTML content preview (first 500 chars):', htmlContent.substring(0, 500));
+  console.log('🔍 HTML contains logo img tags:', htmlContent.includes('<img'));
+  console.log('🖼️ Logo URL in final HTML:', processedLogoUrl ? 'YES' : 'NO');
   
   return await generatePDFFromHTML(htmlContent, ndaFilename, {
     format: config.format,
