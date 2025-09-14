@@ -46,6 +46,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authRetryCount, setAuthRetryCount] = useState(0);
   const [isCreating, setIsCreating] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<QuoteTemplate | null>(null);
   const [quoteFormatFilter, setQuoteFormatFilter] = useState<string>('');
@@ -76,10 +77,23 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       console.log('Fetching quote templates... Attempt:', retryCount + 1);
       console.log('Current user profile:', profile);
       
+      // Check session validity first
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session && retryCount === 0) {
+        console.log('No active session, attempting to refresh...');
+        const { error: refreshError } = await supabase.auth.refreshSession();
+        if (refreshError) {
+          throw new Error('Session expired. Please log in again.');
+        }
+        // Retry after refresh
+        return fetchTemplates(retryCount + 1);
+      }
+      
       // Enhanced auth checking with retries
       if (!profile) {
         if (retryCount < 2) {
           console.log('Profile not ready, retrying in 1 second...');
+          setAuthRetryCount(retryCount + 1);
           setTimeout(() => fetchTemplates(retryCount + 1), 1000);
           return;
         }
@@ -357,6 +371,11 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
         <p className="text-sm text-muted-foreground mt-2">
           {profile ? `Authenticated as ${profile.email} (${profile.role})` : 'Waiting for authentication...'}
         </p>
+        {authRetryCount > 0 && (
+          <p className="text-sm text-yellow-600 mt-1">
+            Retrying authentication... ({authRetryCount}/2)
+          </p>
+        )}
       </div>
     );
   }
@@ -376,7 +395,12 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
           </div>
         </div>
         <div className="space-y-2">
-          <Button onClick={() => { setError(null); setLoading(true); fetchTemplates(); }}>
+          <Button onClick={() => { 
+            setError(null); 
+            setLoading(true); 
+            setAuthRetryCount(0);
+            fetchTemplates(); 
+          }}>
             Try Again
           </Button>
           <Button 

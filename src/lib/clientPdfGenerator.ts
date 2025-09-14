@@ -193,18 +193,29 @@ export async function generateNDAPDF(
 ): Promise<GeneratePDFResult> {
   const ndaFilename = filename || `NDA_${nda.client_company || nda.client_name || 'Document'}`;
   
-  // Use default config if none provided
+  // Get company settings for logo
+  let companySettings: any = null;
+  try {
+    const { supabase } = await import('@/integrations/supabase/client');
+    const { data } = await supabase.from('company_settings').select('*').single();
+    companySettings = data;
+  } catch (error) {
+    console.warn('Could not fetch company settings:', error);
+  }
+  
+  // Use default config if none provided, including company logo
   const config: PDFFormatConfig = formatConfig || {
     format: 'a4',
     orientation: 'portrait',
-    margin: 0.15, // Much smaller margins for better page utilization
+    margin: 0.15,
     fontFamily: 'Arial, sans-serif',
     fontSize: 12,
     lineHeight: 1.6,
-    primaryColor: '#333333',
+    primaryColor: companySettings?.primary_color || '#333333',
     textColor: '#000000',
     backgroundColor: '#ffffff',
     showLogo: true,
+    logoUrl: companySettings?.company_logo_url,
     logoSize: 60,
     logoPosition: 'center-top',
     showHeader: true,
@@ -216,6 +227,26 @@ export async function generateNDAPDF(
     contentSpacing: 20,
     sectionSpacing: 30
   };
+
+  // Preload and convert logo to base64 if exists
+  let processedLogoUrl = config.logoUrl;
+  if (config.logoUrl && config.showLogo) {
+    try {
+      console.log('Processing logo for PDF:', config.logoUrl);
+      const { imageUrlToBase64 } = await import('./imageUtils');
+      const result = await imageUrlToBase64(config.logoUrl);
+      if (result.success && result.base64) {
+        processedLogoUrl = result.base64;
+        console.log('Successfully converted logo to base64');
+      } else {
+        console.warn('Logo conversion failed:', result.error);
+        // Keep original URL as fallback
+      }
+    } catch (error) {
+      console.error('Error processing logo:', error);
+      // Continue with original URL
+    }
+  }
   
   // Get logo positioning styles - optimized for PDF rendering
   const getLogoPositionStyle = (position: string) => {
@@ -245,9 +276,9 @@ export async function generateNDAPDF(
       position: relative;
       ${config.showBorder ? `border: 1px solid ${config.primaryColor}; border-radius: 8px;` : ''}
     ">
-      ${config.logoUrl && config.showLogo && config.logoPosition !== 'center-top' ? `
+      ${processedLogoUrl && config.showLogo && config.logoPosition !== 'center-top' ? `
         <div style="${getLogoPositionStyle(config.logoPosition)}">
-          <img src="${config.logoUrl}" alt="Company Logo" style="
+          <img src="${processedLogoUrl}" alt="Company Logo" style="
             max-width: ${config.logoSize}px; 
             max-height: ${config.logoSize}px; 
             object-fit: contain;
@@ -263,9 +294,9 @@ export async function generateNDAPDF(
           border-bottom: 2px solid ${config.primaryColor}; 
           padding-bottom: ${config.contentSpacing}px;
         ">
-          ${config.logoUrl && config.showLogo && config.logoPosition === 'center-top' ? `
+          ${processedLogoUrl && config.showLogo && config.logoPosition === 'center-top' ? `
             <div style="margin-bottom: 20px;">
-              <img src="${config.logoUrl}" alt="Company Logo" style="
+              <img src="${processedLogoUrl}" alt="Company Logo" style="
                 max-width: ${config.logoSize}px; 
                 max-height: ${config.logoSize}px; 
                 object-fit: contain;
