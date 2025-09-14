@@ -285,11 +285,12 @@ export async function generateNDAPDF(
     ">
       ${processedLogoUrl && config.showLogo && config.logoPosition !== 'center-top' ? `
         <div style="${getLogoPositionStyle(config.logoPosition)}">
-          <img src="${processedLogoUrl.length > 100 ? processedLogoUrl : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0zMCAyMEM0NS40NjQgMjAgNTcgMzEuNTM2IDU3IDQ3QzU3IDYyLjQ2NCA0NS40NjQgNzQgMzAgNzRDMTQuNTM2IDc0IDMgNjIuNDY0IDMgNDdDMyAzMS41MzYgMTQuNTM2IDIwIDMwIDIwWiIgZmlsbD0iIzE5N0JGRiIvPgo8cGF0aCBkPSJNMzAgMzBWNTBNNDAgNDBINzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo='}" alt="Company Logo" style="
+          <img src="${processedLogoUrl}" alt="Company Logo" style="
             max-width: ${config.logoSize}px; 
             max-height: ${config.logoSize}px; 
             object-fit: contain;
             display: block;
+          " />
           " />
         </div>
       ` : ''}
@@ -303,7 +304,7 @@ export async function generateNDAPDF(
         ">
           ${processedLogoUrl && config.showLogo && config.logoPosition === 'center-top' ? `
             <div style="margin-bottom: 20px;">
-              <img src="${processedLogoUrl.length > 100 ? processedLogoUrl : 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0zMCAyMEM0NS40NjQgMjAgNTcgMzEuNTM2IDU3IDQ3QzU3IDYyLjQ2NCA0NS40NjQgNzQgMzAgNzRDMTQuNTM2IDc0IDMgNjIuNDY0IDMgNDdDMyAzMS41MzYgMTQuNTM2IDIwIDMwIDIwWiIgZmlsbD0iIzE5N0JGRiIvPgo8cGF0aCBkPSJNMzAgMzBWNTBNNDAgNDBINzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo='}" alt="Company Logo" style="
+              <img src="${processedLogoUrl}" alt="Company Logo" style="
                 max-width: ${config.logoSize}px; 
                 max-height: ${config.logoSize}px; 
                 object-fit: contain;
