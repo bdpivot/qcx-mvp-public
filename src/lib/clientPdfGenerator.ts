@@ -290,9 +290,7 @@ export async function generateNDAPDF(
             max-height: ${config.logoSize}px; 
             object-fit: contain;
             display: block;
-            border: 1px solid red;
           " />
-          <small style="color: red; font-size: 10px;">Logo length: ${processedLogoUrl ? processedLogoUrl.length : 0} chars</small>
         </div>
       ` : ''}
       
@@ -311,9 +309,7 @@ export async function generateNDAPDF(
                 object-fit: contain;
                 display: block;
                 margin: 0 auto;
-                border: 1px solid red;
               " />
-              <small style="color: red; font-size: 10px; display: block; text-align: center;">Logo length: ${processedLogoUrl ? processedLogoUrl.length : 0} chars</small>
             </div>
           ` : ''}
           <h1 style="
