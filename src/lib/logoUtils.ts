@@ -3,6 +3,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { imageUrlToBase64, type ImagePreloadResult } from './imageUtils';
+import companyLogoPng from '@/assets/company-logo.png';
 
 export interface LogoResult {
   success: boolean;
@@ -12,9 +13,9 @@ export interface LogoResult {
 }
 
 /**
- * Fallback SVG logo as base64
+ * Fallback PNG logo (imported asset)
  */
-const FALLBACK_LOGO = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjZjNmNGY2Ii8+CjxwYXRoIGQ9Ik0zMCAyMEM0NS40NjQgMjAgNTcgMzEuNTM2IDU3IDQ3QzU3IDYyLjQ2NCA0NS40NjQgNzQgMzAgNzRDMTQuNTM2IDc0IDMgNjIuNDY0IDMgNDdDMyAzMS41MzYgMTQuNTM2IDIwIDMwIDIwWiIgZmlsbD0iIzE5N0JGRiIvPgo8cGF0aCBkPSJNMzAgMzVWNDVNMjUgNDBIMzUiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=';
+const FALLBACK_LOGO = companyLogoPng;
 
 /**
  * Get company logo with processing and fallback handling
@@ -58,6 +59,38 @@ export async function getCompanyLogo(options: {
       return useFallback 
         ? { success: true, logoUrl: FALLBACK_LOGO, fallbackUsed: true }
         : { success: false, error: 'Logo data appears truncated' };
+    }
+    
+    // Special handling for local asset files
+    if (logoUrl.startsWith('/src/assets/')) {
+      console.log('🔄 Converting local asset to base64...');
+      try {
+        // Import the asset dynamically
+        const assetPath = logoUrl.replace('/src/assets/', '../assets/');
+        const response = await fetch(new URL(assetPath, import.meta.url));
+        const blob = await response.blob();
+        const reader = new FileReader();
+        
+        return new Promise<LogoResult>((resolve) => {
+          reader.onload = () => {
+            const base64 = reader.result as string;
+            console.log('✅ Local asset conversion successful');
+            resolve({ success: true, logoUrl: base64 });
+          };
+          reader.onerror = () => {
+            console.warn('⚠️ Local asset conversion failed');
+            resolve(useFallback 
+              ? { success: true, logoUrl: FALLBACK_LOGO, fallbackUsed: true }
+              : { success: false, error: 'Failed to convert local asset' });
+          };
+          reader.readAsDataURL(blob);
+        });
+      } catch (error) {
+        console.warn('⚠️ Local asset loading failed:', error);
+        return useFallback 
+          ? { success: true, logoUrl: FALLBACK_LOGO, fallbackUsed: true }
+          : { success: false, error: 'Failed to load local asset' };
+      }
     }
     
     // If we need to convert to base64 and it's not already base64
