@@ -159,19 +159,7 @@ function downloadFile(content: string, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 100);
 }
 
-/**
- * Fetch company logo for documents
- */
-export async function getCompanyLogo(): Promise<CompanyLogo> {
-  try {
-    // This would be implemented based on your company settings
-    // For now, return empty object
-    return {};
-  } catch (error) {
-    console.error('Failed to fetch company logo:', error);
-    return {};
-  }
-}
+// Note: getCompanyLogo is now centralized in logoUtils.ts
 
 /**
  * Escape HTML to prevent XSS

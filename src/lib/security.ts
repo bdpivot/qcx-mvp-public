@@ -19,7 +19,18 @@ export function escapeHtml(unsafe: string): string {
 export function sanitizeInput(input: string): string {
   if (typeof input !== 'string') return '';
   
-  // Remove script tags, on* event handlers, and other dangerous patterns
+  // Handle base64 data URLs separately (they're safe and can be very long)
+  if (input.startsWith('data:image/')) {
+    // Only remove dangerous patterns from data URLs, don't truncate
+    return input
+      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+      .replace(/on\w+\s*=/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/vbscript:/gi, '')
+      .trim();
+  }
+  
+  // For regular text input, apply full sanitization including length limit
   return input
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
     .replace(/on\w+\s*=/gi, '')
