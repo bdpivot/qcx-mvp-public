@@ -338,7 +338,6 @@ function base64ToBlob(base64: string, contentType: string): Blob {
   return new Blob([byteArray], { type: contentType });
 }
 
-export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum', adminConfig: any): string {
   // Sanitize all user inputs to prevent XSS
   const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
   const safeCompanyName = escapeHtml(quote.companyName || '');
@@ -356,9 +355,9 @@ export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum'
   const logoHTML = logoUrl && logoUrl.length > 5000 
     ? `<img src="${logoUrl}" alt="Company Logo" style="max-height: 80px; max-width: 200px; object-fit: contain;" />`
     : `<div style="width: 80px; height: 80px; background: #1976d2; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 24px;">${(adminConfig?.companySettings?.company_name || 'Company').charAt(0)}</div>`;
-
-  const documentTitle = documentType === 'order' ? 'Service Order' : 'Service Addendum';
-  const filename = documentType === 'order' ? 'Service-Order' : 'Service-Addendum';
+  
+  const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
+  const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
 
   return `
     <!DOCTYPE html>
@@ -553,10 +552,6 @@ export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum'
     </body>
     </html>
   `;
-}
-  const safeCustomerEmail = escapeHtml(quote.customerEmail || '');
-  const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
-  const safeNotes = escapeHtml(quote.notes || '');
 
   // Filter items based on document type
   const itemsToShow = documentType === 'addendum' 
