@@ -14,11 +14,13 @@ export interface ImagePreloadResult {
  */
 export async function imageUrlToBase64(url: string): Promise<ImagePreloadResult> {
   try {
-    console.log('Converting image to base64:', url);
+    console.log('🔍 Converting image to base64:', url.substring(0, 100) + '...');
     
     // If URL is already base64, return it immediately
     if (url.startsWith('data:')) {
-      console.log('URL is already base64, returning as-is');
+      console.log('✅ URL is already base64, returning as-is');
+      console.log('📏 Base64 length:', url.length);
+      console.log('🎯 Base64 preview:', url.substring(0, 100) + '...');
       return {
         success: true,
         base64: url,
