@@ -16,6 +16,16 @@ export async function imageUrlToBase64(url: string): Promise<ImagePreloadResult>
   try {
     console.log('Converting image to base64:', url);
     
+    // If URL is already base64, return it immediately
+    if (url.startsWith('data:')) {
+      console.log('URL is already base64, returning as-is');
+      return {
+        success: true,
+        base64: url,
+        originalUrl: url
+      };
+    }
+    
     // Handle relative URLs
     const absoluteUrl = url.startsWith('http') ? url : new URL(url, window.location.origin).href;
     

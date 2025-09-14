@@ -237,14 +237,16 @@ export async function generateNDAPDF(
       const result = await imageUrlToBase64(config.logoUrl);
       if (result.success && result.base64) {
         processedLogoUrl = result.base64;
-        console.log('Successfully converted logo to base64');
+        console.log('Successfully processed logo for PDF');
       } else {
-        console.warn('Logo conversion failed:', result.error);
+        console.warn('Logo conversion failed, using original URL as fallback:', result.error);
         // Keep original URL as fallback
+        processedLogoUrl = config.logoUrl;
       }
     } catch (error) {
-      console.error('Error processing logo:', error);
+      console.error('Error processing logo, using original URL as fallback:', error);
       // Continue with original URL
+      processedLogoUrl = config.logoUrl;
     }
   }
   
