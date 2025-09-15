@@ -66,6 +66,14 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   });
   const { toast } = useToast();
 
+  console.log('QuoteTemplateManager render state:', { 
+    loading, 
+    error, 
+    profile: profile ? { email: profile.email, role: profile.role } : null,
+    templatesCount: templates.length,
+    isCreating 
+  });
+
   useEffect(() => {
     fetchTemplates();
     fetchProducts();
@@ -364,6 +372,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   };
 
   if (loading) {
+    console.log('QuoteTemplateManager showing loading state');
     return (
       <div className="p-6 text-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
@@ -381,6 +390,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   }
 
   if (error) {
+    console.log('QuoteTemplateManager showing error state:', error);
     return (
       <div className="p-6 text-center">
         <div className="text-destructive mb-4">
@@ -415,6 +425,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
     );
   }
 
+  console.log('QuoteTemplateManager rendering main component');
   return (
     <Card>
       <CardHeader>
