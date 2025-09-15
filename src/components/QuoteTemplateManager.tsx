@@ -66,13 +66,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   });
   const { toast } = useToast();
 
-  console.log('QuoteTemplateManager render state:', { 
-    loading, 
-    error, 
-    profile: profile ? { email: profile.email, role: profile.role } : null,
-    templatesCount: templates.length,
-    isCreating 
-  });
+  // Removed debug logging
 
   useEffect(() => {
     fetchTemplates();
@@ -82,25 +76,21 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   const fetchTemplates = async (retryCount = 0) => {
     try {
       setError(null);
-      console.log('Fetching quote templates... Attempt:', retryCount + 1);
-      console.log('Current user profile:', profile);
+      // Removed debug logging
       
       // Check session validity first
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session && retryCount === 0) {
-        console.log('No active session, attempting to refresh...');
         const { error: refreshError } = await supabase.auth.refreshSession();
         if (refreshError) {
           throw new Error('Session expired. Please log in again.');
         }
-        // Retry after refresh
         return fetchTemplates(retryCount + 1);
       }
       
       // Enhanced auth checking with retries
       if (!profile) {
         if (retryCount < 2) {
-          console.log('Profile not ready, retrying in 1 second...');
           setAuthRetryCount(retryCount + 1);
           setTimeout(() => fetchTemplates(retryCount + 1), 1000);
           return;
@@ -114,7 +104,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
         throw new Error(`Access denied. Your role (${profile.role || 'unknown'}) does not have permission to access templates. Contact your administrator for access.`);
       }
       
-      console.log(`User ${profile.email} with role ${profile.role} fetching templates...`);
+      // User authenticated and authorized
       
       // Try direct query first, then with explicit user context
       let queryResult = await supabase
@@ -122,9 +112,8 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
         .select('*')
         .order('created_at', { ascending: false });
 
-      // If that fails, try with explicit auth context
+      // Retry once if initial query fails
       if (queryResult.error && retryCount < 1) {
-        console.log('Direct query failed, retrying with auth context...', queryResult.error);
         await new Promise(resolve => setTimeout(resolve, 500));
         queryResult = await supabase
           .from('quote_templates')
@@ -133,13 +122,6 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       }
 
       if (queryResult.error) {
-        console.error('Quote templates fetch error:', queryResult.error);
-        console.error('Error details:', {
-          message: queryResult.error.message,
-          details: queryResult.error.details,
-          hint: queryResult.error.hint,
-          code: queryResult.error.code
-        });
         
         // Check if it's a permissions error and suggest solution
         if (queryResult.error.message?.includes('permission') || queryResult.error.message?.includes('policy')) {
@@ -150,11 +132,9 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       }
       
       const { data } = queryResult;
-      console.log('Quote templates fetched successfully:', data?.length || 0, 'templates');
       setTemplates((data || []) as QuoteTemplate[]);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch quote templates';
-      console.error('fetchTemplates error:', error);
       setError(errorMessage);
       toast({
         title: "Error Loading Templates",
@@ -372,7 +352,6 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   };
 
   if (loading) {
-    console.log('QuoteTemplateManager showing loading state');
     return (
       <div className="p-6 text-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
@@ -390,7 +369,6 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   }
 
   if (error) {
-    console.log('QuoteTemplateManager showing error state:', error);
     return (
       <div className="p-6 text-center">
         <div className="text-destructive mb-4">
@@ -425,7 +403,6 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
     );
   }
 
-  console.log('QuoteTemplateManager rendering main component');
   return (
     <Card>
       <CardHeader>
