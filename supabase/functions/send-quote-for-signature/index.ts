@@ -49,6 +49,16 @@ const handler = async (req: Request): Promise<Response> => {
     // Generate PDF content from quote data
     const pdfContent = await generateQuotePDF(quote);
 
+    // Use signature fields from quote if available, otherwise use default
+    let signatureFields = SignwellAPI.createQuoteSigningFields();
+    if (quote.signature_fields) {
+      try {
+        signatureFields = JSON.parse(quote.signature_fields);
+      } catch (error) {
+        console.warn('Failed to parse signature fields from quote, using defaults:', error);
+      }
+    }
+
     // Create signing request
     const signingRequest = {
       name: `Managed Services Quote - ${quote.quote_number}`,
@@ -56,7 +66,7 @@ const handler = async (req: Request): Promise<Response> => {
       documents: [{
         name: `Quote_${quote.quote_number}.pdf`,
         content: pdfContent,
-        fields: SignwellAPI.createQuoteSigningFields()
+        fields: signatureFields
       }],
       recipients: [{
         name: quote.contact_name,

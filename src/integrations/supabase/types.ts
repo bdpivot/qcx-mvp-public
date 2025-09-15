@@ -283,6 +283,7 @@ export type Database = {
           expires_at: string | null
           id: string
           rep_id: string
+          signature_fields: Json | null
           signed_at: string | null
           status: string
           template_id: string | null
@@ -299,6 +300,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           rep_id: string
+          signature_fields?: Json | null
           signed_at?: string | null
           status?: string
           template_id?: string | null
@@ -315,6 +317,7 @@ export type Database = {
           expires_at?: string | null
           id?: string
           rep_id?: string
+          signature_fields?: Json | null
           signed_at?: string | null
           status?: string
           template_id?: string | null
