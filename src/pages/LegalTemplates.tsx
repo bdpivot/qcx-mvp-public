@@ -254,105 +254,53 @@ export default function LegalTemplates() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-                  <div className="lg:col-span-3">
-                    <Label htmlFor="content">Template Content *</Label>
-                    <Textarea
-                      id="content"
-                      value={formData.content}
-                      onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
-                      placeholder="Enter the template content with placeholders..."
-                      rows={15}
-                      className="font-mono text-sm"
-                      required
-                    />
-                    <div className="text-sm text-muted-foreground mt-2 space-y-1">
-                      <p><strong>Text Placeholders:</strong> [CLIENT_NAME], [CLIENT_COMPANY], [COMPANY_NAME], [DATE], [STATE/PROVINCE]</p>
-                      <p><strong>Signature Placeholders:</strong> [CLIENT_SIGNATURE], [CLIENT_INITIALS], [SIGNATURE_DATE], [CLIENT_PRINTED_NAME]</p>
-                    </div>
-                  </div>
-                  
-                  <div className="lg:col-span-1">
-                    <Label className="text-sm font-medium">Placeholders</Label>
-                    <div className="mt-2 space-y-4">
-                      {/* Signature Placeholders */}
-                      <div>
-                        <h4 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Signature Fields</h4>
-                        <div className="space-y-2">
-                          {SIGNATURE_PLACEHOLDERS.map((placeholder) => (
-                            <div key={placeholder.placeholder} className="border rounded-lg p-3 bg-card">
-                              <div className="flex items-center gap-2 mb-1">
-                                {placeholder.type === 'signature' && <PenTool className="h-3 w-3 text-primary" />}
-                                {placeholder.type === 'initial' && <FileSignature className="h-3 w-3 text-primary" />}
-                                {placeholder.type === 'date' && <Calendar className="h-3 w-3 text-primary" />}
-                                {placeholder.type === 'text' && <Type className="h-3 w-3 text-primary" />}
-                                <span className="text-xs font-medium">{placeholder.label}</span>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="w-full text-xs h-7 font-mono"
-                                onClick={() => {
-                                  const textarea = document.getElementById('content') as HTMLTextAreaElement;
-                                  if (textarea) {
-                                    const start = textarea.selectionStart;
-                                    const end = textarea.selectionEnd;
-                                    const current = formData.content;
-                                    const newContent = current.substring(0, start) + placeholder.placeholder + current.substring(end);
-                                    setFormData(prev => ({ ...prev, content: newContent }));
-                                    
-                                    // Restore cursor position
-                                    setTimeout(() => {
-                                      textarea.focus();
-                                      textarea.setSelectionRange(start + placeholder.placeholder.length, start + placeholder.placeholder.length);
-                                    }, 0);
-                                  }
-                                }}
-                              >
-                                {placeholder.placeholder}
-                              </Button>
-                              <p className="text-xs text-muted-foreground mt-1">{placeholder.description}</p>
-                            </div>
-                          ))}
+                <div>
+                  <Label htmlFor="content">Template Content *</Label>
+                  <Textarea
+                    id="content"
+                    value={formData.content}
+                    onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
+                    placeholder="Enter the template content with placeholders..."
+                    rows={15}
+                    className="font-mono text-sm"
+                    required
+                  />
+                  <div className="text-sm text-muted-foreground mt-3 space-y-3">
+                    <div>
+                      <p className="font-semibold mb-2">Available Placeholders:</p>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <p className="font-medium text-primary mb-1">Text Placeholders:</p>
+                          <div className="space-y-1 text-xs font-mono">
+                            <p>[CLIENT_NAME] - Client's full name</p>
+                            <p>[CLIENT_COMPANY] - Client's company name</p>
+                            <p>[COMPANY_NAME] - Your company name</p>
+                            <p>[DATE] - Current date</p>
+                            <p>[MONTH] - Current month</p>
+                            <p>[YEAR] - Current year</p>
+                          </div>
+                        </div>
+                        
+                        <div>
+                          <p className="font-medium text-primary mb-1">Signature Placeholders:</p>
+                          <div className="space-y-1 text-xs font-mono">
+                            {SIGNATURE_PLACEHOLDERS.map((placeholder) => (
+                              <p key={placeholder.placeholder}>
+                                {placeholder.placeholder} - {placeholder.description}
+                              </p>
+                            ))}
+                          </div>
                         </div>
                       </div>
-
-                      {/* Quote Placeholders */}
-                      <div>
-                        <h4 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Quote Information</h4>
-                        <div className="space-y-2 max-h-80 overflow-y-auto">
+                      
+                      <div className="mt-4">
+                        <p className="font-medium text-blue-600 mb-1">Quote Placeholders (require quote data):</p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-xs font-mono">
                           {QUOTE_PLACEHOLDERS.map((placeholder) => (
-                            <div key={placeholder.placeholder} className="border rounded-lg p-2 bg-card">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="w-full text-xs h-7 font-mono mb-1"
-                                onClick={() => {
-                                  const textarea = document.getElementById('content') as HTMLTextAreaElement;
-                                  if (textarea) {
-                                    const start = textarea.selectionStart;
-                                    const end = textarea.selectionEnd;
-                                    const current = formData.content;
-                                    const newContent = current.substring(0, start) + placeholder.placeholder + current.substring(end);
-                                    setFormData(prev => ({ ...prev, content: newContent }));
-                                    
-                                    // Restore cursor position
-                                    setTimeout(() => {
-                                      textarea.focus();
-                                      textarea.setSelectionRange(start + placeholder.placeholder.length, start + placeholder.placeholder.length);
-                                    }, 0);
-                                  }
-                                }}
-                              >
-                                {placeholder.placeholder}
-                              </Button>
-                              <p className="text-xs text-muted-foreground">{placeholder.label}</p>
-                              {placeholder.requiresQuoteData && (
-                                <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">⚠ Requires quote data</p>
-                              )}
-                            </div>
+                            <p key={placeholder.placeholder}>
+                              <span className="text-blue-600">{placeholder.placeholder}</span> - {placeholder.label}
+                            </p>
                           ))}
                         </div>
                       </div>
