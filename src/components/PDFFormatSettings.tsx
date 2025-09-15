@@ -33,9 +33,23 @@ export interface PDFFormatConfig {
   logoUrl?: string;
   logoPosition: string;
   
-  // Header and Footer
-  showHeader: boolean;
-  headerText: string;
+  // Headers for different document types
+  headers: {
+    quote: {
+      enabled: boolean;
+      text: string;
+    };
+    nda: {
+      enabled: boolean;
+      text: string;
+    };
+    orderForm: {
+      enabled: boolean;
+      text: string;
+    };
+  };
+  
+  // Footer
   showFooter: boolean;
   footerText: string;
   showPageNumbers: boolean;
@@ -59,8 +73,20 @@ const defaultConfig: PDFFormatConfig = {
   showLogo: true,
   logoSize: 60,
   logoPosition: 'center-top',
-  showHeader: true,
-  headerText: 'Non-Disclosure Agreement',
+  headers: {
+    quote: {
+      enabled: true,
+      text: 'Service Quote'
+    },
+    nda: {
+      enabled: true,
+      text: 'Non-Disclosure Agreement'
+    },
+    orderForm: {
+      enabled: true,
+      text: 'Service Order Form - MSA'
+    }
+  },
   showFooter: true,
   footerText: 'Confidential and Proprietary',
   showPageNumbers: true,
@@ -402,25 +428,95 @@ export function PDFFormatSettings() {
           </TabsContent>
 
           <TabsContent value="content" className="space-y-6">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="showHeader">Show Header</Label>
-                <Switch
-                  checked={config.showHeader}
-                  onCheckedChange={(checked) => handleConfigChange('showHeader', checked)}
-                />
-              </div>
-              
-              {config.showHeader && (
-                <div className="space-y-2">
-                  <Label htmlFor="headerText">Header Text</Label>
-                  <Input
-                    value={config.headerText}
-                    onChange={(e) => handleConfigChange('headerText', e.target.value)}
-                    placeholder="Enter header text"
-                  />
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-medium mb-4">Document Headers</h3>
+                <div className="space-y-6">
+                  {/* Quote Header */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base font-medium">Quote Header</Label>
+                      <Switch
+                        checked={config.headers.quote.enabled}
+                        onCheckedChange={(checked) => 
+                          handleConfigChange('headers', {
+                            ...config.headers,
+                            quote: { ...config.headers.quote, enabled: checked }
+                          })
+                        }
+                      />
+                    </div>
+                    {config.headers.quote.enabled && (
+                      <Input
+                        value={config.headers.quote.text}
+                        onChange={(e) => 
+                          handleConfigChange('headers', {
+                            ...config.headers,
+                            quote: { ...config.headers.quote, text: e.target.value }
+                          })
+                        }
+                        placeholder="Enter quote header text"
+                      />
+                    )}
+                  </div>
+
+                  {/* NDA Header */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base font-medium">NDA Header</Label>
+                      <Switch
+                        checked={config.headers.nda.enabled}
+                        onCheckedChange={(checked) => 
+                          handleConfigChange('headers', {
+                            ...config.headers,
+                            nda: { ...config.headers.nda, enabled: checked }
+                          })
+                        }
+                      />
+                    </div>
+                    {config.headers.nda.enabled && (
+                      <Input
+                        value={config.headers.nda.text}
+                        onChange={(e) => 
+                          handleConfigChange('headers', {
+                            ...config.headers,
+                            nda: { ...config.headers.nda, text: e.target.value }
+                          })
+                        }
+                        placeholder="Enter NDA header text"
+                      />
+                    )}
+                  </div>
+
+                  {/* Order Form Header */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-base font-medium">Order Form Header</Label>
+                      <Switch
+                        checked={config.headers.orderForm.enabled}
+                        onCheckedChange={(checked) => 
+                          handleConfigChange('headers', {
+                            ...config.headers,
+                            orderForm: { ...config.headers.orderForm, enabled: checked }
+                          })
+                        }
+                      />
+                    </div>
+                    {config.headers.orderForm.enabled && (
+                      <Input
+                        value={config.headers.orderForm.text}
+                        onChange={(e) => 
+                          handleConfigChange('headers', {
+                            ...config.headers,
+                            orderForm: { ...config.headers.orderForm, text: e.target.value }
+                          })
+                        }
+                        placeholder="Enter order form header text"
+                      />
+                    )}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
             
             <Separator />

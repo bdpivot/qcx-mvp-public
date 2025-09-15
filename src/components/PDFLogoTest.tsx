@@ -53,8 +53,11 @@ export function PDFLogoTest() {
         logoSize: 80,
         logoPosition: 'center-top',
         showLogo: true,
-        showHeader: true,
-        headerText: 'Logo Test Document',
+        headers: {
+          quote: { enabled: false, text: '' },
+          nda: { enabled: true, text: 'Logo Test Document' },
+          orderForm: { enabled: false, text: '' }
+        },
         showFooter: true,
         footerText: 'Generated for logo testing',
         showPageNumbers: true,

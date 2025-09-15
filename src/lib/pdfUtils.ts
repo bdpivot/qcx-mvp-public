@@ -3,6 +3,8 @@
  * Provides clean, reliable document generation without external dependencies
  */
 
+import { PDFFormatConfig, getPDFFormatConfig } from '@/components/PDFFormatSettings';
+
 interface CompanyLogo {
   url?: string;
   alt?: string;
@@ -326,7 +328,15 @@ function base64ToBlob(base64: string, contentType: string): Blob {
   return new Blob([byteArray], { type: contentType });
 }
 
-export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum', adminConfig: any): string {
+export function generateQuoteHTML(
+  quote: any, 
+  documentType: 'order' | 'addendum', 
+  adminConfig: any,
+  pdfConfig?: PDFFormatConfig
+): string {
+  // Get PDF format config
+  const config = pdfConfig || getPDFFormatConfig();
+  
   // Sanitize all user inputs to prevent XSS
   const safeCustomerName = escapeHtml(quote.customerName || 'Draft Customer');
   const safeCompanyName = escapeHtml(quote.companyName || '');
@@ -334,7 +344,23 @@ export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum'
   const safeCreatedDate = escapeHtml(quote.createdDate || new Date().toLocaleDateString());
   const safeNotes = escapeHtml(quote.notes || '');
   
-  const documentTitle = documentType === 'order' ? 'Service Order' : 'Service Addendum';
+  // Determine document title and header based on type
+  let documentTitle: string;
+  let headerConfig: { enabled: boolean; text: string };
+  
+  switch (documentType) {
+    case 'order':
+      documentTitle = 'Service Order';
+      headerConfig = config.headers.orderForm;
+      break;
+    case 'addendum':
+      documentTitle = 'Service Addendum';
+      headerConfig = config.headers.quote;
+      break;
+    default:
+      documentTitle = 'Service Quote';
+      headerConfig = config.headers.quote;
+  }
   const filename = documentType === 'order' ? 'Service-Order' : 'Service-Addendum';
 
   // Get logo URL from admin config
@@ -630,7 +656,7 @@ export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum'
           </div>
         </div>
         
-        <div class="document-title">${documentTitle}</div>
+        <div class="document-title">${headerConfig.enabled ? headerConfig.text : documentTitle}</div>
         
         <div class="customer-section">
           <div class="section-title">Customer Information</div>
@@ -708,7 +734,7 @@ export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum'
         
         <div class="signature-section">
           <div class="section-title">Authorization</div>
-          <p>By signing below, you authorize the services outlined in this ${documentTitle.toLowerCase()}:</p>
+          <p>By signing below, you authorize the services outlined in this ${headerConfig.enabled ? headerConfig.text.toLowerCase() : documentTitle.toLowerCase()}:</p>
           
           <div style="display: flex; justify-content: space-between; margin-top: 40px;">
             <div>
@@ -723,7 +749,7 @@ export function generateQuoteHTML(quote: any, documentType: 'order' | 'addendum'
         </div>
         
         <div class="footer">
-          <p>This ${documentTitle.toLowerCase()} is valid for 30 days from the date above.</p>
+          <p>This ${headerConfig.enabled ? headerConfig.text.toLowerCase() : documentTitle.toLowerCase()} is valid for 30 days from the date above.</p>
           <p>Thank you for your business!</p>
         </div>
       </div>

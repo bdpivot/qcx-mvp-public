@@ -239,8 +239,11 @@ export async function generateNDAPDF(
     logoUrl: logoUrl,
     logoSize: 60,
     logoPosition: 'center-top',
-    showHeader: true,
-    headerText: 'Non-Disclosure Agreement',
+    headers: {
+      quote: { enabled: false, text: '' },
+      nda: { enabled: true, text: 'Non-Disclosure Agreement' },
+      orderForm: { enabled: false, text: '' }
+    },
     showFooter: true,
     footerText: 'Confidential and Proprietary',
     showPageNumbers: true,
@@ -295,7 +298,7 @@ export async function generateNDAPDF(
         </div>
       ` : ''}
       
-      ${config.showHeader ? `
+      ${config.headers.nda.enabled ? `
         <header style="
           text-align: center; 
           margin-bottom: ${config.sectionSpacing}px; 
@@ -318,7 +321,7 @@ export async function generateNDAPDF(
             font-size: ${config.fontSize * 2}px; 
             font-weight: bold; 
             color: ${config.primaryColor} !important;
-          ">${config.headerText}</h1>
+          ">${config.headers.nda.text}</h1>
           <p style="margin: 10px 0 0 0; color: ${config.primaryColor} !important;">Confidential Document</p>
         </header>
       ` : ''}
