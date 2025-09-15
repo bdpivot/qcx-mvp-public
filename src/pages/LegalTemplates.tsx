@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { FileText, ArrowLeft, Plus, Edit, Trash2 } from "lucide-react";
+import { FileText, ArrowLeft, Plus, Edit, Trash2, PenTool, FileSignature, Calendar, Type } from "lucide-react";
+import { SIGNATURE_PLACEHOLDERS } from "@/lib/signaturePlaceholders";
 
 export default function LegalTemplates() {
   const { profile, isAdmin } = useAuth();
@@ -253,20 +254,65 @@ export default function LegalTemplates() {
                   />
                 </div>
 
-                <div>
-                  <Label htmlFor="content">Template Content *</Label>
-                  <Textarea
-                    id="content"
-                    value={formData.content}
-                    onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
-                    placeholder="Enter the template content with placeholders like [CLIENT_NAME], [COMPANY_NAME], [DATE]..."
-                    rows={15}
-                    className="font-mono text-sm"
-                    required
-                  />
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Use placeholders: [CLIENT_NAME], [CLIENT_COMPANY], [COMPANY_NAME], [DATE], [STATE/PROVINCE]
-                  </p>
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                  <div className="lg:col-span-3">
+                    <Label htmlFor="content">Template Content *</Label>
+                    <Textarea
+                      id="content"
+                      value={formData.content}
+                      onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
+                      placeholder="Enter the template content with placeholders..."
+                      rows={15}
+                      className="font-mono text-sm"
+                      required
+                    />
+                    <div className="text-sm text-muted-foreground mt-2 space-y-1">
+                      <p><strong>Text Placeholders:</strong> [CLIENT_NAME], [CLIENT_COMPANY], [COMPANY_NAME], [DATE], [STATE/PROVINCE]</p>
+                      <p><strong>Signature Placeholders:</strong> [CLIENT_SIGNATURE], [CLIENT_INITIALS], [SIGNATURE_DATE], [CLIENT_PRINTED_NAME]</p>
+                    </div>
+                  </div>
+                  
+                  <div className="lg:col-span-1">
+                    <Label className="text-sm font-medium">Signature Placeholders</Label>
+                    <div className="mt-2 space-y-2">
+                      {SIGNATURE_PLACEHOLDERS.map((placeholder) => (
+                        <div key={placeholder.placeholder} className="border rounded-lg p-3 bg-card">
+                          <div className="flex items-center gap-2 mb-1">
+                            {placeholder.type === 'signature' && <PenTool className="h-3 w-3 text-primary" />}
+                            {placeholder.type === 'initial' && <FileSignature className="h-3 w-3 text-primary" />}
+                            {placeholder.type === 'date' && <Calendar className="h-3 w-3 text-primary" />}
+                            {placeholder.type === 'text' && <Type className="h-3 w-3 text-primary" />}
+                            <span className="text-xs font-medium">{placeholder.label}</span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="w-full text-xs h-7 font-mono"
+                            onClick={() => {
+                              const textarea = document.getElementById('content') as HTMLTextAreaElement;
+                              if (textarea) {
+                                const start = textarea.selectionStart;
+                                const end = textarea.selectionEnd;
+                                const current = formData.content;
+                                const newContent = current.substring(0, start) + placeholder.placeholder + current.substring(end);
+                                setFormData(prev => ({ ...prev, content: newContent }));
+                                
+                                // Restore cursor position
+                                setTimeout(() => {
+                                  textarea.focus();
+                                  textarea.setSelectionRange(start + placeholder.placeholder.length, start + placeholder.placeholder.length);
+                                }, 0);
+                              }
+                            }}
+                          >
+                            {placeholder.placeholder}
+                          </Button>
+                          <p className="text-xs text-muted-foreground mt-1">{placeholder.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-4">

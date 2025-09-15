@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FileSignature, ArrowLeft } from "lucide-react";
 import { formatOrdinalDate } from "@/lib/dateUtils";
 import { sanitizeInput, validateEmail } from "@/lib/security";
+import { parseSignaturePlaceholders, replaceTextPlaceholders, removeSignaturePlaceholders, createSignwellFieldsFromPlaceholders } from "@/lib/signaturePlaceholders";
 
 export default function NewNDA() {
   const { profile } = useAuth();
@@ -88,17 +89,27 @@ export default function NewNDA() {
         throw new Error("Please select a template");
       }
 
-      // Replace placeholders in template
+      // Parse signature placeholders before processing content
+      const signaturePlaceholders = parseSignaturePlaceholders(selectedTemplate.content);
+      const signwellFields = createSignwellFieldsFromPlaceholders(signaturePlaceholders);
+
+      // Replace text placeholders in template
       const currentDate = new Date();
       const formattedDate = formatOrdinalDate(currentDate);
       
-      let content = selectedTemplate.content;
-      content = content.replace(/\[CLIENT_COMPANY\]/g, sanitizedData.clientCompany || sanitizedData.clientName);
-      content = content.replace(/\[CLIENT_NAME\]/g, sanitizedData.clientName);
-      content = content.replace(/\[DATE\]/g, formattedDate);
-      content = content.replace(/\[MONTH\]/g, currentDate.toLocaleDateString('en-US', { month: 'long' }));
-      content = content.replace(/\[YEAR\]/g, currentDate.getFullYear().toString());
-      content = content.replace(/\[COMPANY_NAME\]/g, profile.company_name || "Your Company");
+      const textReplacements = {
+        'CLIENT_COMPANY': sanitizedData.clientCompany || sanitizedData.clientName,
+        'CLIENT_NAME': sanitizedData.clientName,
+        'DATE': formattedDate,
+        'MONTH': currentDate.toLocaleDateString('en-US', { month: 'long' }),
+        'YEAR': currentDate.getFullYear().toString(),
+        'COMPANY_NAME': profile.company_name || "Your Company"
+      };
+
+      let content = replaceTextPlaceholders(selectedTemplate.content, textReplacements);
+      
+      // Remove signature placeholders since they'll be handled by Signwell
+      content = removeSignaturePlaceholders(content);
 
       // Add custom content if provided
       if (sanitizedData.customContent) {
@@ -119,7 +130,9 @@ export default function NewNDA() {
           template_id: sanitizedData.templateId,
           content: content,
           expires_at: expiresAt.toISOString(),
-          status: 'draft'
+          status: 'draft',
+          // Store signature field configuration for later use with Signwell
+          signature_fields: signwellFields.length > 0 ? JSON.stringify(signwellFields) : null
         })
         .select()
         .single();
