@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { FileText, ArrowLeft, Plus, Edit, Trash2, PenTool, FileSignature, Calendar, Type } from "lucide-react";
-import { SIGNATURE_PLACEHOLDERS } from "@/lib/signaturePlaceholders";
+import { SIGNATURE_PLACEHOLDERS, QUOTE_PLACEHOLDERS } from '@/lib/signaturePlaceholders';
 
 export default function LegalTemplates() {
   const { profile, isAdmin } = useAuth();
@@ -273,44 +273,89 @@ export default function LegalTemplates() {
                   </div>
                   
                   <div className="lg:col-span-1">
-                    <Label className="text-sm font-medium">Signature Placeholders</Label>
-                    <div className="mt-2 space-y-2">
-                      {SIGNATURE_PLACEHOLDERS.map((placeholder) => (
-                        <div key={placeholder.placeholder} className="border rounded-lg p-3 bg-card">
-                          <div className="flex items-center gap-2 mb-1">
-                            {placeholder.type === 'signature' && <PenTool className="h-3 w-3 text-primary" />}
-                            {placeholder.type === 'initial' && <FileSignature className="h-3 w-3 text-primary" />}
-                            {placeholder.type === 'date' && <Calendar className="h-3 w-3 text-primary" />}
-                            {placeholder.type === 'text' && <Type className="h-3 w-3 text-primary" />}
-                            <span className="text-xs font-medium">{placeholder.label}</span>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="w-full text-xs h-7 font-mono"
-                            onClick={() => {
-                              const textarea = document.getElementById('content') as HTMLTextAreaElement;
-                              if (textarea) {
-                                const start = textarea.selectionStart;
-                                const end = textarea.selectionEnd;
-                                const current = formData.content;
-                                const newContent = current.substring(0, start) + placeholder.placeholder + current.substring(end);
-                                setFormData(prev => ({ ...prev, content: newContent }));
-                                
-                                // Restore cursor position
-                                setTimeout(() => {
-                                  textarea.focus();
-                                  textarea.setSelectionRange(start + placeholder.placeholder.length, start + placeholder.placeholder.length);
-                                }, 0);
-                              }
-                            }}
-                          >
-                            {placeholder.placeholder}
-                          </Button>
-                          <p className="text-xs text-muted-foreground mt-1">{placeholder.description}</p>
+                    <Label className="text-sm font-medium">Placeholders</Label>
+                    <div className="mt-2 space-y-4">
+                      {/* Signature Placeholders */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Signature Fields</h4>
+                        <div className="space-y-2">
+                          {SIGNATURE_PLACEHOLDERS.map((placeholder) => (
+                            <div key={placeholder.placeholder} className="border rounded-lg p-3 bg-card">
+                              <div className="flex items-center gap-2 mb-1">
+                                {placeholder.type === 'signature' && <PenTool className="h-3 w-3 text-primary" />}
+                                {placeholder.type === 'initial' && <FileSignature className="h-3 w-3 text-primary" />}
+                                {placeholder.type === 'date' && <Calendar className="h-3 w-3 text-primary" />}
+                                {placeholder.type === 'text' && <Type className="h-3 w-3 text-primary" />}
+                                <span className="text-xs font-medium">{placeholder.label}</span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full text-xs h-7 font-mono"
+                                onClick={() => {
+                                  const textarea = document.getElementById('content') as HTMLTextAreaElement;
+                                  if (textarea) {
+                                    const start = textarea.selectionStart;
+                                    const end = textarea.selectionEnd;
+                                    const current = formData.content;
+                                    const newContent = current.substring(0, start) + placeholder.placeholder + current.substring(end);
+                                    setFormData(prev => ({ ...prev, content: newContent }));
+                                    
+                                    // Restore cursor position
+                                    setTimeout(() => {
+                                      textarea.focus();
+                                      textarea.setSelectionRange(start + placeholder.placeholder.length, start + placeholder.placeholder.length);
+                                    }, 0);
+                                  }
+                                }}
+                              >
+                                {placeholder.placeholder}
+                              </Button>
+                              <p className="text-xs text-muted-foreground mt-1">{placeholder.description}</p>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      </div>
+
+                      {/* Quote Placeholders */}
+                      <div>
+                        <h4 className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Quote Information</h4>
+                        <div className="space-y-2 max-h-80 overflow-y-auto">
+                          {QUOTE_PLACEHOLDERS.map((placeholder) => (
+                            <div key={placeholder.placeholder} className="border rounded-lg p-2 bg-card">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full text-xs h-7 font-mono mb-1"
+                                onClick={() => {
+                                  const textarea = document.getElementById('content') as HTMLTextAreaElement;
+                                  if (textarea) {
+                                    const start = textarea.selectionStart;
+                                    const end = textarea.selectionEnd;
+                                    const current = formData.content;
+                                    const newContent = current.substring(0, start) + placeholder.placeholder + current.substring(end);
+                                    setFormData(prev => ({ ...prev, content: newContent }));
+                                    
+                                    // Restore cursor position
+                                    setTimeout(() => {
+                                      textarea.focus();
+                                      textarea.setSelectionRange(start + placeholder.placeholder.length, start + placeholder.placeholder.length);
+                                    }, 0);
+                                  }
+                                }}
+                              >
+                                {placeholder.placeholder}
+                              </Button>
+                              <p className="text-xs text-muted-foreground">{placeholder.label}</p>
+                              {placeholder.requiresQuoteData && (
+                                <p className="text-xs text-orange-600 dark:text-orange-400 mt-1">⚠ Requires quote data</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>

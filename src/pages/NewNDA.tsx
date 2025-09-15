@@ -12,7 +12,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { FileSignature, ArrowLeft } from "lucide-react";
 import { formatOrdinalDate } from "@/lib/dateUtils";
 import { sanitizeInput, validateEmail } from "@/lib/security";
-import { parseSignaturePlaceholders, replaceTextPlaceholders, removeSignaturePlaceholders, createSignwellFieldsFromPlaceholders } from "@/lib/signaturePlaceholders";
+import { parseSignaturePlaceholders, processAllPlaceholders, createSignwellFieldsFromPlaceholders, QuoteData } from "@/lib/signaturePlaceholders";
+import { formatCurrency } from "@/lib/formatters";
 
 export default function NewNDA() {
   const { profile } = useAuth();
@@ -21,17 +22,68 @@ export default function NewNDA() {
   
   const [loading, setLoading] = useState(false);
   const [templates, setTemplates] = useState<any[]>([]);
+  const [quoteData, setQuoteData] = useState<QuoteData | null>(null);
   const [formData, setFormData] = useState({
     clientName: "",
     clientEmail: "",
     clientCompany: "",
     templateId: "",
-    customContent: ""
+    customContent: "",
+    quoteId: ""
   });
 
   useEffect(() => {
     fetchTemplates();
+    // Check if we're coming from a quote (via URL params or state)
+    const urlParams = new URLSearchParams(window.location.search);
+    const quoteId = urlParams.get('quote');
+    if (quoteId) {
+      setFormData(prev => ({ ...prev, quoteId }));
+      fetchQuoteData(quoteId);
+    }
   }, []);
+
+  const fetchQuoteData = async (quoteId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('quotes')
+        .select('*')
+        .eq('id', quoteId)
+        .single();
+
+      if (error) throw error;
+      
+      if (data) {
+        // Convert to QuoteData format
+        const quote: QuoteData = {
+          id: data.id,
+          quote_number: data.quote_number,
+          company_name: data.company_name,
+          contact_name: data.contact_name,
+          contact_email: data.contact_email,
+          total_amount: data.total_amount,
+          quote_data: data.quote_data as QuoteData['quote_data']
+        };
+        
+        setQuoteData(quote);
+        
+        // Pre-fill form with quote data
+        setFormData(prev => ({
+          ...prev,
+          clientName: quote.contact_name,
+          clientEmail: quote.contact_email,
+          clientCompany: quote.company_name
+        }));
+      }
+    } catch (error) {
+      console.error('Error fetching quote data:', error);
+      toast({
+        title: "Warning",
+        description: "Could not load quote data. You can still create the NDA manually.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const fetchTemplates = async () => {
     try {
@@ -93,7 +145,7 @@ export default function NewNDA() {
       const signaturePlaceholders = parseSignaturePlaceholders(selectedTemplate.content);
       const signwellFields = createSignwellFieldsFromPlaceholders(signaturePlaceholders);
 
-      // Replace text placeholders in template
+      // Use enhanced placeholder processing that handles both quote and text placeholders
       const currentDate = new Date();
       const formattedDate = formatOrdinalDate(currentDate);
       
@@ -106,10 +158,7 @@ export default function NewNDA() {
         'COMPANY_NAME': profile.company_name || "Your Company"
       };
 
-      let content = replaceTextPlaceholders(selectedTemplate.content, textReplacements);
-      
-      // Remove signature placeholders since they'll be handled by Signwell
-      content = removeSignaturePlaceholders(content);
+      let content = processAllPlaceholders(selectedTemplate.content, textReplacements, quoteData || undefined);
 
       // Add custom content if provided
       if (sanitizedData.customContent) {
@@ -187,9 +236,33 @@ export default function NewNDA() {
               Enter the client details for the Non-Disclosure Agreement
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Quote Information Display */}
+                {quoteData && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                    <h3 className="font-medium text-blue-900 mb-2">Quote Information Linked</h3>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="font-medium">Quote #:</span> {quoteData.quote_number}
+                      </div>
+                      <div>
+                        <span className="font-medium">Total:</span> {formatCurrency(quoteData.total_amount)}
+                      </div>
+                      <div>
+                        <span className="font-medium">Company:</span> {quoteData.company_name}
+                      </div>
+                      <div>
+                        <span className="font-medium">Contact:</span> {quoteData.contact_name}
+                      </div>
+                    </div>
+                    <p className="text-xs text-blue-700 mt-2">
+                      ✓ Quote data will be automatically included in the NDA template where QUOTE_* placeholders are used.
+                    </p>
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="clientName">Client Name *</Label>
                   <Input
