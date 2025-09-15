@@ -223,7 +223,7 @@ const Index = () => {
                     <Button asChild variant="ghost" className="w-full justify-start">
                       <Link to="/admin/quote-templates">
                         <Calculator className="h-4 w-4 mr-2" />
-                        Edit Quick Templates
+                        Edit Quote Templates
                       </Link>
                     </Button>
                   )}
@@ -237,9 +237,9 @@ const Index = () => {
                   <div className="h-12 w-12 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center mb-4">
                     <Shield className="h-6 w-6 text-primary-foreground" />
                   </div>
-                  <CardTitle>Legal Documents</CardTitle>
+                  <CardTitle>NDA Management</CardTitle>
                   <CardDescription>
-                    NDAs and legal templates for discovery process
+                    Streamlined NDA workflow and document tracking
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -261,33 +261,6 @@ const Index = () => {
               </Card>
             )}
 
-            <Card className="border-2 hover:border-primary/20 transition-colors">
-              <CardHeader>
-                <div className="h-12 w-12 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center mb-4">
-                  <Settings className="h-6 w-6 text-primary-foreground" />
-                </div>
-                <CardTitle>Service Configuration</CardTitle>
-                <CardDescription>
-                  Managed services and solution templates
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <div className="space-y-2">
-                    <Button asChild variant="outline" className="w-full justify-start">
-                      <Link to="/managed-services">
-                        <Plus className="h-4 w-4 mr-2" />
-                        Service Builder
-                      </Link>
-                    </Button>
-                  <Button asChild variant="ghost" className="w-full justify-start">
-                    <Link to="/settings">
-                      <Settings className="h-4 w-4 mr-2" />
-                      Branding Settings
-                    </Link>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
 
 
             {isAdmin && (
