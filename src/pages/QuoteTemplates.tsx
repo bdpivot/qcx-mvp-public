@@ -6,6 +6,8 @@ import { QuoteTemplateManager } from "@/components/QuoteTemplateManager";
 export default function QuoteTemplates() {
   const navigate = useNavigate();
 
+  console.log('QuoteTemplates page rendering');
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
       <header className="border-b bg-card/50 backdrop-blur-sm">
