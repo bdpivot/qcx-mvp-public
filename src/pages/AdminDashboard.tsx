@@ -260,6 +260,12 @@ export default function AdminDashboard() {
                 Company Settings
               </Link>
             </Button>
+            <Button asChild variant="outline" className="w-full justify-start h-12 border-accent/20 hover:bg-accent/5">
+              <Link to="/admin/quote-templates">
+                <FileText className="mr-3 h-5 w-5" />
+                Quote Templates
+              </Link>
+            </Button>
             <Button asChild variant="outline" className="w-full justify-start h-12 border-info/20 hover:bg-info/5">
               <Link to="/nda/list">
                 <FileText className="mr-3 h-5 w-5" />

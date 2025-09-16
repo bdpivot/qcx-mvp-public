@@ -76,21 +76,29 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   const fetchTemplates = async (retryCount = 0) => {
     try {
       setError(null);
-      // Removed debug logging
+      console.log('QuoteTemplateManager: Fetching templates, attempt:', retryCount + 1);
+      console.log('QuoteTemplateManager: Current profile:', profile ? { email: profile.email, role: profile.role } : 'No profile');
       
       // Check session validity first
       const { data: sessionData } = await supabase.auth.getSession();
+      console.log('QuoteTemplateManager: Session check:', sessionData.session ? 'Valid session' : 'No session');
+      
       if (!sessionData.session && retryCount === 0) {
+        console.log('QuoteTemplateManager: Attempting session refresh...');
         const { error: refreshError } = await supabase.auth.refreshSession();
         if (refreshError) {
+          console.error('QuoteTemplateManager: Session refresh failed:', refreshError);
           throw new Error('Session expired. Please log in again.');
         }
+        console.log('QuoteTemplateManager: Session refreshed, retrying...');
         return fetchTemplates(retryCount + 1);
       }
       
       // Enhanced auth checking with retries
       if (!profile) {
+        console.log('QuoteTemplateManager: No profile available');
         if (retryCount < 2) {
+          console.log('QuoteTemplateManager: Retrying profile fetch in 1 second...');
           setAuthRetryCount(retryCount + 1);
           setTimeout(() => fetchTemplates(retryCount + 1), 1000);
           return;
@@ -100,11 +108,13 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       
       // Allow admin, manager, and rep roles to access templates
       const allowedRoles = ['admin', 'manager', 'rep'];
+      console.log('QuoteTemplateManager: Checking permissions for role:', profile.role);
       if (!profile.role || !allowedRoles.includes(profile.role)) {
+        console.error('QuoteTemplateManager: Access denied for role:', profile.role);
         throw new Error(`Access denied. Your role (${profile.role || 'unknown'}) does not have permission to access templates. Contact your administrator for access.`);
       }
       
-      // User authenticated and authorized
+      console.log('QuoteTemplateManager: User authorized, fetching templates...');
       
       // Try direct query first, then with explicit user context
       let queryResult = await supabase
@@ -112,17 +122,21 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
         .select('*')
         .order('created_at', { ascending: false });
 
+      console.log('QuoteTemplateManager: Query result:', queryResult.error ? 'Error' : `Success (${queryResult.data?.length || 0} templates)`);
+
       // Retry once if initial query fails
       if (queryResult.error && retryCount < 1) {
+        console.log('QuoteTemplateManager: Retrying query after error:', queryResult.error.message);
         await new Promise(resolve => setTimeout(resolve, 500));
         queryResult = await supabase
           .from('quote_templates')
           .select('*')
           .order('created_at', { ascending: false });
+        console.log('QuoteTemplateManager: Retry result:', queryResult.error ? 'Error' : `Success (${queryResult.data?.length || 0} templates)`);
       }
 
       if (queryResult.error) {
-        
+        console.error('QuoteTemplateManager: Database error:', queryResult.error);
         // Check if it's a permissions error and suggest solution
         if (queryResult.error.message?.includes('permission') || queryResult.error.message?.includes('policy')) {
           throw new Error(`Database access denied. This may be due to role-based security policies. Please ensure you're logged in with the correct permissions or contact your administrator.`);
@@ -132,9 +146,11 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
       }
       
       const { data } = queryResult;
+      console.log('QuoteTemplateManager: Templates loaded successfully:', data?.length || 0);
       setTemplates((data || []) as QuoteTemplate[]);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch quote templates';
+      console.error('QuoteTemplateManager: fetchTemplates error:', error);
       setError(errorMessage);
       toast({
         title: "Error Loading Templates",
