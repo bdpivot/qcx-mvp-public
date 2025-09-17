@@ -9,8 +9,6 @@ const Index = () => {
   const { profile, loading, isRep, isAdmin } = useAuth();
   const navigate = useNavigate();
 
-  console.log('Index component rendering:', { profile, loading, isRep, isAdmin });
-
   // Auto-redirect to role-based dashboard only if they specifically went to /dashboard
   useEffect(() => {
     if (profile && window.location.pathname === '/dashboard') {
@@ -20,7 +18,6 @@ const Index = () => {
   }, [profile, navigate]);
 
   if (loading) {
-    console.log('Index: Still loading auth state');
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
@@ -30,7 +27,6 @@ const Index = () => {
 
   // Show enhanced welcome screen for unauthenticated users
   if (!profile) {
-    console.log('Index: No profile found, showing welcome screen');
     return (
       <div className="min-h-screen bg-gradient-to-br from-background via-accent/10 to-primary/5 relative overflow-hidden">
         {/* Background decorative elements */}
@@ -142,9 +138,9 @@ const Index = () => {
   }
 
   // Main dashboard for authenticated users
-  console.log('Index: Showing authenticated dashboard for:', profile.role);
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
+      <div className="bg-red-500 text-white p-4">DEBUG: Authenticated dashboard is rendering</div>
       {/* Header */}
       <header className="border-b bg-card/50 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 py-4">
