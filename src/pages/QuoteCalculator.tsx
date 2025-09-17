@@ -616,7 +616,7 @@ const QuoteCalculator: React.FC = () => {
         {showProductPricing && (
           <ProductPricingManager
             onClose={() => setShowProductPricing(false)}
-            onProductsUpdated={() => {
+            onProductUpdate={() => {
               fetchProducts();
               fetchCategories();
             }}

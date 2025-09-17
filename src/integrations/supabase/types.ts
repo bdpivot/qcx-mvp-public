@@ -507,6 +507,7 @@ export type Database = {
           license_type: string | null
           margin_percent: number | null
           microsoft_name: string | null
+          minutes_per_month: number | null
           name: string
           new_quote_format: string | null
           pricing_model: string | null
@@ -528,6 +529,7 @@ export type Database = {
           license_type?: string | null
           margin_percent?: number | null
           microsoft_name?: string | null
+          minutes_per_month?: number | null
           name: string
           new_quote_format?: string | null
           pricing_model?: string | null
@@ -549,6 +551,7 @@ export type Database = {
           license_type?: string | null
           margin_percent?: number | null
           microsoft_name?: string | null
+          minutes_per_month?: number | null
           name?: string
           new_quote_format?: string | null
           pricing_model?: string | null

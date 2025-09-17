@@ -1,631 +1,466 @@
 import React, { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { sanitizeInput } from '@/lib/security';
 import { formatCurrency, formatPercentage } from '@/lib/formatters';
-import { Edit, Save, Plus, Trash2, Calculator, Filter } from 'lucide-react';
+import { Edit, Save, X, DollarSign, Clock, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
-interface ProductPricing {
+interface Product {
   id: string;
-  category: string;
-  categoryId: string;
-  productName: string;
-  ourCost: number;
-  customerPrice: number;
-  margin: number;
-  isActive: boolean;
-  newQuoteFormat: string | null;
+  name: string;
+  category_name: string;
+  unit_cost: number;
+  unit_price: number;
+  pricing_model: string;
+  provider: string;
+  description: string;
+  minutes_per_month: number;
+  margin_percent: number;
+  is_active: boolean;
 }
 
 interface ProductPricingManagerProps {
-  onMarginUpdate?: (productId: string, margin: number) => void;
+  onMarginUpdate?: (products: Product[]) => void;
   onClose?: () => void;
-  onProductsUpdated?: () => void;
+  onProductUpdate?: (products: Product[]) => void;
 }
 
-export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdated }: ProductPricingManagerProps) {
-  console.log('ProductPricingManager: Component rendering...');
-  const [products, setProducts] = useState<ProductPricing[]>([]);
-  const [categories, setCategories] = useState<Array<{id: string, name: string}>>([]);
-  const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
+export function ProductPricingManager({ onMarginUpdate, onClose, onProductUpdate }: ProductPricingManagerProps) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState<string>('');
-  const [quoteFormatFilter, setQuoteFormatFilter] = useState<string>('');
-  const [newProduct, setNewProduct] = useState<Partial<ProductPricing>>({
-    category: '',
-    categoryId: '',
-    productName: '',
-    ourCost: 0,
-    customerPrice: 0,
-    isActive: true,
-    newQuoteFormat: ''
-  });
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Partial<Product>>({});
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [providerFilter, setProviderFilter] = useState<string>('all');
+  const [loading, setLoading] = useState(true);
+  const [userRole, setUserRole] = useState<string>('');
   const { toast } = useToast();
 
-  // Calculate margin based on cost and price
-  const calculateMargin = (cost: number, price: number): number => {
-    if (price === 0) return 0;
-    return ((price - cost) / price) * 100;
+  // Check user role
+  useEffect(() => {
+    const checkUserRole = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('user_id', (await supabase.auth.getUser()).data.user?.id)
+          .single();
+        
+        if (error) throw error;
+        setUserRole(data?.role || '');
+      } catch (error) {
+        console.error('Error checking user role:', error);
+      }
+    };
+
+    checkUserRole();
+  }, []);
+
+  // Fetch products and categories
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        
+        // Fetch products with category names
+        const { data: productsData, error: productsError } = await supabase
+          .from('products')
+          .select(`
+            id,
+            name,
+            unit_cost,
+            unit_price,
+            pricing_model,
+            provider,
+            description,
+            minutes_per_month,
+            is_active,
+            product_categories!inner(name)
+          `)
+          .eq('is_active', true)
+          .order('name');
+
+        if (productsError) throw productsError;
+
+        // Transform and calculate margins
+        const transformedProducts = productsData?.map(p => ({
+          id: p.id,
+          name: p.name,
+          category_name: p.product_categories.name,
+          unit_cost: p.unit_cost || 0,
+          unit_price: p.unit_price || 0,
+          pricing_model: p.pricing_model || '',
+          provider: p.provider || '',
+          description: p.description || '',
+          minutes_per_month: p.minutes_per_month || 0,
+          margin_percent: p.unit_price > 0 ? ((p.unit_price - p.unit_cost) / p.unit_price) * 100 : 0,
+          is_active: p.is_active
+        })) || [];
+
+        setProducts(transformedProducts);
+
+        // Extract unique categories
+        const uniqueCategories = [...new Set(transformedProducts.map(p => p.category_name))];
+        setCategories(uniqueCategories);
+
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load pricing data",
+          variant: "destructive",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [toast]);
+
+  const canEdit = userRole === 'admin' || userRole === 'manager';
+
+  const handleEdit = (product: Product) => {
+    if (!canEdit) return;
+    setEditingId(product.id);
+    setEditingProduct({
+      unit_cost: product.unit_cost,
+      unit_price: product.unit_price,
+      description: product.description,
+      minutes_per_month: product.minutes_per_month
+    });
   };
 
-  // Calculate customer price based on cost and desired margin
-  const calculatePrice = (cost: number, margin: number): number => {
-    if (margin >= 100) return cost;
-    return cost / (1 - margin / 100);
+  const handleCancel = () => {
+    setEditingId(null);
+    setEditingProduct({});
   };
 
-  // Filter products based on selected filters
-  const filteredProducts = products.filter(product => {
-    const matchesCategory = !categoryFilter || product.category === categoryFilter;
-    const matchesQuoteFormat = !quoteFormatFilter || product.newQuoteFormat === quoteFormatFilter;
-    return matchesCategory && matchesQuoteFormat;
-  });
+  const handleSave = async (productId: string) => {
+    if (!canEdit) return;
 
-  // Calculate gross margin total for filtered products
-  const getGrossMarginTotal = (): number => {
-    return filteredProducts
-      .filter(p => p.isActive)
-      .reduce((total, product) => total + (product.customerPrice - product.ourCost), 0);
-  };
-
-  const handleEdit = (id: string) => {
-    setEditingId(id);
-  };
-
-  const handleSave = async (product: ProductPricing) => {
     try {
+      const updates = {
+        unit_cost: Number(editingProduct.unit_cost || 0),
+        unit_price: Number(editingProduct.unit_price || 0),
+        description: sanitizeInput(editingProduct.description || ''),
+        minutes_per_month: Number(editingProduct.minutes_per_month || 0)
+      };
+
       const { error } = await supabase
         .from('products')
-        .update({
-          unit_cost: product.ourCost,
-          unit_price: product.customerPrice,
-          category_id: product.categoryId,
-          new_quote_format: product.newQuoteFormat
-        })
-        .eq('id', product.id);
+        .update(updates)
+        .eq('id', productId);
 
       if (error) throw error;
 
       // Update local state
-      const updatedProducts = products.map(p => 
-        p.id === product.id ? { 
-          ...product, 
-          margin: calculateMargin(product.ourCost, product.customerPrice)
-        } : p
-      );
-      setProducts(updatedProducts);
+      setProducts(prev => prev.map(p => 
+        p.id === productId 
+          ? {
+              ...p,
+              ...updates,
+              margin_percent: updates.unit_price > 0 ? ((updates.unit_price - updates.unit_cost) / updates.unit_price) * 100 : 0
+            }
+          : p
+      ));
+
       setEditingId(null);
-      
-      // Notify parent component of margin update
-      onMarginUpdate?.(product.id, calculateMargin(product.ourCost, product.customerPrice));
-      
-      // Notify parent of products update
-      onProductsUpdated?.();
-      
+      setEditingProduct({});
+
       toast({
-        title: "Product Updated",
-        description: `${product.productName} pricing has been updated.`,
+        title: "Success",
+        description: "Product updated successfully",
       });
+
+      // Notify parent components
+      if (onProductUpdate) {
+        const updatedProducts = products.map(p => 
+          p.id === productId 
+            ? {
+                ...p,
+                ...updates,
+                margin_percent: updates.unit_price > 0 ? ((updates.unit_price - updates.unit_cost) / updates.unit_price) * 100 : 0
+              }
+            : p
+        );
+        onProductUpdate(updatedProducts);
+      }
+
     } catch (error) {
       console.error('Error updating product:', error);
       toast({
-        title: "Update Failed",
-        description: "Failed to update product pricing.",
+        title: "Error",
+        description: "Failed to update product",
         variant: "destructive",
       });
     }
   };
 
-  const handleFieldUpdate = (id: string, field: keyof ProductPricing, value: any) => {
-    setProducts(prev => prev.map(p => {
-      if (p.id === id) {
-        const updated = { ...p, [field]: value };
-        
-        // Recalculate margin if cost or price changed
-        if (field === 'ourCost' || field === 'customerPrice') {
-          updated.margin = calculateMargin(updated.ourCost, updated.customerPrice);
-        }
-        
-        // Recalculate price if margin changed
-        if (field === 'margin') {
-          updated.customerPrice = calculatePrice(updated.ourCost, updated.margin);
-        }
-        
-        return updated;
-      }
-      return p;
-    }));
+  const filteredProducts = products.filter(product => {
+    const matchesCategory = categoryFilter === 'all' || product.category_name === categoryFilter;
+    const matchesProvider = providerFilter === 'all' || product.provider === providerFilter;
+    return matchesCategory && matchesProvider;
+  });
+
+  const providers = [...new Set(products.map(p => p.provider).filter(Boolean))];
+
+  const getTotals = () => {
+    const activeProducts = filteredProducts.filter(p => p.is_active);
+    const totalMargin = activeProducts.reduce((sum, p) => sum + ((p.unit_price - p.unit_cost) * 1), 0);
+    const totalRevenue = activeProducts.reduce((sum, p) => sum + (p.unit_price * 1), 0);
+    const avgMargin = totalRevenue > 0 ? (totalMargin / totalRevenue) * 100 : 0;
+    
+    return {
+      count: activeProducts.length,
+      avgMargin,
+      totalMonthlyEffort: activeProducts.reduce((sum, p) => sum + p.minutes_per_month, 0)
+    };
   };
 
-  const handleAddProduct = async () => {
-    if (!newProduct.categoryId || !newProduct.productName || !newProduct.newQuoteFormat) {
-      toast({
-        title: "Validation Error",
-        description: "Please select a category, quote format, and enter a product name.",
-        variant: "destructive",
-      });
-      return;
-    }
+  const totals = getTotals();
 
-    try {
-      const { data, error } = await supabase
-        .from('products')
-        .insert({
-          name: sanitizeInput(newProduct.productName || ''),
-          category_id: newProduct.categoryId,
-          unit_cost: Number(newProduct.ourCost || 0),
-          unit_price: Number(newProduct.customerPrice || 0),
-          new_quote_format: newProduct.newQuoteFormat,
-          is_active: true
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      // Refresh products list
-      await fetchProducts();
-      
-      // Notify parent component
-      onProductsUpdated?.();
-      
-      // Reset form
-      setNewProduct({
-        category: '',
-        categoryId: '',
-        productName: '',
-        ourCost: 0,
-        customerPrice: 0,
-        isActive: true,
-        newQuoteFormat: ''
-      });
-      setShowAddForm(false);
-      
-      toast({
-        title: "Product Added",
-        description: `${newProduct.productName} has been added to the pricing list.`,
-      });
-    } catch (error) {
-      console.error('Error adding product:', error);
-      toast({
-        title: "Add Failed",
-        description: "Failed to add new product.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    try {
-      const { error } = await supabase
-        .from('products')
-        .update({ is_active: false })
-        .eq('id', id);
-
-      if (error) throw error;
-
-      // Update local state
-      const updatedProducts = products.filter(p => p.id !== id);
-      setProducts(updatedProducts);
-      
-      toast({
-        title: "Product Deleted",
-        description: "Product has been removed from the pricing list.",
-      });
-    } catch (error) {
-      console.error('Error deleting product:', error);
-      toast({
-        title: "Delete Failed",
-        description: "Failed to delete product.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  // Fetch products from Supabase
-  const fetchProducts = async () => {
-    try {
-      console.log('ProductPricingManager: Fetching products...');
-      const { data, error } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name,
-          unit_price,
-          unit_cost,
-          category_id,
-          is_active,
-          new_quote_format,
-          product_categories(name)
-        `)
-        .eq('is_active', true)
-        .order('name');
-
-      console.log('ProductPricingManager: Query result:', { data, error, count: data?.length });
-
-      if (error) {
-        console.error('ProductPricingManager: Database error:', error);
-        throw error;
-      }
-
-      // Handle case where products don't have categories
-      const formattedProducts: ProductPricing[] = data?.map(product => ({
-        id: product.id,
-        productName: product.name,
-        category: product.product_categories?.name || 'Uncategorized',
-        categoryId: product.category_id || '',
-        ourCost: Number(product.unit_cost || 0),
-        customerPrice: Number(product.unit_price || 0),
-        margin: calculateMargin(Number(product.unit_cost || 0), Number(product.unit_price || 0)),
-        isActive: product.is_active,
-        newQuoteFormat: product.new_quote_format
-      })) || [];
-
-      console.log('ProductPricingManager: Formatted products:', formattedProducts.length);
-      setProducts(formattedProducts);
-
-      // Extract unique quote formats
-      const uniqueFormats = [...new Set(formattedProducts.map(p => p.newQuoteFormat).filter(Boolean))];
-      console.log('ProductPricingManager: Quote formats:', uniqueFormats);
-      setQuoteFormats(uniqueFormats);
-    } catch (error) {
-      console.error('ProductPricingManager: Failed to fetch products:', error);
-      toast({
-        title: "Load Failed",
-        description: "Failed to load products from database.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  // Fetch categories from Supabase
-  const fetchCategories = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('product_categories')
-        .select('id, name')
-        .eq('is_active', true)
-        .order('sort_order');
-
-      if (error) throw error;
-
-      setCategories(data || []);
-    } catch (error) {
-      console.error('Failed to fetch categories:', error);
-    }
-  };
-
-  // Load data on mount
-  useEffect(() => {
-    console.log('ProductPricingManager: useEffect triggered');
-    fetchProducts();
-    fetchCategories();
-  }, []);
-
-  console.log('ProductPricingManager: About to render, products count:', products.length);
-
-  try {
+  if (loading) {
     return (
       <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Calculator className="h-5 w-5" />
-              Product Pricing Management
-            </CardTitle>
-            <CardDescription>
-              Manage product costs, pricing, and margins. Changes affect quote calculations.
-            </CardDescription>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-center">
+            <div className="text-muted-foreground">Loading pricing data...</div>
           </div>
-          {onClose && (
-            <Button onClick={onClose} variant="outline" size="sm">
-              Close
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Summary */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-2xl font-bold">{filteredProducts.filter(p => p.isActive).length}</div>
-              <p className="text-xs text-muted-foreground">Active Products</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-2xl font-bold">{formatPercentage(
-                filteredProducts.filter(p => p.isActive).reduce((sum, p) => sum + p.margin, 0) / 
-                Math.max(filteredProducts.filter(p => p.isActive).length, 1)
-              )}</div>
-              <p className="text-xs text-muted-foreground">Average Margin</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-2xl font-bold">{formatCurrency(getGrossMarginTotal())}</div>
-              <p className="text-xs text-muted-foreground">Total Gross Margin</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Filters */}
-        <div className="flex gap-4 mb-6">
-          <div className="flex-1">
-            <Label htmlFor="category-filter">Filter by Category</Label>
-            <Select
-              value={categoryFilter || undefined}
-              onValueChange={setCategoryFilter}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All Categories</SelectItem>
-                {categories.map((category) => (
-                  <SelectItem key={category.id} value={category.name}>
-                    {category.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex-1">
-            <Label htmlFor="quote-format-filter">Filter by Quote Format</Label>
-            <Select
-              value={quoteFormatFilter || undefined}
-              onValueChange={setQuoteFormatFilter}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="All Quote Formats" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All Quote Formats</SelectItem>
-                {quoteFormats.map((format) => (
-                  <SelectItem key={format} value={format}>
-                    {format}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Add Product Form */}
-        {showAddForm && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Add New Product</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="new-category">Category</Label>
-                  <Select
-                    value={newProduct.categoryId || undefined}
-                    onValueChange={(value) => {
-                      const selectedCategory = categories.find(c => c.id === value);
-                      setNewProduct({
-                        ...newProduct, 
-                        categoryId: value,
-                        category: selectedCategory?.name || ''
-                      });
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select a category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((category) => (
-                        <SelectItem key={category.id} value={category.id}>
-                          {category.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label htmlFor="new-quote-format">Quote Format</Label>
-                  <Select
-                    value={newProduct.newQuoteFormat || undefined}
-                    onValueChange={(value) => setNewProduct({...newProduct, newQuoteFormat: value})}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select quote format" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {quoteFormats.map((format) => (
-                        <SelectItem key={format} value={format}>
-                          {format}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="md:col-span-2">
-                  <Label htmlFor="new-product-name">Product Name</Label>
-                  <Input
-                    id="new-product-name"
-                    value={newProduct.productName || ''}
-                    onChange={(e) => setNewProduct({...newProduct, productName: e.target.value})}
-                    placeholder="e.g., NOAH Complete Care"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="new-our-cost">Our Cost ($)</Label>
-                  <Input
-                    id="new-our-cost"
-                    type="number"
-                    step="0.01"
-                    value={newProduct.ourCost || ''}
-                    onChange={(e) => setNewProduct({...newProduct, ourCost: parseFloat(e.target.value) || 0})}
-                    placeholder="0.00"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="new-customer-price">Customer Price ($)</Label>
-                  <Input
-                    id="new-customer-price"
-                    type="number"
-                    step="0.01"
-                    value={newProduct.customerPrice || ''}
-                    onChange={(e) => setNewProduct({...newProduct, customerPrice: parseFloat(e.target.value) || 0})}
-                    placeholder="0.00"
-                  />
-                </div>
-              </div>
-              <div className="flex gap-2 mt-4">
-                <Button onClick={handleAddProduct}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Product
-                </Button>
-                <Button variant="outline" onClick={() => setShowAddForm(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Products Table */}
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Product Pricing</h3>
-            <Button onClick={() => setShowAddForm(true)} size="sm">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Product
-            </Button>
-          </div>
-
-          <div className="border rounded-lg">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Quote Format</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Product Name</TableHead>
-                  <TableHead>Our Cost</TableHead>
-                  <TableHead>Customer Price</TableHead>
-                  <TableHead>Margin</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredProducts.map((product) => (
-                  <TableRow key={product.id}>
-                    <TableCell>
-                      {editingId === product.id ? (
-                        <Select
-                          value={product.newQuoteFormat || undefined}
-                          onValueChange={(value) => handleFieldUpdate(product.id, 'newQuoteFormat', value)}
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {quoteFormats.map((format) => (
-                              <SelectItem key={format} value={format}>
-                                {format}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Badge variant="outline">{product.newQuoteFormat || 'Not Set'}</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{product.category}</Badge>
-                    </TableCell>
-                    <TableCell className="font-medium">{product.productName}</TableCell>
-                    <TableCell>
-                      {editingId === product.id ? (
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={product.ourCost}
-                          onChange={(e) => handleFieldUpdate(product.id, 'ourCost', parseFloat(e.target.value) || 0)}
-                          className="w-24"
-                        />
-                      ) : (
-                        formatCurrency(product.ourCost)
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {editingId === product.id ? (
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={product.customerPrice}
-                          onChange={(e) => handleFieldUpdate(product.id, 'customerPrice', parseFloat(e.target.value) || 0)}
-                          className="w-24"
-                        />
-                      ) : (
-                        formatCurrency(product.customerPrice)
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={product.margin > 30 ? "default" : product.margin > 15 ? "secondary" : "destructive"}>
-                        {formatPercentage(product.margin)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        {editingId === product.id ? (
-                          <Button
-                            size="sm"
-                            onClick={() => handleSave(product)}
-                          >
-                            <Save className="h-4 w-4" />
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleEdit(product.id)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDelete(product.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-    );
-  } catch (error) {
-    console.error('ProductPricingManager: Render error:', error);
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Product Pricing Error</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>Error loading component: {error?.message || 'Unknown error'}</p>
         </CardContent>
       </Card>
     );
   }
+
+  return (
+    <div className="space-y-6">
+      {/* Summary Stats */}
+      <Card className="bg-gradient-to-r from-card to-card/80">
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5 text-primary" />
+            Product Pricing Overview
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="text-center p-4 bg-gradient-to-br from-primary/10 to-transparent rounded-lg">
+              <div className="text-2xl font-bold text-primary">{totals.count}</div>
+              <div className="text-sm text-muted-foreground">Active Products</div>
+            </div>
+            <div className="text-center p-4 bg-gradient-to-br from-success/10 to-transparent rounded-lg">
+              <div className="text-2xl font-bold text-success">{formatPercentage(totals.avgMargin)}</div>
+              <div className="text-sm text-muted-foreground">Average Margin</div>
+            </div>
+            <div className="text-center p-4 bg-gradient-to-br from-info/10 to-transparent rounded-lg">
+              <div className="flex items-center justify-center gap-1">
+                <Clock className="h-4 w-4" />
+                <span className="text-2xl font-bold text-info">{Math.round(totals.totalMonthlyEffort / 60)}</span>
+              </div>
+              <div className="text-sm text-muted-foreground">Total Hours/Month</div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Filters */}
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="flex-1">
+              <Label htmlFor="category-filter">Category</Label>
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {categories.map(category => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex-1">
+              <Label htmlFor="provider-filter">Provider</Label>
+              <Select value={providerFilter} onValueChange={setProviderFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Providers" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Providers</SelectItem>
+                  {providers.map(provider => (
+                    <SelectItem key={provider} value={provider}>
+                      {provider}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Products Table */}
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Provider</TableHead>
+                <TableHead>Pricing Model</TableHead>
+                <TableHead className="text-right">Our Cost</TableHead>
+                <TableHead className="text-right">Customer Price</TableHead>
+                <TableHead className="text-right">Margin</TableHead>
+                <TableHead className="text-center">Hours/Month</TableHead>
+                <TableHead>Description</TableHead>
+                {canEdit && <TableHead className="text-center">Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredProducts.map((product) => (
+                <TableRow key={product.id} className="hover:bg-muted/50">
+                  <TableCell className="font-medium">{product.name}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{product.category_name}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={product.provider === 'Microsoft' ? 'default' : 'secondary'}>
+                      {product.provider}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{product.pricing_model}</TableCell>
+                  
+                  {/* Editable Cost */}
+                  <TableCell className="text-right">
+                    {editingId === product.id ? (
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={editingProduct.unit_cost || ''}
+                        onChange={(e) => setEditingProduct(prev => ({ ...prev, unit_cost: parseFloat(e.target.value) || 0 }))}
+                        className="w-20 text-right"
+                      />
+                    ) : (
+                      formatCurrency(product.unit_cost)
+                    )}
+                  </TableCell>
+
+                  {/* Editable Price */}
+                  <TableCell className="text-right">
+                    {editingId === product.id ? (
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={editingProduct.unit_price || ''}
+                        onChange={(e) => setEditingProduct(prev => ({ ...prev, unit_price: parseFloat(e.target.value) || 0 }))}
+                        className="w-20 text-right"
+                      />
+                    ) : (
+                      formatCurrency(product.unit_price)
+                    )}
+                  </TableCell>
+
+                  <TableCell className="text-right">
+                    <Badge variant={product.margin_percent > 50 ? 'default' : product.margin_percent > 25 ? 'secondary' : 'destructive'}>
+                      {formatPercentage(product.margin_percent)}
+                    </Badge>
+                  </TableCell>
+
+                  {/* Editable Minutes */}
+                  <TableCell className="text-center">
+                    {editingId === product.id ? (
+                      <Input
+                        type="number"
+                        value={editingProduct.minutes_per_month || ''}
+                        onChange={(e) => setEditingProduct(prev => ({ ...prev, minutes_per_month: parseInt(e.target.value) || 0 }))}
+                        className="w-16 text-center"
+                      />
+                    ) : (
+                      <div className="flex items-center justify-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {Math.round(product.minutes_per_month / 60 * 10) / 10}h
+                      </div>
+                    )}
+                  </TableCell>
+
+                  {/* Editable Description */}
+                  <TableCell className="max-w-xs">
+                    {editingId === product.id ? (
+                      <Textarea
+                        value={editingProduct.description || ''}
+                        onChange={(e) => setEditingProduct(prev => ({ ...prev, description: e.target.value }))}
+                        className="min-h-[60px]"
+                        rows={2}
+                      />
+                    ) : (
+                      <div className="text-sm text-muted-foreground truncate" title={product.description}>
+                        {product.description || 'No description'}
+                      </div>
+                    )}
+                  </TableCell>
+
+                  {/* Actions */}
+                  {canEdit && (
+                    <TableCell className="text-center">
+                      {editingId === product.id ? (
+                        <div className="flex items-center justify-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleSave(product.id)}
+                            className="h-8 w-8 p-0"
+                          >
+                            <Save className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleCancel}
+                            className="h-8 w-8 p-0"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleEdit(product)}
+                          className="h-8 w-8 p-0"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {!canEdit && (
+        <div className="text-center p-4 bg-muted/20 rounded-lg">
+          <p className="text-sm text-muted-foreground">
+            <Users className="h-4 w-4 inline mr-1" />
+            Only managers and admins can edit pricing data
+          </p>
+        </div>
+      )}
+    </div>
+  );
 }
