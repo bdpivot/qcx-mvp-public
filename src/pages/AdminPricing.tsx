@@ -79,8 +79,8 @@ export default function AdminPricing() {
         
         <TabsContent value="pricing">
           <div className="p-4">
-            <div>DEBUG: Pricing tab is active, about to render ProductPricingManager</div>
-            <TestProductPricingManager />
+            <h2>Minimal Test</h2>
+            <p>If you can see this, the tab rendering works.</p>
           </div>
         </TabsContent>
         
