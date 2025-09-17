@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { sanitizeInput, validateNumericInput } from '@/lib/security';
+import { sanitizeInput } from '@/lib/security';
 import { formatCurrency, formatPercentage } from '@/lib/formatters';
 import { Edit, Save, Plus, Trash2, Calculator, Filter } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -161,8 +161,8 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
         .insert({
           name: sanitizeInput(newProduct.productName || ''),
           category_id: newProduct.categoryId,
-          unit_cost: validateNumericInput(newProduct.ourCost || 0),
-          unit_price: validateNumericInput(newProduct.customerPrice || 0),
+          unit_cost: Number(newProduct.ourCost || 0),
+          unit_price: Number(newProduct.customerPrice || 0),
           new_quote_format: newProduct.newQuoteFormat,
           is_active: true
         })
