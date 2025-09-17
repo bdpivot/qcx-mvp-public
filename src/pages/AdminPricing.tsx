@@ -8,6 +8,38 @@ import { QuoteTemplateManager } from '@/components/QuoteTemplateManager';
 import { useSearchParams } from 'react-router-dom';
 import { PackageDesigner } from '@/components/PackageDesigner';
 import { ManagementReport } from '@/components/ManagementReport';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+// Test component to isolate the issue
+function TestProductPricingManager() {
+  console.log('TestProductPricingManager: Rendering...');
+  
+  try {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Test Product Pricing Manager</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>This is a test to see if the component renders at all.</p>
+          <ProductPricingManager />
+        </CardContent>
+      </Card>
+    );
+  } catch (error) {
+    console.error('TestProductPricingManager: Error rendering:', error);
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Error in Product Pricing</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>Error: {error?.message || 'Unknown error'}</p>
+        </CardContent>
+      </Card>
+    );
+  }
+}
 
 export default function AdminPricing() {
   console.log('AdminPricing: Component rendering...');
@@ -48,7 +80,7 @@ export default function AdminPricing() {
         <TabsContent value="pricing">
           <div className="p-4">
             <div>DEBUG: Pricing tab is active, about to render ProductPricingManager</div>
-            <ProductPricingManager />
+            <TestProductPricingManager />
           </div>
         </TabsContent>
         
