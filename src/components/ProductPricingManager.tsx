@@ -521,7 +521,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
                     <TableCell>
                       {editingId === product.id ? (
                         <Select
-                          value={product.newQuoteFormat || ''}
+                          value={product.newQuoteFormat || undefined}
                           onValueChange={(value) => handleFieldUpdate(product.id, 'newQuoteFormat', value)}
                         >
                           <SelectTrigger className="w-full">

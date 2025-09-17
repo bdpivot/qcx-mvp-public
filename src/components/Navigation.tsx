@@ -62,6 +62,20 @@ const navigationItems: NavigationItem[] = [
     roles: ['admin', 'rep'],
   },
   {
+    title: 'Admin Panel',
+    href: '/admin',
+    icon: Shield,
+    description: 'System administration',
+    roles: ['admin'],
+  },
+  {
+    title: 'Management Reports',
+    href: '/reports',
+    icon: BarChart3,
+    description: 'View margin analysis and insights',
+    roles: ['admin', 'manager'],
+  },
+  {
     title: 'Service Builder',
     href: '/managed-services',
     icon: Settings,
@@ -77,13 +91,6 @@ const navigationItems: NavigationItem[] = [
 ];
 
 const userMenuItems: NavigationItem[] = [
-  {
-    title: 'Admin Panel',
-    href: '/admin',
-    icon: Shield,
-    description: 'System administration',
-    roles: ['admin'],
-  },
   {
     title: 'User Management',
     href: '/admin/users',
@@ -103,13 +110,6 @@ const userMenuItems: NavigationItem[] = [
     href: '/admin/templates',
     icon: BookOpen,
     description: 'Manage document templates',
-    roles: ['admin', 'manager'],
-  },
-  {
-    title: 'Management Reports',
-    href: '/reports',
-    icon: BarChart3,
-    description: 'View margin analysis and insights',
     roles: ['admin', 'manager'],
   },
 ];
