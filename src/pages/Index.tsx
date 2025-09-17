@@ -139,7 +139,7 @@ const Index = () => {
 
   // Main dashboard for authenticated users
   return (
-    <div className="min-h-screen bg-blue-100">{/* Changed from gradient to solid blue for debugging */}
+    <div className="min-h-screen bg-gradient-to-br from-background to-muted">
       {/* Header */}
       <header className="border-b bg-card/50 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 py-4">
@@ -149,8 +149,8 @@ const Index = () => {
                 <Calculator className="h-4 w-4 text-primary-foreground" />
               </div>
               <div>
-                <h1 className="text-xl font-bold text-black">QCX Business Portal</h1>
-                <p className="text-sm text-gray-600">Welcome back, {profile.full_name}</p>
+                <h1 className="text-xl font-bold">QCX Business Portal</h1>
+                <p className="text-sm text-muted-foreground">Welcome back, {profile.full_name}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ const Index = () => {
         {/* Quick Actions for Reps */}
         {(isRep || isAdmin) && (
           <section className="mb-8">
-            <h2 className="text-2xl font-bold mb-4 text-black">Quick Actions</h2>
+            <h2 className="text-2xl font-bold mb-4">Quick Actions</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <Button asChild className="h-20 flex-col gap-2">
                 <Link to="/quotes">
@@ -193,15 +193,15 @@ const Index = () => {
 
         {/* Core Business Tools */}
         <section className="mb-8">
-          <h2 className="text-2xl font-bold mb-4 text-black">Business Tools</h2>
+          <h2 className="text-2xl font-bold mb-4">Business Tools</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             <Card className="border-2 hover:border-primary/20 transition-colors">
               <CardHeader>
                 <div className="h-12 w-12 bg-gradient-to-r from-primary to-primary-glow rounded-lg flex items-center justify-center mb-4">
                   <Calculator className="h-6 w-6 text-primary-foreground" />
                 </div>
-                <CardTitle className="text-black">Quote Management</CardTitle>
-                <CardDescription className="text-gray-700">
+                <CardTitle>Quote Management</CardTitle>
+                <CardDescription>
                   Create, manage, and track professional quotes
                 </CardDescription>
               </CardHeader>
