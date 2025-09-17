@@ -79,13 +79,7 @@ export default function AdminPricing() {
         </TabsContent>
         
         <TabsContent value="pricing">
-          <div className="p-4">
-            <h2 className="text-lg font-semibold mb-4">Testing Component Load</h2>
-            <p>Checking if simple component loads...</p>
-            <div className="mt-4">
-              <SimpleProductPricingManager />
-            </div>
-          </div>
+          <ProductPricingManager />
         </TabsContent>
         
         <TabsContent value="templates">
