@@ -6,6 +6,8 @@ import { QuoteTemplateManager } from "@/components/QuoteTemplateManager";
 export default function QuoteTemplates() {
   const navigate = useNavigate();
 
+  console.log("QuoteTemplates page: Component rendering");
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-muted">
       <header className="border-b bg-card/50 backdrop-blur-sm">
@@ -29,6 +31,10 @@ export default function QuoteTemplates() {
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8">
+        <div style={{ border: '2px solid red', padding: '20px', margin: '20px' }}>
+          <h2 style={{ color: 'red', fontSize: '24px' }}>DEBUG: QuoteTemplates Page Loaded</h2>
+          <p>If you see this red box, the QuoteTemplates page is rendering correctly.</p>
+        </div>
         <QuoteTemplateManager />
       </main>
     </div>
