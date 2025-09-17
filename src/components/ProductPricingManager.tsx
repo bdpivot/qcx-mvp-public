@@ -31,6 +31,7 @@ interface ProductPricingManagerProps {
 }
 
 export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdated }: ProductPricingManagerProps) {
+  console.log('ProductPricingManager: Component rendering...');
   const [products, setProducts] = useState<ProductPricing[]>([]);
   const [categories, setCategories] = useState<Array<{id: string, name: string}>>([]);
   const [quoteFormats, setQuoteFormats] = useState<string[]>([]);
@@ -304,11 +305,15 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
 
   // Load data on mount
   useEffect(() => {
+    console.log('ProductPricingManager: useEffect triggered');
     fetchProducts();
     fetchCategories();
   }, []);
 
-  return (
+  console.log('ProductPricingManager: About to render, products count:', products.length);
+
+  try {
+    return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
@@ -610,4 +615,17 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
       </CardContent>
     </Card>
   );
+  } catch (error) {
+    console.error('ProductPricingManager: Render error:', error);
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Product Pricing Error</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>Error loading component: {error.message}</p>
+        </CardContent>
+      </Card>
+    );
+  }
 }

@@ -43,7 +43,9 @@ export default function AdminPricing() {
         </TabsContent>
         
         <TabsContent value="pricing">
-          <ProductPricingManager />
+          <div className="p-4">
+            <ProductPricingManager />
+          </div>
         </TabsContent>
         
         <TabsContent value="templates">
