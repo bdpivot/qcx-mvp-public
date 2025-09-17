@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ProductPricingManager } from '@/components/ProductPricingManager';
-import { ProductPricingManagerDebug } from '@/components/ProductPricingManagerDebug';
+import { ProductPricingManagerMinimal } from '@/components/ProductPricingManagerMinimal';
 import { SimpleProductPricingManager } from '@/components/SimpleProductPricingManager';
 import { PricingCalculator } from '@/components/PricingCalculator';
 import WhatIfScenarioBuilder from '@/components/WhatIfScenarioBuilder';
@@ -80,7 +80,7 @@ export default function AdminPricing() {
         </TabsContent>
         
         <TabsContent value="pricing">
-          <ProductPricingManager />
+          <ProductPricingManagerMinimal />
         </TabsContent>
         
         <TabsContent value="templates">
