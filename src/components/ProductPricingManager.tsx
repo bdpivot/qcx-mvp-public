@@ -623,7 +623,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
           <CardTitle>Product Pricing Error</CardTitle>
         </CardHeader>
         <CardContent>
-          <p>Error loading component: {error.message}</p>
+          <p>Error loading component: {error?.message || 'Unknown error'}</p>
         </CardContent>
       </Card>
     );
