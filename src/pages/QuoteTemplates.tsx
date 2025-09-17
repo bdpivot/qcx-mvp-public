@@ -2,6 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Package } from "lucide-react";
 import { QuoteTemplateManager } from "@/components/QuoteTemplateManager";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { SimpleQuoteTemplateTest } from "@/components/SimpleQuoteTemplateTest";
 
 export default function QuoteTemplates() {
   const navigate = useNavigate();
@@ -31,11 +33,23 @@ export default function QuoteTemplates() {
       </header>
 
       <main className="max-w-6xl mx-auto px-6 py-8">
-        <div style={{ border: '2px solid red', padding: '20px', margin: '20px' }}>
-          <h2 style={{ color: 'red', fontSize: '24px' }}>DEBUG: QuoteTemplates Page Loaded</h2>
-          <p>If you see this red box, the QuoteTemplates page is rendering correctly.</p>
+        <div style={{ border: '2px solid blue', padding: '20px', margin: '20px' }}>
+          <h2 style={{ color: 'blue', fontSize: '24px' }}>DEBUG: Testing Component Loading</h2>
+          <p>Step 1: Simple test component</p>
         </div>
-        <QuoteTemplateManager />
+        
+        <ErrorBoundary>
+          <SimpleQuoteTemplateTest />
+        </ErrorBoundary>
+        
+        <div style={{ border: '2px solid orange', padding: '20px', margin: '20px' }}>
+          <h2 style={{ color: 'orange', fontSize: '24px' }}>DEBUG: Loading QuoteTemplateManager</h2>
+          <p>Step 2: Actual component with error boundary</p>
+        </div>
+        
+        <ErrorBoundary>
+          <QuoteTemplateManager />
+        </ErrorBoundary>
       </main>
     </div>
   );
