@@ -6,6 +6,7 @@ import { Users, FileText, Settings, BarChart3, Activity, TrendingUp, Shield, Dat
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { SecurityThreatMonitor } from '@/components/SecurityThreatMonitor';
 
 interface DashboardStats {
   totalUsers: number;
@@ -239,7 +240,7 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="bg-gradient-to-br from-card to-card/80 border-primary/20 shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -340,6 +341,8 @@ export default function AdminDashboard() {
             )}
           </CardContent>
         </Card>
+
+        <SecurityThreatMonitor />
       </div>
     </div>
   );

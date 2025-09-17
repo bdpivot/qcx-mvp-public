@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { Search, UserPlus, Edit, Trash2, Mail, User, Shield, Settings } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { CreateUserDialog } from '@/components/CreateUserDialog';
+import { SecureRoleManager } from '@/components/SecureRoleManager';
 import { auditLogger } from '@/lib/auditLogger';
 
 interface Profile {
@@ -81,57 +82,7 @@ export function UserManagement() {
     }
   };
 
-  const updateUserRole = async (userId: string, newRole: 'admin' | 'rep' | 'customer') => {
-    try {
-      // Update role in profiles table
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', userId);
-
-      if (profileError) throw profileError;
-
-      // Update role in user_roles table
-      const { data: roleData } = await supabase
-        .from('roles')
-        .select('id')
-        .eq('name', newRole)
-        .single();
-
-      if (roleData) {
-        // Remove existing roles
-        const { error: deleteError } = await supabase
-          .from('user_roles')
-          .delete()
-          .eq('user_id', userId);
-
-        if (deleteError) console.error('Error removing old roles:', deleteError);
-
-        // Add new role
-        const { error: insertError } = await supabase
-          .from('user_roles')
-          .insert({
-            user_id: userId,
-            role_id: roleData.id
-          });
-
-        if (insertError) console.error('Error assigning new role:', insertError);
-      }
-      
-      auditLogger.logEvent({
-        event_type: 'user_role_updated',
-        resource_type: 'users',
-        resource_id: userId,
-        details: { new_role: newRole }
-      });
-
-      toast.success('User role updated successfully');
-      fetchUsers();
-    } catch (error) {
-      console.error('Error updating user role:', error);
-      toast.error('Failed to update user role');
-    }
-  };
+  // Role updates now handled by SecureRoleManager component
 
   const updateUserProfile = async (user: Profile) => {
     try {
@@ -343,11 +294,11 @@ export function UserManagement() {
                       </div>
                     </TableCell>
                     <TableCell>{user.company_name || '-'}</TableCell>
-                    <TableCell>
-                      <Badge variant={getRoleBadgeVariant(user.role)}>
-                        {user.role}
-                      </Badge>
-                    </TableCell>
+                        <TableCell>
+                          <Badge variant={getRoleBadgeVariant(user.role)}>
+                            {user.role}
+                          </Badge>
+                        </TableCell>
                     <TableCell>
                       {new Date(user.created_at).toLocaleDateString()}
                     </TableCell>
@@ -363,21 +314,6 @@ export function UserManagement() {
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
-                        <Select
-                          value={user.role}
-                          onValueChange={(value) => updateUserRole(user.id, value as any)}
-                        >
-                          <SelectTrigger className="w-32">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {availableRoles.map((role) => (
-                              <SelectItem key={role.id} value={role.name}>
-                                {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -421,27 +357,14 @@ export function UserManagement() {
                   })}
                 />
               </div>
-              <div>
-                <Label htmlFor="role">Role</Label>
-                <Select
-                  value={editingUser.role}
-                  onValueChange={(value) => setEditingUser({
-                    ...editingUser,
-                    role: value as any
-                  })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableRoles.map((role) => (
-                      <SelectItem key={role.id} value={role.name}>
-                        {role.name.charAt(0).toUpperCase() + role.name.slice(1)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <SecureRoleManager
+                user={editingUser}
+                onRoleUpdate={() => {
+                  fetchUsers();
+                  setIsEditDialogOpen(false);
+                  setEditingUser(null);
+                }}
+              />
             </div>
           )}
           <DialogFooter>

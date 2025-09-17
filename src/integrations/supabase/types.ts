@@ -810,6 +810,7 @@ export type Database = {
           ip_address: unknown | null
           resource_id: string | null
           resource_type: string | null
+          severity: Database["public"]["Enums"]["security_severity"] | null
           user_agent: string | null
           user_id: string | null
         }
@@ -821,6 +822,7 @@ export type Database = {
           ip_address?: unknown | null
           resource_id?: string | null
           resource_type?: string | null
+          severity?: Database["public"]["Enums"]["security_severity"] | null
           user_agent?: string | null
           user_id?: string | null
         }
@@ -832,6 +834,7 @@ export type Database = {
           ip_address?: unknown | null
           resource_id?: string | null
           resource_type?: string | null
+          severity?: Database["public"]["Enums"]["security_severity"] | null
           user_agent?: string | null
           user_id?: string | null
         }
@@ -942,6 +945,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_update_user_role: {
+        Args: {
+          change_reason?: string
+          new_role: Database["public"]["Enums"]["user_role"]
+          target_user_id: string
+        }
+        Returns: Json
+      }
       check_account_lockout: {
         Args: { user_email: string; user_ip?: unknown }
         Returns: Json
@@ -949,6 +960,17 @@ export type Database = {
       clear_failed_login_attempts: {
         Args: { user_email: string }
         Returns: undefined
+      }
+      detect_security_threats: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          details: Json
+          event_count: number
+          last_occurrence: string
+          severity: Database["public"]["Enums"]["security_severity"]
+          threat_type: string
+          user_id: string
+        }[]
       }
       generate_nda_access_token: {
         Args: { expiry_hours?: number; nda_uuid: string }
@@ -1037,6 +1059,10 @@ export type Database = {
         Args: { access_method?: string; quote_uuid: string }
         Returns: undefined
       }
+      log_nda_customer_access: {
+        Args: { access_method?: string; nda_uuid: string }
+        Returns: undefined
+      }
       manager_can_access_quote: {
         Args: { quote_id: string }
         Returns: boolean
@@ -1045,12 +1071,17 @@ export type Database = {
         Args: { user_email: string; user_ip?: unknown }
         Returns: Json
       }
+      secure_get_quote_customer_data: {
+        Args: { access_reason?: string; quote_uuid: string }
+        Returns: Json
+      }
       validate_password_complexity: {
         Args: { password: string }
         Returns: boolean
       }
     }
     Enums: {
+      security_severity: "low" | "medium" | "high" | "critical"
       user_role: "admin" | "rep" | "customer" | "manager"
     }
     CompositeTypes: {
@@ -1179,6 +1210,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      security_severity: ["low", "medium", "high", "critical"],
       user_role: ["admin", "rep", "customer", "manager"],
     },
   },
