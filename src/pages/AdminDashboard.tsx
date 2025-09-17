@@ -21,6 +21,7 @@ interface DashboardStats {
 }
 
 export default function AdminDashboard() {
+  console.log('AdminDashboard: Component rendering...');
   const { profile, isAdmin } = useAuth();
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
@@ -279,7 +280,7 @@ export default function AdminDashboard() {
               </Link>
             </Button>
             <Button asChild variant="outline" className="w-full justify-start h-12 border-muted/20 hover:bg-muted/5">
-              <Link to="/admin/pricing">
+              <Link to="/admin/pricing" onClick={() => console.log('AdminDashboard: Navigating to /admin/pricing')}>
                 <Calculator className="mr-3 h-5 w-5" />
                 Price Management
               </Link>
