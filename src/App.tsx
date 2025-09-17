@@ -33,6 +33,7 @@ import WorkflowGuide from "./pages/WorkflowGuide";
 import BugReports from "./pages/BugReports";
 import { SecurityMonitor } from "./components/SecurityMonitor";
 import { SessionTimeoutManager } from "./components/SessionTimeoutManager";
+import { AuthDebug } from "./components/AuthDebug";
 
 const queryClient = new QueryClient();
 
@@ -44,6 +45,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
         <AuthLayout>
+          <AuthDebug />
           <SecurityMonitor />
           <SessionTimeoutManager />
           <Routes>
