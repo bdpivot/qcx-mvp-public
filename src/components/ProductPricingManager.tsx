@@ -314,7 +314,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
 
   try {
     return (
-    <Card>
+      <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
