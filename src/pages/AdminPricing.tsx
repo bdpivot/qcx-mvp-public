@@ -10,15 +10,18 @@ import { PackageDesigner } from '@/components/PackageDesigner';
 import { ManagementReport } from '@/components/ManagementReport';
 
 export default function AdminPricing() {
+  console.log('AdminPricing: Component rendering...');
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState('calculator');
 
   useEffect(() => {
     const tab = searchParams.get('tab');
+    console.log('AdminPricing: URL tab parameter:', tab);
     if (tab && ['calculator', 'pricing', 'templates', 'scenarios', 'quotes', 'management-report'].includes(tab)) {
       setActiveTab(tab);
     }
-  }, [searchParams]);
+    console.log('AdminPricing: Active tab set to:', activeTab, 'URL tab:', tab);
+  }, [searchParams, activeTab]);
 
   return (
     <div className="p-6 space-y-6">
@@ -44,6 +47,7 @@ export default function AdminPricing() {
         
         <TabsContent value="pricing">
           <div className="p-4">
+            <div>DEBUG: Pricing tab is active, about to render ProductPricingManager</div>
             <ProductPricingManager />
           </div>
         </TabsContent>
