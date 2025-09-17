@@ -10,7 +10,8 @@ import {
   BookOpen,
   Menu,
   LogOut,
-  Bug
+  Bug,
+  BarChart3
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -102,6 +103,13 @@ const userMenuItems: NavigationItem[] = [
     href: '/admin/templates',
     icon: BookOpen,
     description: 'Manage document templates',
+    roles: ['admin', 'manager'],
+  },
+  {
+    title: 'Management Reports',
+    href: '/reports',
+    icon: BarChart3,
+    description: 'View margin analysis and insights',
     roles: ['admin', 'manager'],
   },
 ];

@@ -33,6 +33,7 @@ import WorkflowGuide from "./pages/WorkflowGuide";
 import BugReports from "./pages/BugReports";
 import { SecurityMonitor } from "./components/SecurityMonitor";
 import { SessionTimeoutManager } from "./components/SessionTimeoutManager";
+import { ManagementReport } from "./components/ManagementReport";
 
 const queryClient = new QueryClient();
 
@@ -156,6 +157,13 @@ const App = () => (
               <Route path="/admin/workflow-guide" element={
                 <ProtectedRoute allowedRoles={['admin', 'rep']}>
                   <WorkflowGuide />
+                </ProtectedRoute>
+              } />
+              <Route path="/reports" element={
+                <ProtectedRoute allowedRoles={['admin', 'manager']}>
+                  <div className="container mx-auto py-6">
+                    <ManagementReport />
+                  </div>
                 </ProtectedRoute>
               } />
               
