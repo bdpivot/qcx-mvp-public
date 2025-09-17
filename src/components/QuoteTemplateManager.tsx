@@ -51,7 +51,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   const [authRetryCount, setAuthRetryCount] = useState(0);
   const [isCreating, setIsCreating] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<QuoteTemplate | null>(null);
-  const [quoteFormatFilter, setQuoteFormatFilter] = useState<string>('');
+  const [quoteFormatFilter, setQuoteFormatFilter] = useState<string>('all');
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -212,9 +212,9 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   };
 
   // Filter products based on selected quote format
-  const filteredProducts = quoteFormatFilter 
-    ? products.filter(p => p.new_quote_format === quoteFormatFilter)
-    : products;
+  const filteredProducts = quoteFormatFilter === 'all' || !quoteFormatFilter
+    ? products
+    : products.filter(p => p.new_quote_format === quoteFormatFilter);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -462,7 +462,7 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
                 <SelectValue placeholder="All Quote Formats" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Quote Formats</SelectItem>
+                <SelectItem value="all">All Quote Formats</SelectItem>
                 {quoteFormats.map((format) => (
                   <SelectItem key={format} value={format}>
                     {format}
