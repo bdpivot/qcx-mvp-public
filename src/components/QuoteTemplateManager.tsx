@@ -40,6 +40,8 @@ interface QuoteTemplateManagerProps {
 }
 
 export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTemplateManagerProps) {
+  console.log("QuoteTemplateManager: Component mounting");
+  
   const { profile } = useAuth();
   const [templates, setTemplates] = useState<QuoteTemplate[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -66,11 +68,19 @@ export function QuoteTemplateManager({ onClose, onTemplatesUpdated }: QuoteTempl
   });
   const { toast } = useToast();
 
+  console.log("QuoteTemplateManager: Current state - loading:", loading, "error:", error, "profile:", profile?.email);
+
   // Removed debug logging
 
   useEffect(() => {
-    fetchTemplates();
-    fetchProducts();
+    console.log("QuoteTemplateManager: useEffect running");
+    try {
+      fetchTemplates();
+      fetchProducts();
+    } catch (err) {
+      console.error("QuoteTemplateManager: useEffect error:", err);
+      setError("Failed to initialize component: " + (err instanceof Error ? err.message : String(err)));
+    }
   }, []);
 
   const fetchTemplates = async (retryCount = 0) => {
