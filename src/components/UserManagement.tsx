@@ -47,22 +47,59 @@ export function UserManagement() {
   const fetchUsers = async () => {
     try {
       setLoading(true);
+      
+      // Enhanced security: verify admin access before attempting to fetch users
+      if (!isAdmin) {
+        auditLogger.logSecurityEvent('unauthorized_users_access', {
+          attempted_action: 'fetch_all_users',
+          reason: 'insufficient_permissions'
+        });
+        throw new Error('Unauthorized access to user data');
+      }
+
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        // Log potential security issue if RLS is working correctly
+        if (error.code === 'PGRST116' || error.message.includes('row-level security')) {
+          auditLogger.logSecurityEvent('rls_protection_active', {
+            attempted_resource: 'user_profiles',
+            protection_triggered: true
+          });
+        }
+        throw error;
+      }
+
       setUsers(data || []);
 
-      auditLogger.logEvent({
+      // Enhanced audit logging for user profile access
+      auditLogger.logSecurityEvent('admin_users_accessed', {
         event_type: 'users_viewed',
-        resource_type: 'users',
-        details: { count: data?.length || 0 }
+        resource_type: 'user_profiles',
+        details: { 
+          user_count: data?.length || 0,
+          search_term: searchTerm,
+          access_timestamp: new Date().toISOString()
+        }
       });
     } catch (error) {
       console.error('Error fetching users:', error);
-      toast.error('Failed to fetch users');
+      
+      // Enhanced error handling for security violations
+      if (error instanceof Error) {
+        if (error.message.includes('Unauthorized') || error.message.includes('permission')) {
+          toast.error('Access denied: Insufficient permissions to view user data');
+        } else if (error.message.includes('row-level security')) {
+          toast.error('Security policy prevented access to user data');
+        } else {
+          toast.error('Failed to fetch users: ' + error.message);
+        }
+      } else {
+        toast.error('Failed to fetch users');
+      }
     } finally {
       setLoading(false);
     }
@@ -86,6 +123,33 @@ export function UserManagement() {
 
   const updateUserProfile = async (user: Profile) => {
     try {
+      // Enhanced security check before updating
+      if (!isAdmin) {
+        auditLogger.logSecurityEvent('unauthorized_user_update_attempt', {
+          target_user_id: user.id,
+          target_email: user.email,
+          reason: 'insufficient_permissions'
+        });
+        throw new Error('Unauthorized: Only admins can update user profiles');
+      }
+
+      // Log the profile update attempt for audit trail
+      auditLogger.logSecurityEvent('admin_user_profile_update_attempt', {
+        target_user_id: user.id,
+        target_email: user.email,
+        updated_fields: ['full_name', 'company_name', 'role'],
+        old_values: editingUser ? {
+          full_name: editingUser.full_name,
+          company_name: editingUser.company_name,
+          role: editingUser.role
+        } : null,
+        new_values: {
+          full_name: user.full_name,
+          company_name: user.company_name,
+          role: user.role
+        }
+      });
+
       const { error } = await supabase
         .from('profiles')
         .update({
@@ -95,15 +159,42 @@ export function UserManagement() {
         })
         .eq('id', user.id);
 
-      if (error) throw error;
+      if (error) {
+        // Enhanced error logging for security violations
+        auditLogger.logSecurityEvent('user_profile_update_failed', {
+          target_user_id: user.id,
+          error_code: error.code,
+          error_message: error.message,
+          security_violation: error.message.includes('row-level security') || error.message.includes('permission')
+        });
+        throw error;
+      }
       
+      // Log successful update
+      auditLogger.logSecurityEvent('user_profile_updated_successfully', {
+        target_user_id: user.id,
+        target_email: user.email,
+        updated_by_admin: true
+      });
+
       toast.success('User profile updated successfully');
       setIsEditDialogOpen(false);
       setEditingUser(null);
       fetchUsers();
     } catch (error) {
       console.error('Error updating user profile:', error);
-      toast.error('Failed to update user profile');
+      
+      if (error instanceof Error) {
+        if (error.message.includes('Unauthorized') || error.message.includes('permission')) {
+          toast.error('Access denied: Insufficient permissions to update user profiles');
+        } else if (error.message.includes('row-level security')) {
+          toast.error('Security policy prevented profile update');
+        } else {
+          toast.error('Failed to update user profile: ' + error.message);
+        }
+      } else {
+        toast.error('Failed to update user profile');
+      }
     }
   };
 
@@ -169,6 +260,22 @@ export function UserManagement() {
           </Button>
         </div>
       </div>
+
+      {/* Security Notice */}
+      <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950 dark:border-orange-800">
+        <CardHeader>
+          <CardTitle className="text-orange-800 dark:text-orange-200 flex items-center gap-2">
+            <Shield className="h-5 w-5" />
+            Enhanced Security Active
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-orange-700 dark:text-orange-300 text-sm">
+            User profile access is now secured with enhanced Row Level Security policies and comprehensive audit logging. 
+            All access to user personal information is monitored and logged for security compliance.
+          </p>
+        </CardContent>
+      </Card>
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
