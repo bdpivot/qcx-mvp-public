@@ -359,7 +359,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
           <div className="flex-1">
             <Label htmlFor="category-filter">Filter by Category</Label>
             <Select
-              value={categoryFilter}
+              value={categoryFilter || undefined}
               onValueChange={setCategoryFilter}
             >
               <SelectTrigger>
@@ -378,7 +378,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
           <div className="flex-1">
             <Label htmlFor="quote-format-filter">Filter by Quote Format</Label>
             <Select
-              value={quoteFormatFilter}
+              value={quoteFormatFilter || undefined}
               onValueChange={setQuoteFormatFilter}
             >
               <SelectTrigger>
@@ -407,7 +407,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
                 <div>
                   <Label htmlFor="new-category">Category</Label>
                   <Select
-                    value={newProduct.categoryId || ''}
+                    value={newProduct.categoryId || undefined}
                     onValueChange={(value) => {
                       const selectedCategory = categories.find(c => c.id === value);
                       setNewProduct({
@@ -432,7 +432,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
                 <div>
                   <Label htmlFor="new-quote-format">Quote Format</Label>
                   <Select
-                    value={newProduct.newQuoteFormat || ''}
+                    value={newProduct.newQuoteFormat || undefined}
                     onValueChange={(value) => setNewProduct({...newProduct, newQuoteFormat: value})}
                   >
                     <SelectTrigger>
