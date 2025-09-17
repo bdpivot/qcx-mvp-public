@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ProductPricingManager } from '@/components/ProductPricingManager';
+import { SimpleProductPricingManager } from '@/components/SimpleProductPricingManager';
 import { PricingCalculator } from '@/components/PricingCalculator';
 import WhatIfScenarioBuilder from '@/components/WhatIfScenarioBuilder';
 import { QuoteManager } from '@/components/QuoteManager';
@@ -78,7 +79,13 @@ export default function AdminPricing() {
         </TabsContent>
         
         <TabsContent value="pricing">
-          <ProductPricingManager />
+          <div className="p-4">
+            <h2 className="text-lg font-semibold mb-4">Testing Component Load</h2>
+            <p>Checking if simple component loads...</p>
+            <div className="mt-4">
+              <SimpleProductPricingManager />
+            </div>
+          </div>
         </TabsContent>
         
         <TabsContent value="templates">
