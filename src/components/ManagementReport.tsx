@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { formatCurrency } from '@/lib/formatters';
-import { BarChart3, Clock, DollarSign, TrendingUp, AlertTriangle, Calendar, Plus, Edit } from 'lucide-react';
+import { BarChart3, Clock, DollarSign, TrendingUp, AlertTriangle, Calendar, Plus, Edit, FileText, Users, Target, LineChart } from 'lucide-react';
 import { format, startOfMonth, subMonths } from 'date-fns';
 
 interface Product {
@@ -50,10 +50,53 @@ interface CategoryAnalysis {
   net_profit: number;
 }
 
+interface Quote {
+  id: string;
+  quote_number: string;
+  company_name_masked: string;
+  contact_name_masked: string;
+  total_amount: number;
+  status: string;
+  created_at: string;
+  quote_data: any;
+  rep_id: string;
+  approval_required: boolean;
+  approval_status: string;
+}
+
+interface QuoteMarginAnalysis {
+  quote_id: string;
+  quote_number: string;
+  company_name: string;
+  total_revenue: number;
+  total_cost: number;
+  gross_margin: number;
+  gross_margin_percent: number;
+  estimated_hours: number;
+  labor_cost: number;
+  net_margin: number;
+  net_margin_percent: number;
+  created_at: string;
+  rep_id: string;
+  status: string;
+}
+
+interface RepPerformance {
+  rep_id: string;
+  rep_name: string;
+  quote_count: number;
+  total_revenue: number;
+  avg_margin_percent: number;
+  total_net_profit: number;
+}
+
 export function ManagementReport() {
   const [products, setProducts] = useState<Product[]>([]);
   const [timeTracking, setTimeTracking] = useState<TimeTrackingEntry[]>([]);
   const [categoryAnalysis, setCategoryAnalysis] = useState<CategoryAnalysis[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [quoteAnalysis, setQuoteAnalysis] = useState<QuoteMarginAnalysis[]>([]);
+  const [repPerformance, setRepPerformance] = useState<RepPerformance[]>([]);
   const [selectedMonth, setSelectedMonth] = useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -78,6 +121,7 @@ export function ManagementReport() {
       await Promise.all([
         fetchProducts(),
         fetchTimeTracking(),
+        fetchQuotes(),
       ]);
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -143,6 +187,12 @@ export function ManagementReport() {
     setTimeTracking(formattedTracking);
   };
 
+  const fetchQuotes = async () => {
+    const { data, error } = await supabase.rpc('get_quotes_list');
+    if (error) throw error;
+    setQuotes(data || []);
+  };
+
   const calculateCategoryAnalysis = () => {
     const categories = new Map<string, CategoryAnalysis>();
 
@@ -191,7 +241,11 @@ export function ManagementReport() {
     if (products.length > 0) {
       calculateCategoryAnalysis();
     }
-  }, [products, timeTracking]);
+    if (quotes.length > 0) {
+      calculateQuoteAnalysis();
+      calculateRepPerformance();
+    }
+  }, [products, timeTracking, quotes]);
 
   const getCategoryName = (product: Product): string => {
     if (product.microsoft_name || product.provider === 'Microsoft') {
@@ -266,8 +320,87 @@ export function ManagementReport() {
     setDialogOpen(true);
   };
 
+  const calculateQuoteAnalysis = () => {
+    const analysis = quotes.map(quote => {
+      const quoteData = quote.quote_data;
+      let totalCost = 0;
+      let estimatedHours = 0;
+
+      // Calculate costs from quote items
+      if (quoteData?.items) {
+        quoteData.items.forEach((item: any) => {
+          const product = products.find(p => p.id === item.productId);
+          if (product) {
+            totalCost += (Number(product.unit_cost) || 0) * (item.quantity || 1);
+            // Estimate hours for managed services
+            if (product.is_managed) {
+              estimatedHours += (item.quantity || 1) * 2; // 2 hours per managed service unit
+            }
+          }
+        });
+      }
+
+      const grossMargin = quote.total_amount - totalCost;
+      const grossMarginPercent = quote.total_amount > 0 ? (grossMargin / quote.total_amount) * 100 : 0;
+      const laborCost = estimatedHours * 75; // $75/hour average
+      const netMargin = grossMargin - laborCost;
+      const netMarginPercent = quote.total_amount > 0 ? (netMargin / quote.total_amount) * 100 : 0;
+
+      return {
+        quote_id: quote.id,
+        quote_number: quote.quote_number,
+        company_name: quote.company_name_masked,
+        total_revenue: quote.total_amount,
+        total_cost: totalCost,
+        gross_margin: grossMargin,
+        gross_margin_percent: grossMarginPercent,
+        estimated_hours: estimatedHours,
+        labor_cost: laborCost,
+        net_margin: netMargin,
+        net_margin_percent: netMarginPercent,
+        created_at: quote.created_at,
+        rep_id: quote.rep_id,
+        status: quote.status
+      };
+    });
+
+    setQuoteAnalysis(analysis);
+  };
+
+  const calculateRepPerformance = () => {
+    const repMap = new Map<string, RepPerformance>();
+
+    quoteAnalysis.forEach(quote => {
+      if (!repMap.has(quote.rep_id)) {
+        repMap.set(quote.rep_id, {
+          rep_id: quote.rep_id,
+          rep_name: `Rep ${quote.rep_id.slice(0, 8)}`, // Shortened for privacy
+          quote_count: 0,
+          total_revenue: 0,
+          avg_margin_percent: 0,
+          total_net_profit: 0
+        });
+      }
+
+      const rep = repMap.get(quote.rep_id)!;
+      rep.quote_count++;
+      rep.total_revenue += quote.total_revenue;
+      rep.total_net_profit += quote.net_margin;
+    });
+
+    // Calculate average margins
+    repMap.forEach(rep => {
+      const repQuotes = quoteAnalysis.filter(q => q.rep_id === rep.rep_id);
+      rep.avg_margin_percent = repQuotes.length > 0 
+        ? repQuotes.reduce((sum, q) => sum + q.net_margin_percent, 0) / repQuotes.length
+        : 0;
+    });
+
+    setRepPerformance(Array.from(repMap.values()));
+  };
+
   const getTotalSummary = () => {
-    return categoryAnalysis.reduce((acc, cat) => ({
+    const categorySummary = categoryAnalysis.reduce((acc, cat) => ({
       total_revenue: acc.total_revenue + cat.total_revenue,
       total_cost: acc.total_cost + cat.total_cost,
       total_margin: acc.total_margin + cat.total_margin,
@@ -282,6 +415,18 @@ export function ManagementReport() {
       total_labor_cost: 0,
       net_profit: 0
     });
+
+    // Include quote revenue in summary
+    const quoteRevenue = quoteAnalysis.reduce((sum, q) => sum + q.total_revenue, 0);
+    const quoteNetProfit = quoteAnalysis.reduce((sum, q) => sum + q.net_margin, 0);
+
+    return {
+      ...categorySummary,
+      quote_revenue: quoteRevenue,
+      quote_net_profit: quoteNetProfit,
+      total_combined_revenue: categorySummary.total_revenue + quoteRevenue,
+      total_combined_profit: categorySummary.net_profit + quoteNetProfit
+    };
   };
 
   const summary = getTotalSummary();
@@ -330,16 +475,19 @@ export function ManagementReport() {
       </Card>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="bg-gradient-to-br from-success/10 to-success/5 border-success/20">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <DollarSign className="h-4 w-4 text-success" />
-              Total Revenue
+              Quote Revenue
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-success">{formatCurrency(summary.total_revenue)}</div>
+            <div className="text-2xl font-bold text-success">{formatCurrency(summary.quote_revenue || 0)}</div>
+            <div className="text-xs text-muted-foreground mt-1">
+              {quoteAnalysis.length} quotes analyzed
+            </div>
           </CardContent>
         </Card>
 
@@ -347,11 +495,19 @@ export function ManagementReport() {
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-warning" />
-              Gross Margin
+              Avg Quote Margin
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-warning">{formatCurrency(summary.total_margin)}</div>
+            <div className="text-2xl font-bold text-warning">
+              {quoteAnalysis.length > 0 
+                ? (quoteAnalysis.reduce((sum, q) => sum + q.net_margin_percent, 0) / quoteAnalysis.length).toFixed(1)
+                : '0.0'
+              }%
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              Net margin percentage
+            </div>
           </CardContent>
         </Card>
 
@@ -364,27 +520,53 @@ export function ManagementReport() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-info">{summary.total_hours.toFixed(1)}h</div>
+            <div className="text-xs text-muted-foreground mt-1">
+              Tracked delivery time
+            </div>
           </CardContent>
         </Card>
 
         <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-primary" />
-              Net Profit
+              <FileText className="h-4 w-4 text-primary" />
+              Quote Net Profit
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className={`text-2xl font-bold ${summary.net_profit >= 0 ? 'text-success' : 'text-destructive'}`}>
-              {formatCurrency(summary.net_profit)}
+            <div className={`text-2xl font-bold ${(summary.quote_net_profit || 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
+              {formatCurrency(summary.quote_net_profit || 0)}
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              After labor costs
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-accent/10 to-accent/5 border-accent/20">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-accent" />
+              Total Profit
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className={`text-2xl font-bold ${(summary.total_combined_profit || 0) >= 0 ? 'text-success' : 'text-destructive'}`}>
+              {formatCurrency(summary.total_combined_profit || 0)}
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              Combined analysis
             </div>
           </CardContent>
         </Card>
       </div>
 
       <Tabs defaultValue="category-analysis" className="space-y-4">
-        <TabsList>
+        <TabsList className="grid w-full grid-cols-6">
           <TabsTrigger value="category-analysis">Category Analysis</TabsTrigger>
+          <TabsTrigger value="quote-analysis">Quote Analysis</TabsTrigger>
+          <TabsTrigger value="rep-performance">Rep Performance</TabsTrigger>
+          <TabsTrigger value="margin-trends">Margin Trends</TabsTrigger>
           <TabsTrigger value="time-tracking">Time Tracking</TabsTrigger>
           <TabsTrigger value="profitability">Profitability</TabsTrigger>
         </TabsList>
@@ -571,6 +753,273 @@ export function ManagementReport() {
                   )}
                 </TableBody>
               </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="quote-analysis">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Quote Margin Analysis
+              </CardTitle>
+              <CardDescription>
+                Individual quote profitability and margin breakdown
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Quote #</TableHead>
+                    <TableHead>Company</TableHead>
+                    <TableHead className="text-right">Revenue</TableHead>
+                    <TableHead className="text-right">Cost</TableHead>
+                    <TableHead className="text-right">Gross Margin</TableHead>
+                    <TableHead className="text-right">Est. Hours</TableHead>
+                    <TableHead className="text-right">Labor Cost</TableHead>
+                    <TableHead className="text-right">Net Margin</TableHead>
+                    <TableHead className="text-right">Net %</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {quoteAnalysis.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={10} className="text-center text-muted-foreground py-8">
+                        No quotes found for analysis
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    quoteAnalysis.map((quote) => (
+                      <TableRow key={quote.quote_id}>
+                        <TableCell className="font-medium">{quote.quote_number}</TableCell>
+                        <TableCell>{quote.company_name}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(quote.total_revenue)}</TableCell>
+                        <TableCell className="text-right">{formatCurrency(quote.total_cost)}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="text-right">
+                            <div>{formatCurrency(quote.gross_margin)}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {quote.gross_margin_percent.toFixed(1)}%
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">{quote.estimated_hours.toFixed(1)}h</TableCell>
+                        <TableCell className="text-right">{formatCurrency(quote.labor_cost)}</TableCell>
+                        <TableCell className="text-right">
+                          <span className={quote.net_margin >= 0 ? 'text-success' : 'text-destructive'}>
+                            {formatCurrency(quote.net_margin)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant={quote.net_margin_percent > 20 ? "default" : quote.net_margin_percent > 10 ? "secondary" : "destructive"}>
+                            {quote.net_margin_percent.toFixed(1)}%
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={quote.status === 'signed' ? 'default' : 'secondary'}>
+                            {quote.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="rep-performance">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Rep Performance Analysis
+              </CardTitle>
+              <CardDescription>
+                Sales representative performance by margin and revenue
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Rep ID</TableHead>
+                    <TableHead className="text-right">Quotes</TableHead>
+                    <TableHead className="text-right">Total Revenue</TableHead>
+                    <TableHead className="text-right">Avg Revenue/Quote</TableHead>
+                    <TableHead className="text-right">Avg Net Margin %</TableHead>
+                    <TableHead className="text-right">Total Net Profit</TableHead>
+                    <TableHead className="text-right">Performance</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {repPerformance.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                        No rep performance data available
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    repPerformance
+                      .sort((a, b) => b.total_net_profit - a.total_net_profit)
+                      .map((rep) => (
+                        <TableRow key={rep.rep_id}>
+                          <TableCell className="font-medium">{rep.rep_name}</TableCell>
+                          <TableCell className="text-right">{rep.quote_count}</TableCell>
+                          <TableCell className="text-right">{formatCurrency(rep.total_revenue)}</TableCell>
+                          <TableCell className="text-right">
+                            {formatCurrency(rep.quote_count > 0 ? rep.total_revenue / rep.quote_count : 0)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Badge variant={rep.avg_margin_percent > 20 ? "default" : rep.avg_margin_percent > 10 ? "secondary" : "destructive"}>
+                              {rep.avg_margin_percent.toFixed(1)}%
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <span className={rep.total_net_profit >= 0 ? 'text-success' : 'text-destructive'}>
+                              {formatCurrency(rep.total_net_profit)}
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Badge variant={
+                              rep.avg_margin_percent > 20 && rep.total_net_profit > 50000 ? "default" :
+                              rep.avg_margin_percent > 15 && rep.total_net_profit > 25000 ? "secondary" : "outline"
+                            }>
+                              {rep.avg_margin_percent > 20 && rep.total_net_profit > 50000 ? "Excellent" :
+                               rep.avg_margin_percent > 15 && rep.total_net_profit > 25000 ? "Good" : "Needs Improvement"}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="margin-trends">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <LineChart className="h-5 w-5" />
+                Margin Trends & Insights
+              </CardTitle>
+              <CardDescription>
+                Margin performance trends and actionable insights
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {/* Summary Stats */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+                    <CardContent className="pt-6">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium">Avg Quote Margin</p>
+                          <p className="text-2xl font-bold text-primary">
+                            {quoteAnalysis.length > 0 
+                              ? (quoteAnalysis.reduce((sum, q) => sum + q.net_margin_percent, 0) / quoteAnalysis.length).toFixed(1)
+                              : '0.0'
+                            }%
+                          </p>
+                        </div>
+                        <Target className="h-8 w-8 text-primary/60" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-gradient-to-br from-success/10 to-success/5 border-success/20">
+                    <CardContent className="pt-6">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium">High Margin Quotes</p>
+                          <p className="text-2xl font-bold text-success">
+                            {quoteAnalysis.filter(q => q.net_margin_percent > 20).length}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {quoteAnalysis.length > 0 
+                              ? ((quoteAnalysis.filter(q => q.net_margin_percent > 20).length / quoteAnalysis.length) * 100).toFixed(1)
+                              : '0'
+                            }% of total
+                          </p>
+                        </div>
+                        <TrendingUp className="h-8 w-8 text-success/60" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-gradient-to-br from-warning/10 to-warning/5 border-warning/20">
+                    <CardContent className="pt-6">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium">Low Margin Alerts</p>
+                          <p className="text-2xl font-bold text-warning">
+                            {quoteAnalysis.filter(q => q.net_margin_percent < 10).length}
+                          </p>
+                          <p className="text-xs text-muted-foreground">Need attention</p>
+                        </div>
+                        <AlertTriangle className="h-8 w-8 text-warning/60" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Insights and Recommendations */}
+                <div className="space-y-4">
+                  <h3 className="text-lg font-semibold">Actionable Insights</h3>
+                  
+                  {quoteAnalysis.filter(q => q.net_margin_percent < 10).length > 0 && (
+                    <div className="p-4 bg-warning/10 border border-warning/20 rounded-lg">
+                      <div className="flex items-start gap-3">
+                        <AlertTriangle className="h-5 w-5 text-warning mt-0.5" />
+                        <div>
+                          <h4 className="font-medium text-warning-foreground">Low Margin Quotes Detected</h4>
+                          <p className="text-sm text-warning-foreground/80 mt-1">
+                            {quoteAnalysis.filter(q => q.net_margin_percent < 10).length} quotes have margins below 10%. 
+                            Consider reviewing pricing strategy or service delivery efficiency.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {repPerformance.some(r => r.avg_margin_percent < 15) && (
+                    <div className="p-4 bg-info/10 border border-info/20 rounded-lg">
+                      <div className="flex items-start gap-3">
+                        <Users className="h-5 w-5 text-info mt-0.5" />
+                        <div>
+                          <h4 className="font-medium text-info-foreground">Rep Training Opportunity</h4>
+                          <p className="text-sm text-info-foreground/80 mt-1">
+                            Some reps have average margins below 15%. Consider additional training on value-based selling 
+                            and margin optimization strategies.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {quoteAnalysis.some(q => q.estimated_hours > 40) && (
+                    <div className="p-4 bg-primary/10 border border-primary/20 rounded-lg">
+                      <div className="flex items-start gap-3">
+                        <Clock className="h-5 w-5 text-primary mt-0.5" />
+                        <div>
+                          <h4 className="font-medium">Service Delivery Optimization</h4>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Large quotes with high service requirements detected. Consider bundling services 
+                            or implementing automation to improve efficiency.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
