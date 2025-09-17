@@ -976,9 +976,17 @@ export type Database = {
         Args: { expiry_hours?: number; nda_uuid: string }
         Returns: string
       }
+      get_company_settings_secure: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_current_user_role: {
         Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["user_role"]
+      }
+      get_public_company_info: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       get_quote_with_customer_data: {
         Args: { quote_uuid: string }
