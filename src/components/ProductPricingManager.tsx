@@ -614,7 +614,7 @@ export function ProductPricingManager({ onMarginUpdate, onClose, onProductsUpdat
         </div>
       </CardContent>
     </Card>
-  );
+    );
   } catch (error) {
     console.error('ProductPricingManager: Render error:', error);
     return (

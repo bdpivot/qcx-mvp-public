@@ -80,7 +80,7 @@ export default function AdminPricing() {
         </TabsContent>
         
         <TabsContent value="pricing">
-          <ProductPricingManagerDebug />
+          <ProductPricingManager />
         </TabsContent>
         
         <TabsContent value="templates">
